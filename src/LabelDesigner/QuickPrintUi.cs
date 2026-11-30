@@ -75,6 +75,10 @@ namespace EanEtikety {
   }
 
   void ShowQuickPrint(Form owner,LabelSettings template) {
+   if(template.CatalogLink!=null){
+    if(!RunWork(owner,"resolve-shared-catalog","Načítavam zdieľaný katalóg…",()=>ResolveSharedCatalog(template),out var resolved))return;
+    template=resolved;
+   }
    var instant=DateTime.Now;
    using(var dialog=FeatureForm("Rýchle vyplnenie a tlač…",945,650))
    using(var changes=new Timer{Interval=180}){
@@ -89,7 +93,9 @@ namespace EanEtikety {
     var fields=Stack();scroll.Controls.Add(fields);layout.Controls.Add(scroll,0,0);
     var editors=new Dictionary<int,TextBox>();
     var namedEditors=new Dictionary<string,TextBox>(StringComparer.Ordinal);
-    AddProductCatalogPicker(fields,dialog,template,namedEditors);
+    var catalogSamples=new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
+    EventHandler schedulePreview=null;
+    AddProductCatalogPicker(fields,dialog,template,namedEditors,catalogSamples,()=>schedulePreview?.Invoke(dialog,EventArgs.Empty));
     ComboBox labelLanguage=null;
     if(template.Languages!=null){
      var codes=template.Languages.Codes;
@@ -210,7 +216,9 @@ namespace EanEtikety {
      updateContinue();
      status.Text=Loc.T("Pripravujem náhľad…");
      var values=editors.ToDictionary(item=>item.Key,item=>item.Value.Text);
-     var named=namedEditors.ToDictionary(item=>item.Key,item=>new TemplateInputValue(item.Value.Text),StringComparer.Ordinal);
+     var named=namedEditors.ToDictionary(item=>item.Key,item=>
+      catalogSamples.TryGetValue(item.Key,out var sample)&&sample.Value==item.Value.Text?sample:new TemplateInputValue(item.Value.Text),
+      StringComparer.Ordinal);
      string selectedLanguage=labelLanguage==null?null:template.Languages.Codes[labelLanguage.SelectedIndex];
      int ticket;
      lock(deliveryGate){ticket=revision;}
@@ -240,7 +248,7 @@ namespace EanEtikety {
      });
     };
     changes.Tick+=delegate{refresh();};
-    EventHandler schedulePreview=delegate{
+    schedulePreview=delegate{
      lock(deliveryGate){revision++;}
      previewReady=false;
      updateContinue();

@@ -9,7 +9,7 @@ namespace EanEtikety {
   public static BatchRecord Record(LabelSettings template,string[] row,List<ColumnBinding> mappings,
       int quantityColumn,int index,int rowNumber,DateTime instant) {
    int catalogColumn=ProductCatalog.BatchColumn(mappings);
-   var catalog=catalogColumn<0?null:template.Catalog;
+   var catalog=catalogColumn>=0&&template.CatalogLink==null?template.Catalog:null;
    return Record(template,row,mappings,quantityColumn,index,rowNumber,instant,false,
     catalogColumn:catalogColumn,catalog:catalog,catalogIndex:catalog?.IndexByCode());
   }

@@ -25,6 +25,7 @@ public class LabelSettings {
  public List<LabelScenario> Scenarios=new();
  public List<TemplateInput> Inputs=new();
  public ProductCatalog Catalog;
+ public SharedCatalogLink CatalogLink;
  public bool ShouldSerializeInputs()=>Inputs?.Count>0;
  public bool ShouldSerializeScenarios()=>Scenarios?.Count>0;
  public List<int> QuickPrintFields=new List<int>();
@@ -54,10 +55,11 @@ public class LabelSettings {
   copy.Scenarios=new();
   return copy;
  }
- public LabelSettings WithoutCatalog(){
-  if(Catalog==null)return this;
+ public LabelSettings WithoutCatalog(bool keepLink=false){
+  if(Catalog==null&&(CatalogLink==null||keepLink))return this;
   var copy=(LabelSettings)MemberwiseClone();
   copy.Catalog=null;
+  if(!keepLink)copy.CatalogLink=null;
   return copy;
  }
  // Keep the constructor's missing-field XML default; only new documents opt in.

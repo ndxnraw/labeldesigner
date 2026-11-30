@@ -1,5 +1,233 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void SharedCatalogJobs(string dir){
+  var table=BatchData.CsvText("SKU;Name;Barcode;Notes\r\n000123;Red label;000042;Short\r\n123;Other label;000987;Long\r\n000999;Old label;000777;Old",';');
+  var first=SharedCatalog.Import(table,true,0,1,"Stock","stock.csv").Catalog;
+  var library=new SharedCatalogLibrary(Path.Combine(dir,"shared-catalogs"));
+  library.Add(first);
+  LabelSettings Template(string field,string column){
+   var result=LabelSettings.Default();
+   result.Width=85;result.Kind=128;result.BarWidth=55;result.BarX=5;
+   var barcode=new TemplateInput{Name="Barcode",Required=true,DefaultValue="DEFAULT"};
+   var text=new TemplateInput{Name=field,Required=true,DefaultValue="Default text"};
+   result.Inputs.AddRange(new[]{barcode,text});
+   Elements.Meta(result,-1).InputBinding=new NamedInputBinding{InputId=barcode.Id};
+   Elements.Meta(result,0).InputBinding=new NamedInputBinding{InputId=text.Id};
+   result.CatalogLink=new SharedCatalogLink{CatalogId=first.Id,Bindings=new(){
+    new(){InputId=barcode.Id,Column="name:Barcode"},new(){InputId=text.Id,Column=column}
+   }};
+   return result;
+  }
+  var label=Template("Product name","name:Name");
+  var carton=Template("Description","name:Notes");
+  string templateFile=Path.Combine(dir,"shared-label.ean.xml");
+  Engine.Save(templateFile,label);
+  label=Engine.Load(templateFile);
+  Check(label.Catalog==null&&label.CatalogLink.CatalogId==first.Id&&library.List().Count==1,
+   "templates store a durable shared catalog link and the two templates need only one library entry");
+  var preparedLabel=library.Resolve(label);
+  var preparedCarton=library.Resolve(carton);
+  var today=new DateTime(2026,11,30);
+  var firstItem=preparedLabel.Catalog.Entries[0];
+  var quick=QuickPrint.Prepare(preparedLabel,null,today,null,preparedLabel.Catalog.ValuesFor(firstItem));
+  Check(quick.CanPrint&&Engine.Caption(quick.CreatePlan(2).Placements[0].Label)=="000042"&&
+   quick.Label.Texts[0].Text=="Red label"&&quick.Label.CatalogLink==null,
+   "quick print uses the linked catalog and preserves padded barcodes without carrying the link into output");
+  var batch=BatchData.CsvText("SKU;Qty\r\n000123;3\r\n123;2\r\n00012;1",';');
+  var mapping=new List<ColumnBinding>{new(){Target=ProductCatalog.BatchTarget,Column=0}};
+  var records=BatchProcessing.Prepare(preparedCarton,batch,true,mapping,1,0,today);
+  Check(records[0].Label.Texts[0].Text=="Short"&&records[0].Count==3&&Engine.Caption(records[0].Label)=="000042"&&
+   records[1].Label.Texts[0].Text=="Long"&&Engine.Caption(records[1].Label)=="000987"&&records[2].Label==null&&records[2].Row==4,
+   "the second template's mapping is independent and the batch uses exact shared keys and source rows");
+
+  var source=BatchData.CsvText("Name;SKU;Barcode;Notes\r\nChanged label;000123;000123;Short\r\nOther label;123;000987;Long\r\nNew label;001001;000001;New",';');
+  var candidate=SharedCatalog.Import(source,true,1,0,first.Name,"updated.csv",first.Id).Catalog;
+  var diff=SharedCatalog.Compare(first,candidate);
+  Check(diff.Added==1&&diff.Changed==1&&diff.Removed==1&&diff.RemovedColumns.Count==0&&library.Load(first.Id).Revision==first.Revision,
+   "preview compares item and column identities without updating the local catalog");
+  library.Replace(first,candidate);
+  var current=library.Resolve(label);
+  var result=QuickPrint.Prepare(current,null,today,null,current.Catalog.ValuesFor(current.Catalog.Entries[0]));
+  Check(result.CanPrint&&result.Label.Texts[0].Text=="Changed label"&&Engine.Caption(result.Label)=="000123"&&
+   QuickPrint.Prepare(preparedLabel,null,today,null,preparedLabel.Catalog.ValuesFor(firstItem)).Label.Texts[0].Text=="Red label",
+   "a confirmed update reaches all subsequent jobs while the open job keeps its original dataset");
+  records=BatchProcessing.Prepare(library.Resolve(carton),batch,true,mapping,1,0,today);
+  Check(records[0].Label.Texts[0].Text=="Short"&&Engine.Caption(records[0].Label)=="000123",
+   "the second template immediately uses the same updated library entry after confirmation");
+  string original=Path.Combine(dir,"shared-catalogs"),restored=Path.Combine(dir,"catalog-restored"),backup=Path.Combine(dir,"catalog-backup.zip");
+  var templatesPath=Directory.CreateDirectory(Path.Combine(original,"Templates")).FullName;
+  Engine.Save(Path.Combine(templatesPath,"Label.ean.xml"),label);
+  Engine.Save(Path.Combine(templatesPath,"Carton.ean.xml"),carton);
+  new WorkspaceBackup(original).Export(backup,true,false);
+  var restore=new WorkspaceBackup(restored);
+  var plan=restore.Open(backup).Preview(false);
+  Check(plan.Items.Count==3&&plan.Items.Exists(item=>item.SharedCatalog&&item.Name==candidate.Name)&&restore.Restore(plan).Applied==3,
+   "a template backup previews and restores its shared catalog once");
+  var restoredLibrary=new SharedCatalogLibrary(restored);
+  var restoredCarton=restoredLibrary.Resolve(Engine.Load(Path.Combine(restored,"Templates","Carton.ean.xml")));
+  Check(restoredLibrary.Load(first.Id).Revision==candidate.Revision&&
+   Engine.Caption(BatchProcessing.Prepare(restoredCarton,batch,true,mapping,1,0,today)[0].Label)=="000123"&&
+   restore.Open(backup).Preview(false).Items.TrueForAll(item=>item.Action==WorkspaceRestoreAction.Keep),
+   "a restored template retains its catalog ID and can prepare a batch in a fresh workspace");
+  string xlsx=Path.Combine(dir,"shared-stock.xlsx");
+  using(var zip=ZipFile.Open(xlsx,ZipArchiveMode.Create)){
+   Entry(zip,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Stock' r:id='r1'/></sheets></workbook>");
+   Entry(zip,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry(zip,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf/><xf numFmtId='164'/></cellXfs></styleSheet>");
+   Entry(zip,"xl/worksheets/sheet1.xml","<worksheet><sheetData>"+
+    "<row r='1'><c r='A1' t='inlineStr'><is><t>SKU</t></is></c><c r='B1' t='inlineStr'><is><t>Name</t></is></c><c r='C1' t='inlineStr'><is><t>Barcode</t></is></c><c r='D1' t='inlineStr'><is><t>Notes</t></is></c></row>"+
+    "<row r='6'><c r='A6' s='1'><v>123</v></c><c r='B6' t='inlineStr'><is><t>From Excel</t></is></c><c r='C6' s='1'><v>42</v></c><c r='D6' t='e'><v>#N/A</v></c></row>"+
+    "</sheetData></worksheet>");
+  }
+  var excel=SharedCatalog.Import(BatchData.Xlsx(xlsx)[0],true,0,1,first.Name,"shared-stock.xlsx",first.Id).Catalog;
+  library.Replace(candidate,excel);
+  File.Delete(xlsx);
+  var ready=library.Resolve(label);
+  var excelRecords=BatchProcessing.Prepare(ready,batch,true,mapping,1,0,today);
+  var badExcel=BatchProcessing.Prepare(library.Resolve(carton),batch,true,mapping,1,0,today);
+  Check(excel.Entries[0].Row==6&&excel.Entries[0].Code=="000123"&&Engine.Caption(excelRecords[0].Label)=="000042"&&
+   badExcel[0].Label==null&&badExcel[0].Issues.Exists(issue=>issue.Message.Contains("#N/A")),
+   "XLSX import preserves padded keys, typed values and mapped errors after the source file has been removed");
+  var missingTable=BatchData.CsvText("SKU;Name;Barcode\r\n000123;New label;000321",';');
+  var missing=SharedCatalog.Import(missingTable,true,0,1,first.Name,"reduced.csv",first.Id).Catalog;
+  Check(SharedCatalog.Compare(candidate,missing).RemovedColumns.Contains("Notes")&&missing.MissingColumns(carton.CatalogLink).Contains("Notes"),
+   "preview identifies a removed source column and the affected template mapping");
+  bool stale=false;
+  try{library.Replace(first,missing);}catch(IOException){stale=true;}
+  Check(stale&&library.Load(first.Id).Revision==excel.Revision,"a stale preview cannot overwrite a confirmed update");
+  library.Replace(excel,missing);
+  bool unresolved=false;
+  try{library.Resolve(carton);}catch(InvalidDataException ex){unresolved=ex.Message.Contains("Notes");}
+  Check(unresolved,"a missing mapped column blocks resolution and is identified by name");
+  var duplicate=SharedCatalog.Import(BatchData.CsvText("SKU;Name\r\n000123;\"two\r\nlines\"\r\n000123;duplicate",';'),
+   true,0,1,"Copy","invalid.csv");
+  Check(duplicate.Catalog==null&&duplicate.Issues.Exists(issue=>issue.Row==2)&&duplicate.Issues.Exists(issue=>issue.Row==4),
+   "shared catalog import blocks duplicates and retains physical CSV source lines");
+  SharedCatalogWinForms(dir,candidate,missing,label,carton,batch);
+ }
+
+ static void SharedCatalogWinForms(string dir,SharedCatalog catalog,SharedCatalog reduced,LabelSettings label,LabelSettings carton,DataTableSource source){
+  const System.Reflection.BindingFlags members=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  object Call(object control,string name,params object[] args)=>control.GetType().GetMethod(name,members).Invoke(control,args);
+  TField Field<TField>(object control,string name)=>(TField)control.GetType().GetField(name,members).GetValue(control);
+  using var main=new MainForm(Path.Combine(dir,"shared-ui.xml"));
+  main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();
+  var workspace=Field<WorkspaceStore>(main,"workspace");
+  var library=new SharedCatalogLibrary(workspace.DirectoryPath);
+  library.Add(catalog);
+  Engine.Save(Path.Combine(workspace.TemplatesPath,"Carton.ean.xml"),carton);
+  var invalid=ProjectXml.Encode(carton).Replace("<Width>85</Width>","<Width>9</Width>",StringComparison.Ordinal);
+  File.WriteAllText(Path.Combine(workspace.TemplatesPath,"Broken.ean.xml"),invalid);
+  bool inspected=false;
+  using var timer=new Timer{Interval=80};
+  bool csvNameVisible=false;
+  EventHandler checkImport=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    var names=dialog.Controls.Find("sharedCatalogName",true);
+    if(names.Length!=1)continue;
+    timer.Stop();
+    csvNameVisible=names[0].Visible&&names[0].Enabled;
+    names[0].Text="New stock name";
+    ((ComboBox)dialog.Controls.Find("sharedCatalogCodeColumn",true)[0]).SelectedIndex=1;
+    ((Button)dialog.Controls.Find("previewSharedCatalogChanges",true)[0]).PerformClick();
+    break;
+   }
+  };
+  timer.Tick+=checkImport;timer.Start();
+  var fromCsv=(SharedCatalog)Call(main,"ReadSharedCatalog",main,new List<DataTableSource>{source},true,"stock.csv",null);
+  timer.Stop();timer.Tick-=checkImport;
+  Check(csvNameVisible&&fromCsv?.Name=="New stock name"&&fromCsv.Entries[0].Code=="000123",
+   "the CSV import dialog keeps the editable name and takes the selected item key");
+  var withUnmapped=ProjectXml.Clone(label);
+  withUnmapped.Inputs.Add(new TemplateInput{Name="Notes",DefaultValue="Fixed"});
+  bool unmapped=false;
+  EventHandler checkMapping=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    var controls=dialog.Controls.Find("sharedCatalogTemplateMapping",true);
+    if(controls.Length!=1)continue;
+    timer.Stop();
+    var grid=(DataGridView)controls[0];
+    var choices=(DataGridViewComboBoxColumn)grid.Columns[1];
+    unmapped=Equals(grid.Rows[2].Cells[1].Value,choices.Items[0])&&!Equals(grid.Rows[1].Cells[1].Value,choices.Items[0]);
+    ((Button)dialog.Controls.Find("saveSharedCatalogLink",true)[0]).PerformClick();
+    break;
+   }
+  };
+  timer.Tick+=checkMapping;timer.Start();
+  var edit=typeof(MainForm).GetMethod("EditSharedCatalogLink",members,null,new[]{typeof(Form),typeof(LabelSettings)},null);
+  bool linkChanged=(bool)edit.Invoke(main,new object[]{main,withUnmapped});
+  timer.Stop();timer.Tick-=checkMapping;
+  Check(unmapped&&!linkChanged&&withUnmapped.CatalogLink.Bindings.Count==2,
+   "reopening a mapping keeps explicitly unmapped inputs even when the catalog has a matching header");
+  EventHandler checkPreview=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    var controls=dialog.Controls.Find("sharedCatalogSchemaChanges",true);
+    if(controls.Length!=1)continue;
+    timer.Stop();
+    inspected=controls[0].Text.Contains("Carton")&&controls[0].Text.Contains("Notes");
+    dialog.DialogResult=DialogResult.Cancel;
+    break;
+   }
+  };
+  timer.Tick+=checkPreview;timer.Start();
+  var accepted=(bool)Call(main,"ConfirmSharedCatalogUpdate",main,catalog,reduced,label);
+  timer.Stop();timer.Tick-=checkPreview;
+  Check(inspected&&!accepted&&library.Load(catalog.Id).Revision==catalog.Revision,
+   "the real preview identifies an affected saved template and cancellation keeps the saved catalog");
+  Exception failure=null;
+  int phase=0;
+  var expires=DateTime.UtcNow.AddSeconds(35);
+  Form Find(string name){
+   foreach(Form form in Application.OpenForms)if(form.Controls.Find(name,true).Length==1)return form;
+   return null;
+  }
+  EventHandler checkQuick=delegate{
+   var quick=Find("quickPrintCatalog");
+   var picker=Find("catalogSearch");
+   try{
+    if(DateTime.UtcNow>=expires)throw new Exception("shared quick print did not present its rendered preview");
+    if(quick==null)return;
+    if(phase==0){phase=1;((Button)quick.Controls.Find("quickPrintCatalog",true)[0]).PerformClick();}
+    else if(phase==1&&picker!=null){
+     picker.Controls.Find("catalogSearch",true)[0].Text="000123";
+     phase=2;
+     ((Button)picker.Controls.Find("useCatalogItem",true)[0]).PerformClick();
+    }else if(phase==2&&quick.Controls.Find("quickPrintContinue",true)[0].Enabled&&
+       ((PictureBox)quick.Controls.Find("quickPrintPreview",true)[0]).Image!=null){
+     Check(quick.Controls.Find("quickPrintInput"+label.Inputs[0].Id,true)[0].Text=="000123"&&
+      quick.Controls.Find("quickPrintInput"+label.Inputs[1].Id,true)[0].Text=="Changed label",
+      "quick print opens the shared catalog from the workspace and previews the selected values");
+     phase=3;timer.Stop();quick.DialogResult=DialogResult.Cancel;
+    }
+   }catch(Exception ex){
+    failure=ex;timer.Stop();
+    if(picker!=null)picker.DialogResult=DialogResult.Cancel;
+    if(quick!=null)quick.DialogResult=DialogResult.Cancel;
+   }
+  };
+  timer.Tick+=checkQuick;timer.Start();Call(main,"ShowQuickPrint",main,label);timer.Stop();timer.Tick-=checkQuick;
+  if(failure!=null)throw failure;
+  Check(phase==3,"shared quick print completed");
+  carton.Batch.Bindings=new(){new(){Target=ProductCatalog.BatchTarget,Column=0,HeaderName="SKU"}};
+  carton.Batch.QuantityColumn=1;
+  Call(main,"Apply",carton);
+  Check(((LabelSettings)Call(main,"Read")).CatalogLink.CatalogId==catalog.Id,"editor round trips a shared link");
+  var windowType=typeof(MainForm).GetNestedType("BatchWindow",System.Reflection.BindingFlags.NonPublic);
+  using var window=(IDisposable)Activator.CreateInstance(windowType,main);
+  var dialogForm=Field<Form>(window,"window");
+  dialogForm.StartPosition=FormStartPosition.Manual;dialogForm.Location=new Point(-20000,-20000);dialogForm.Show(main);
+  Call(window,"InstallTables",new List<DataTableSource>{source});
+  Call(window,"Prepare");
+  var preview=Field<PictureBox>(window,"view");
+  var clock=System.Diagnostics.Stopwatch.StartNew();
+  while(preview.Image==null&&clock.ElapsedMilliseconds<20000){Application.DoEvents();System.Threading.Thread.Sleep(5);}
+  var records=Field<List<BatchRecord>>(window,"batch");
+  Check(preview.Image!=null&&records.Count==3&&records[0].Label.Texts[0].Text=="Short"&&
+   Engine.Caption(records[0].Label)=="000123"&&records[0].Count==3&&records[2].Row==4&&records[2].Label==null,
+   "batch preview resolves the other template from the same shared library and retains row diagnostics");
+  dialogForm.Close();Call(main,"Apply",carton);main.Close();
+ }
+
  static void CatalogBatch(string dir){
   var template=LabelSettings.Default();
   template.Width=100;template.Height=58;template.Kind=128;template.BarX=5;template.BarWidth=60;
@@ -694,7 +922,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");

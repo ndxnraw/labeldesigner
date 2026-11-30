@@ -23,6 +23,7 @@ namespace EanEtikety {
   public string SourcePrinter {get;private set;}
   public string TargetPrinter {get;private set;}
   public WorkspaceRestoreAction Action {get;private set;}
+  public bool SharedCatalog {get;internal set;}
   public string BatchId {get;internal set;}
   public bool BatchConflict {get;internal set;}
   public string LocalBatchSummary {get;internal set;}
@@ -59,6 +60,7 @@ namespace EanEtikety {
   public readonly bool Templates,Profiles,Batches;
   public readonly Dictionary<string,WorkspaceBackupFile> Files=new Dictionary<string,WorkspaceBackupFile>(StringComparer.OrdinalIgnoreCase);
   public readonly HashSet<string> InvalidTemplates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  public readonly Dictionary<string,string> CatalogNames=new(StringComparer.OrdinalIgnoreCase);
   public List<PrinterProfile> Media=new List<PrinterProfile>();
   public List<PrintBatchBackup> PrintBatches=new List<PrintBatchBackup>();
   public WorkspaceBackupState(bool templates,bool profiles,bool batches=false){Templates=templates;Profiles=profiles;Batches=batches;}
@@ -89,7 +91,8 @@ namespace EanEtikety {
     WorkspaceBackupFile previous;
     bool exists=current.Files.TryGetValue(path,out previous);
     var action=Decision(exists,replace);
-    plan.Items.Add(new WorkspaceRestoreItem(Path.GetFileName(path),null,null,action));
+    bool catalog=incoming.CatalogNames.TryGetValue(path,out string catalogName);
+    plan.Items.Add(new WorkspaceRestoreItem(catalog?catalogName:Path.GetFileName(path),null,null,action){SharedCatalog=catalog});
     if(action!=WorkspaceRestoreAction.Keep) {
      var file=incoming.Files[path];
      plan.Writes.Add(exists?new WorkspaceBackupFile(previous.Name,file.Bytes):file);
@@ -128,6 +131,7 @@ namespace EanEtikety {
   internal const string BatchesFile="print-batches.xml";
   const string ManifestFile="workspace-backup.xml";
   const string TemplatesPrefix="Templates/";
+  const string CatalogsPrefix=SharedCatalogLibrary.Folder+"/";
   const int MaxFiles=512,MaxProfiles=1024,MaxManifest=512*1024,MaxTemplate=64*1024*1024,MaxProfileBytes=4*1024*1024;
   const int MaxBatchBytes=64000000;
   const long MaxTotal=256L*1024*1024;
@@ -230,20 +234,26 @@ namespace EanEtikety {
    if(Directory.Exists(root))UpdateFiles.NoReparse(root);
    var state=new WorkspaceBackupState(templates,profiles,batches);
    long total=0;
-   string library=UpdateFiles.Child(root,"Templates");
-   if(templates&&File.Exists(library))throw PathConflict("Templates");
-   if(templates&&Directory.Exists(library)){
+   void CaptureFolder(string prefix,string pattern,int limit){
+    string folder=prefix[..^1];
+    string library=UpdateFiles.Child(root,folder);
+    if(File.Exists(library))throw PathConflict(folder);
+    if(!Directory.Exists(library))return;
     UpdateFiles.NoReparse(library);
-    var paths=Directory.GetFiles(library,"*.ean.xml");
-    if(paths.Length>MaxFiles)throw InvalidBackup();
+    var paths=Directory.GetFiles(library,pattern);
+    if(paths.Length>MaxFiles-state.Files.Count)throw InvalidBackup();
     for(int i=0;i<paths.Length;i++){
      WorkContext.Report("Čítam pracovné údaje…",i,paths.Length);
-     string name=TemplatesPrefix+Path.GetFileName(paths[i]);
-     ValidateName(name,state);
+     string name=prefix+Path.GetFileName(paths[i]);
+     ValidateName(name,state,true);
      long size=new FileInfo(paths[i]).Length;
      total=CheckTotal(total,size);
-     Add(state,ReadFile(paths[i],name,MaxTemplate));
+     Add(state,ReadFile(paths[i],name,limit));
     }
+   }
+   if(templates){
+    CaptureFolder(TemplatesPrefix,"*.ean.xml",MaxTemplate);
+    CaptureFolder(CatalogsPrefix,"*.xml",SharedCatalogLibrary.MaxBytes);
    }
    string profilePath=UpdateFiles.Child(root,ProfilesFile);
    if(profiles&&Directory.Exists(profilePath))throw PathConflict(ProfilesFile);
@@ -285,7 +295,8 @@ namespace EanEtikety {
     WorkspaceBackupManifest manifest;
     using(var stream=metadata.Open())
      manifest=ProjectXml.Decode<WorkspaceBackupManifest>(Utf8.GetString(ReadBytes(stream,metadata.Length,MaxManifest)));
-    if((manifest.Format!=1&&manifest.Format!=2)||(manifest.Format==1&&manifest.Batches)||(manifest.Format==2&&!manifest.Batches)||
+    if(manifest==null||manifest.Format is <1 or >3||(manifest.Format==1&&manifest.Batches)||(manifest.Format==2&&!manifest.Batches)||
+       (manifest.Format==3&&!manifest.Templates)||
        (!manifest.Templates&&!manifest.Profiles&&!manifest.Batches)||manifest.Files==null||
        manifest.Files.Count!=entries.Count-1)throw InvalidBackup();
     var state=new WorkspaceBackupState(manifest.Templates,manifest.Profiles,manifest.Batches);
@@ -294,12 +305,13 @@ namespace EanEtikety {
      WorkContext.Report("Overujem zálohu…",i,manifest.Files.Count);
      var item=manifest.Files[i];
      if(item==null||!UpdateFiles.Hex(item.Sha256,64))throw InvalidBackup();
-     ValidateName(item.Path,state);
+     ValidateName(item.Path,state,manifest.Format==3);
      ZipArchiveEntry entry;
      if(!entries.TryGetValue(item.Path,out entry)||entry.FullName!=item.Path||entry.Length!=item.Size)throw InvalidBackup();
      total=CheckTotal(total,item.Size);
      using(var input=entry.Open()){
-      int limit=item.Path==ProfilesFile?MaxProfileBytes:item.Path==BatchesFile?MaxBatchBytes:MaxTemplate;
+      int limit=item.Path==ProfilesFile?MaxProfileBytes:item.Path==BatchesFile?MaxBatchBytes:
+       IsCatalog(item.Path)?SharedCatalogLibrary.MaxBytes:MaxTemplate;
       var blob=new WorkspaceBackupFile(item.Path,ReadBytes(input,item.Size,limit));
       if(blob.Hash!=item.Sha256)throw InvalidBackup();
       Add(state,blob);
@@ -315,15 +327,19 @@ namespace EanEtikety {
      collection.Validate(true);
      state.PrintBatches=collection.Batches;
     }
-   ValidateTemplates(state,true);
+    ValidateTemplates(state,true);
     return state;
    }
   }
 
-  static void ValidateName(string name,WorkspaceBackupState state) {
+  static bool IsCatalog(string name)=>name.StartsWith(CatalogsPrefix,StringComparison.Ordinal);
+
+  static void ValidateName(string name,WorkspaceBackupState state,bool allowCatalogs) {
    UpdateFiles.SafeName(name);
    if(state.Profiles&&name==ProfilesFile)return;
    if(state.Batches&&name==BatchesFile)return;
+   if(state.Templates&&allowCatalogs&&IsCatalog(name)&&name.EndsWith(".xml",StringComparison.Ordinal)&&
+      TemplateInput.IsId(name[CatalogsPrefix.Length..^4]))return;
    if(!state.Templates||!name.StartsWith(TemplatesPrefix,StringComparison.Ordinal)||
       name.IndexOf('/',TemplatesPrefix.Length)>=0||!name.EndsWith(".ean.xml",StringComparison.OrdinalIgnoreCase))throw InvalidBackup();
   }
@@ -337,6 +353,11 @@ namespace EanEtikety {
    foreach(var file in state.Files.Values){
     WorkContext.Check();
     if(file.Name==ProfilesFile||file.Name==BatchesFile)continue;
+    if(IsCatalog(file.Name)){
+     var catalog=SharedCatalogLibrary.Decode(Utf8.GetString(file.Bytes),Path.GetFileNameWithoutExtension(file.Name));
+     state.CatalogNames.Add(file.Name,catalog.Name);
+     continue;
+    }
     try{using(var memory=new MemoryStream(file.Bytes,false))using(var stream=new CheckedReadStream(memory))Engine.Load(stream);}
     catch(OperationCanceledException){throw;}
     catch(Exception ex){
@@ -379,7 +400,9 @@ namespace EanEtikety {
   }
 
   static void SaveArchive(string path,WorkspaceBackupState state) {
-   var manifest=new WorkspaceBackupManifest{Format=state.Batches?2:1,Templates=state.Templates,Profiles=state.Profiles,Batches=state.Batches};
+   var manifest=new WorkspaceBackupManifest{
+    Format=state.Files.Keys.Any(IsCatalog)?3:state.Batches?2:1,Templates=state.Templates,Profiles=state.Profiles,Batches=state.Batches
+   };
    var names=new List<string>(state.Files.Keys);
    names.Sort(StringComparer.Ordinal);
    long total=0;

@@ -1338,3 +1338,38 @@ Vstup používa katalóg položiek. Zmeňte mapovanie katalógu.	The item catalo
 Kód položky z katalógu	Catalog item code	Kód položky z katalogu	Katalógustétel kódja
 Chýba kód položky.	The item code is missing.	Chybí kód položky.	Hiányzik a tételkód.
 Kód položky „{0}“ v katalógu chýba.	Item code “{0}” was not found in the catalog.	Kód položky „{0}“ v katalogu chybí.	A(z) „{0}” tételkód nem található a katalógusban.
+Knižnica katalógov…	Catalog library…	Knihovna katalogů…	Katalógustár…
+Vložený katalóg položiek…	Embedded item catalog…	Vložený katalog položek…	Beágyazott tételkatalógus…
+Šablóna nemá vložený katalóg položiek.	The template has no embedded item catalog.	Šablona nemá vložený katalog položek.	A sablon nem tartalmaz beágyazott tételkatalógust.
+Pri tlači sa používa pripojený zdieľaný katalóg.	Printing uses the linked shared catalog.	Při tisku se používá připojený sdílený katalog.	A nyomtatás a csatolt megosztott katalógust használja.
+Ukladám katalóg…	Saving catalog…	Ukládám katalog…	Katalógus mentése…
+Šablóny a zdieľané katalógy	Templates and shared catalogs	Šablony a sdílené katalogy	Sablonok és megosztott katalógusok
+Nahradiť existujúce šablóny, katalógy a profily	Replace existing templates, catalogs and profiles	Nahradit existující šablony, katalogy a profily	Meglévő sablonok, katalógusok és profilok cseréje
+Zdieľaný katalóg…	Shared catalog…	Sdílený katalog…	Megosztott katalógus…
+Zdieľaný katalóg	Shared catalog	Sdílený katalog	Megosztott katalógus
+Načítavam zdieľaný katalóg…	Loading the shared catalog…	Načítám sdílený katalog…	Megosztott katalógus betöltése…
+Aktualizovať katalóg…	Update catalog…	Aktualizovat katalog…	Katalógus frissítése…
+Skopírovať vložený katalóg…	Copy embedded catalog…	Zkopírovat vložený katalog…	Beágyazott katalógus másolása…
+Názov katalógu	Catalog name	Název katalogu	Katalógus neve
+Zadajte názov katalógu.	Enter a catalog name.	Zadejte název katalogu.	Adja meg a katalógus nevét.
+Zdroj zdieľaného katalógu	Shared catalog source	Zdroj sdíleného katalogu	A megosztott katalógus forrása
+Zobraziť náhľad zmien…	Preview changes…	Zobrazit náhled změn…	Módosítások előnézete…
+Ukážka položky	Sample item	Ukázka položky	Mintatétel
+Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
+Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete
+Pridané {0} · Zmenené {1} · Chýbajúce {2}	Added {0} · Changed {1} · Missing {2}	Přidané {0} · Změněné {1} · Chybějící {2}	Hozzáadva {0} · Módosítva {1} · Hiányzik {2}
+Pridané stĺpce	Added columns	Přidané sloupce	Hozzáadott oszlopok
+Chýbajúce stĺpce	Missing columns	Chybějící sloupce	Hiányzó oszlopok
+Zmeny stĺpcov	Column changes	Změny sloupců	Oszlopmódosítások
+Potvrdiť aktualizáciu katalógu	Confirm catalog update	Potvrdit aktualizaci katalogu	Katalógusfrissítés megerősítése
+„{0}“ potrebuje stĺpce {1}.	“{0}” requires these columns: {1}.	„{0}“ potřebuje sloupce {1}.	A(z) „{0}” sablonhoz a következő oszlopok szükségesek: {1}.
+Otvorený projekt	Open project	Otevřený projekt	Megnyitott projekt
+Vyberte katalóg	Choose a catalog	Vyberte katalog	Válasszon katalógust
+Pomenovaný vstup	Named input	Pojmenovaný vstup	Elnevezett bemenet
+Najprv importujte katalóg do knižnice katalógov.	Import a catalog into the catalog library first.	Nejprve importujte katalog do knihovny katalogů.	Először importáljon egy katalógust a katalógustárba.
+Priraďte chýbajúce stĺpce alebo odstráňte ich priradenie.	Assign the missing columns or clear their mappings.	Přiřaďte chybějící sloupce nebo odstraňte jejich přiřazení.	Rendelje hozzá a hiányzó oszlopokat, vagy törölje a hozzárendelésüket.
+Zdieľaný katalóg nie je dostupný v tomto pracovnom priestore.	The shared catalog is unavailable in this workspace.	Sdílený katalog není v tomto pracovním prostoru dostupný.	A megosztott katalógus nem érhető el ezen a munkaterületen.
+Zdieľaný katalóg sa medzitým zmenil. Otvorte náhľad znova.	The shared catalog changed. Open the preview again.	Sdílený katalog se mezitím změnil. Otevřete náhled znovu.	A megosztott katalógus megváltozott. Nyissa meg újra az előnézetet.
+Neplatné mapovanie zdieľaného katalógu.	Invalid shared catalog mapping.	Neplatné mapování sdíleného katalogu.	Érvénytelen megosztottkatalógus-leképezés.
+Neplatný zdieľaný katalóg.	Invalid shared catalog.	Neplatný sdílený katalog.	Érvénytelen megosztott katalógus.
+V zdieľanom katalógu „{0}“ chýbajú stĺpce {1}.	Columns {1} are missing from the shared catalog “{0}”.	Ve sdíleném katalogu „{0}“ chybějí sloupce {1}.	A(z) „{0}” megosztott katalógusból hiányoznak a következő oszlopok: {1}.

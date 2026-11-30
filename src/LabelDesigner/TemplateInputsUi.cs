@@ -31,7 +31,8 @@ namespace EanEtikety {
    remove=Btn(Loc.T("Odstrániť"),delegate{
     if(list.SelectedItem is not InputRow row)return;
     if(row.Input.IsReferenced(document)){status.Text=Loc.T("Vstup používa prvok, výpočet alebo pravidlo zobrazenia.");return;}
-    if(document.Catalog?.Bindings.Exists(binding=>binding.Target==row.Input.Id)==true){
+    if(document.Catalog?.Bindings.Exists(binding=>binding.Target==row.Input.Id)==true||
+       document.CatalogLink?.Bindings.Exists(binding=>binding.InputId==row.Input.Id)==true){
      status.Text=Loc.T("Vstup používa katalóg položiek. Zmeňte mapovanie katalógu.");
      return;
     }

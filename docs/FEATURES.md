@@ -16,6 +16,16 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Zdieľaný lokálny katalóg** založíte cez **Projekt → Knižnica katalógov…**
+  importom CSV/XLSX alebo skopírovaním katalógu z otvoreného projektu.
+  Voľba **Zdieľaný katalóg…** v projekte alebo správe uloženej šablóny
+  priradí stĺpce katalógu k pomenovaným vstupom danej šablóny.
+  Pri aktualizácii vidno pridané, zmenené a chýbajúce položky, zmeny stĺpcov
+  aj chýbajúce priradenia v knižnici šablón a otvorenom projekte.
+  Po potvrdení sa zmena prejaví pri ďalšej príprave rýchlej alebo dávkovej
+  tlače. Náhľad a výstup danej úlohy používajú rovnaké načítané údaje.
+  Zdieľaný katalóg sa ukladá v lokálnom pracovnom priestore. Pri prenose na
+  iný počítač použite v prenosnej zálohe voľbu **Šablóny a zdieľané katalógy**.
 - **Dávková tlač z katalógu** páruje celý kód položky zo stĺpca CSV/XLSX.
   V kroku **Mapovanie** vyberte **Kód položky z katalógu**. Kód si zachová
   úvodné nuly. Predvoľba dávky uloží výber stĺpca.
@@ -23,7 +33,7 @@ Názov produktu je naďalej Pre-release.
   vstupe má prednosť bunka zo súboru, aj keď je prázdna. Krok **Kontrola**
   zobrazí kód položky, výslednú etiketu a pôvodný riadok a stĺpec pri
   chýbajúcom alebo neznámom kóde. Úplne prázdne riadky sa preskočia.
-- **Katalóg položiek** v ponuke **Projekt → Katalóg položiek…** importuje
+- **Vložený katalóg položiek** v ponuke **Projekt → Vložený katalóg položiek…** importuje
   CSV alebo hárok XLSX. Vyberte stĺpec s jedinečným kódom, voliteľný názov
   a namapujte stĺpce na pomenované vstupy. Uloženú šablónu možno aktualizovať
   cez **Správa šablóny → Katalóg položiek…**. Pred uložením sa zobrazia chyby
@@ -122,7 +132,7 @@ Názov produktu je naďalej Pre-release.
   či aktuálna kontrola úlohu ešte našla.
 
 - **Prenosná záloha a obnova** na karte **Správa aplikácie → Zálohy**
-  prenesie šablóny s predvoľbami dávok, profily
+  prenesie šablóny s predvoľbami dávok, knižnicu zdieľaných katalógov, profily
   médií, potvrdené množstvá a uzávierky cez ZIP. Náhľad umožní vyriešiť
   konflikty pre jednotlivé dávky a priradiť tlačiarne. Pred obnovou vznikne
   lokálna záloha aktuálnych údajov.

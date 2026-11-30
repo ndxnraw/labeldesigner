@@ -114,6 +114,11 @@ namespace EanEtikety {
     if(path==null)return;
     try{ConfigureLibraryProductCatalog(library,path);}catch(Exception ex){Error(ex);}
    });
+   management.Items.Add(Loc.T(SharedCatalogLinkTitle),null,delegate{
+    string path=SelectedTemplate();
+    if(path==null)return;
+    try{ConfigureLibrarySharedCatalog(library,path);}catch(Exception ex){Error(ex);}
+   });
    management.Items.Add(Loc.T("Odstrániť šablónu"),null,delegate{RemoveTemplate();});
    void UpdateTemplateActions(){quick.Enabled=edit.Enabled=manage.Enabled=SelectedTemplate()!=null;}
    list.SelectedIndexChanged+=delegate{UpdateTemplateActions();};

@@ -20,7 +20,7 @@ public sealed class EditHistory {
   // Keep the raster shared across ordinary editor changes.
   var reference=s.EditorReference;
   var catalog=s.Catalog;
-  string xml=ProjectXml.Encode(s.WithoutEditorReference().WithoutCatalog());
+  string xml=ProjectXml.Encode(s.WithoutEditorReference().WithoutCatalog(keepLink:true));
   if(position>=0&&states[position].Xml==xml&&states[position].Reference==reference&&states[position].Catalog==catalog)return false;
   while(states.Count>position+1)Remove(states.Count-1);
   states.Add((xml,reference==null?null:reference with { },catalog));

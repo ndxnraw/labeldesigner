@@ -9,6 +9,10 @@ namespace EanEtikety {
   public string Code,Name;
   public int Row;
   public string[] Values;
+  public TextInputKind[] Kinds;
+  public string[] SourceErrors;
+
+  public TemplateInputValue ValueAt(int index)=>new(Values[index],Kinds?[index]??TextInputKind.Text,SourceErrors?[index]);
 
   public override string ToString()=>string.IsNullOrEmpty(Name)?Code:Code+" · "+Name;
  }
@@ -21,8 +25,8 @@ namespace EanEtikety {
  // Catalogs are snapshots. A successful import replaces the snapshot in the project.
  public sealed class ProductCatalog {
   public const string BatchTarget="catalog-item";
-  const int MaxRows=10000,MaxCharacters=2_000_000;
-  static readonly StringComparer Codes=StringComparer.OrdinalIgnoreCase;
+  internal const int MaxRows=10000,MaxCharacters=2_000_000;
+  internal static readonly StringComparer Codes=StringComparer.OrdinalIgnoreCase;
   public string SourceName,SheetName;
   public bool Header;
   public ColumnBinding CodeColumn,NameColumn;
@@ -51,18 +55,36 @@ namespace EanEtikety {
    }
    if(inputs.Count!=columns.Count)throw InvalidMapping();
    var result=new ProductCatalogImport();
+   catalog.Entries=ReadEntries(table,header,codeColumn,nameColumn,result.Issues,(row,entry,issue)=>{
+    entry.Values=new string[inputs.Count];
+    for(int i=0;i<inputs.Count;i++){
+     int column=catalog.Bindings[i].Column;
+     if(!inputs[i].TryNormalize(Cell(table,row,column),true,out entry.Values[i],out string error))
+      issue(column,inputs[i].NamedError(error));
+    }
+   });
+   if(result.Issues.Count==0){
+    catalog.Validate();
+    result.Catalog=catalog;
+   }
+   return result;
+  }
+
+  internal static List<ProductCatalogEntry> ReadEntries(DataTableSource table,bool header,int codeColumn,int nameColumn,
+      List<BatchInputIssue> issues,Action<int,ProductCatalogEntry,Action<int,string>> readValues){
+   var entries=new List<ProductCatalogEntry>();
    var seen=new Dictionary<string,int>(Codes);
    var duplicateFirstRows=new HashSet<int>();
    long characters=0;
    for(int index=header?1:0;index<table.Rows.Count;index++){
     WorkContext.Report("Kontrolujem položky katalógu…",index,table.Rows.Count);
     var source=table.Rows[index];
-    if(Array.TrueForAll(source,string.IsNullOrWhiteSpace))continue;
+    if(BatchData.IsBlankRow(source))continue;
     int number=table.SourceRow(index);
-    void Issue(int column,string message)=>result.Issues.Add(new BatchInputIssue{
+    void Issue(int column,string message)=>issues.Add(new BatchInputIssue{
      Row=number,Column=column,Message=message,Blocking=true
     });
-    var entry=new ProductCatalogEntry{Row=number,Values=new string[inputs.Count]};
+    var entry=new ProductCatalogEntry{Row=number};
     var code=Cell(table,index,codeColumn);
     entry.Code=code.Value.Trim();
     bool hasCode=code.Error==null&&!string.IsNullOrEmpty(entry.Code);
@@ -71,7 +93,7 @@ namespace EanEtikety {
     if(hasCode&&!seen.TryAdd(entry.Code,number)){
      int first=seen[entry.Code];
      string format=Loc.T("Rovnaká hodnota je aj v riadku {0}.");
-     if(duplicateFirstRows.Add(first))result.Issues.Add(new BatchInputIssue{
+     if(duplicateFirstRows.Add(first))issues.Add(new BatchInputIssue{
       Row=first,Column=codeColumn,Message=entry.Code+" · "+string.Format(format,number),Blocking=true
      });
      Issue(codeColumn,entry.Code+" · "+string.Format(format,first));
@@ -79,26 +101,18 @@ namespace EanEtikety {
     var name=Cell(table,index,nameColumn);
     entry.Name=name.Value.Trim();
     if(name.Error!=null||!ValidText(entry.Name))Issue(nameColumn,name.Error??Loc.T("Neplatná hodnota katalógu."));
-    for(int i=0;i<inputs.Count;i++){
-     int column=catalog.Bindings[i].Column;
-     if(!inputs[i].TryNormalize(Cell(table,index,column),true,out entry.Values[i],out string error))
-      Issue(column,inputs[i].NamedError(error));
-    }
+    readValues(index,entry,Issue);
     characters+=CharacterCount(entry);
-    if(characters>MaxCharacters||catalog.Entries.Count>=MaxRows)
+    if(characters>MaxCharacters||entries.Count>=MaxRows)
      throw new InvalidDataException(Loc.T("Katalóg prekračuje limit veľkosti."));
-    catalog.Entries.Add(entry);
+    entries.Add(entry);
    }
-   if(catalog.Entries.Count==0)throw new InvalidDataException(Loc.T("Tabuľka nemá požadované záznamy."));
-   result.Issues.Sort((a,b)=>a.Row!=b.Row?a.Row.CompareTo(b.Row):a.Column.CompareTo(b.Column));
-   if(result.Issues.Count==0){
-    catalog.Validate();
-    result.Catalog=catalog;
-   }
-   return result;
+   if(entries.Count==0)throw new InvalidDataException(Loc.T("Tabuľka nemá požadované záznamy."));
+   issues.Sort((a,b)=>a.Row!=b.Row?a.Row.CompareTo(b.Row):a.Column.CompareTo(b.Column));
+   return entries;
   }
 
-  static TemplateInputValue Cell(DataTableSource table,int row,int column)=>new(
+  internal static TemplateInputValue Cell(DataTableSource table,int row,int column)=>new(
    BatchData.Value(table.Rows[row],column),table.InputKind(row,column),table.ErrorsFor(row)?.GetValueOrDefault(column));
 
   static ColumnBinding Describe(DataTableSource table,bool header,int column,string target=null)=>new(){
@@ -132,7 +146,7 @@ namespace EanEtikety {
 
   public Dictionary<string,TemplateInputValue> ValuesFor(ProductCatalogEntry entry){
    var values=new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
-   for(int i=0;i<Bindings.Count;i++)values.Add(Bindings[i].Target,new TemplateInputValue(entry.Values[i]));
+   for(int i=0;i<Bindings.Count;i++)values.Add(Bindings[i].Target,entry.ValueAt(i));
    return values;
   }
 
@@ -150,14 +164,22 @@ namespace EanEtikety {
    var targets=new HashSet<string>(StringComparer.Ordinal);
    foreach(var binding in Bindings)
     if(!ValidColumn(binding)||!TemplateInput.IsId(binding.Target)||!targets.Add(binding.Target))throw Invalid();
+   ValidateEntries(Entries,Bindings.Count);
+  }
+
+  internal static void ValidateEntries(List<ProductCatalogEntry> entries,int columns){
+   if(entries==null||entries.Count<1||entries.Count>MaxRows)throw Invalid();
    var codes=new HashSet<string>(Codes);
    long characters=0;
    int previous=0;
-   foreach(var entry in Entries){
+   foreach(var entry in entries){
     WorkContext.Check();
     if(entry==null||entry.Row<=previous||string.IsNullOrWhiteSpace(entry.Code)||!ValidText(entry.Code)||
-       !codes.Add(entry.Code)||!ValidText(entry.Name)||entry.Values==null||entry.Values.Length!=Bindings.Count||
-       !Array.TrueForAll(entry.Values,ValidText))throw Invalid();
+       !codes.Add(entry.Code)||!ValidText(entry.Name)||entry.Values==null||entry.Values.Length!=columns||
+       !Array.TrueForAll(entry.Values,ValidText)||
+       entry.Kinds!=null&&(entry.Kinds.Length!=columns||!Array.TrueForAll(entry.Kinds,kind=>Enum.IsDefined(kind)))||
+       entry.SourceErrors!=null&&(entry.SourceErrors.Length!=columns||!Array.TrueForAll(entry.SourceErrors,error=>error==null||ValidText(error))))
+     throw Invalid();
     previous=entry.Row;
     characters+=CharacterCount(entry);
     if(characters>MaxCharacters)throw Invalid();
@@ -166,7 +188,7 @@ namespace EanEtikety {
 
   static bool ValidColumn(ColumnBinding binding)=>binding!=null&&binding.Column>=0&&binding.Column<256&&
    (binding.HeaderName==null||ValidText(binding.HeaderName));
-  static bool ValidText(string value){
+  internal static bool ValidText(string value){
    if(value==null||value.Length>4000)return false;
    try{XmlConvert.VerifyXmlChars(value);return true;}
    catch(XmlException){return false;}
@@ -174,6 +196,7 @@ namespace EanEtikety {
   static long CharacterCount(ProductCatalogEntry entry){
    long count=entry.Code.Length+entry.Name.Length;
    foreach(string value in entry.Values)count+=value.Length;
+   if(entry.SourceErrors!=null)foreach(string error in entry.SourceErrors)count+=error?.Length??0;
    return count;
   }
   static InvalidDataException InvalidMapping()=>new(Loc.T("Vyberte stĺpec kódu a namapujte aspoň jeden vstup."));

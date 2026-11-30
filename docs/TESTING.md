@@ -107,6 +107,12 @@ XLSX, direct input overrides, saved presets with reordered columns, and
 physical row diagnostics. It also opens the batch review, checks the rendered
 label, and follows a catalog lookup error back to the original record.
 
+`BatchImportTests` covers a shared local catalog used by two saved templates,
+their independent input mappings, update previews, stale updates, and print
+jobs prepared before and after confirmation. It exercises the CSV import and
+mapping dialogs, typed XLSX values after removing the source file, rendered
+quick and batch previews, and ZIP restore into a clean workspace.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

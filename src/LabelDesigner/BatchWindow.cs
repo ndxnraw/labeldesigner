@@ -73,7 +73,7 @@ namespace EanEtikety {
      };
      Action<string,string> bind=(key,name)=>{var saved=setup.Bindings.Find(b=>b.Target==key);add(key,name,saved==null?-1:saved.Column);};
      var model=owner.Read();
-     catalogAvailable=model.Catalog!=null;
+     catalogAvailable=model.Catalog!=null||model.CatalogLink!=null;
      if(table!=null&&(catalogAvailable||setup.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0)||
         preset?.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget)==true))
       bind(ProductCatalog.BatchTarget,Loc.T("Kód položky z katalógu"));
@@ -114,7 +114,10 @@ namespace EanEtikety {
     if(!CanPrepare())return;
     if(table!=null&&!candidate.Header&&!positionsConfirmed&&!ReviewSample(table,true))return;
     var model=owner.Read();model.Batch=candidate;DateTime instant=owner.currentTime();List<BatchRecord> prepared;
-    if(!owner.RunWork(window,"prepare-batch","Pripravujem dávku…",()=>BatchProcessing.Prepare(model,table,candidate.Header,candidate.Bindings,candidate.QuantityColumn,candidate.GeneratedCount,instant),out prepared))return;
+    bool useShared=model.CatalogLink!=null&&candidate.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0);
+    if(useShared)Clear();
+    if(!owner.RunWork(window,"prepare-batch","Pripravujem dávku…",()=>BatchProcessing.Prepare(
+      useShared?owner.ResolveSharedCatalog(model):model,table,candidate.Header,candidate.Bindings,candidate.QuantityColumn,candidate.GeneratedCount,instant),out prepared))return;
     owner.ChangeDocument(s=>s.Batch=candidate);setup=candidate;Clear();batch=prepared;comparisonTable=table;
     csvLineNumbers=table!=null&&table.HasCsvLineNumbers;records.Columns["row"].HeaderText=SourceRowHeading;
     foreach(var item in batch)included.Add(true);records.RowCount=batch.Count;UpdateSelectionSummary();preparedInfo.Text=Loc.T("Údaje pripravené")+": "+instant.ToString("g");if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];ShowRecordPreview();records.Focus();}

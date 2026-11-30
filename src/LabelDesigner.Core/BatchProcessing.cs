@@ -6,7 +6,7 @@ namespace EanEtikety {
  public static class BatchProcessing {
   public static List<BatchRecord> Prepare(LabelSettings template,DataTableSource table,bool header,List<ColumnBinding> bindings,int quantity,int generated,DateTime instant){
    int catalogColumn=ProductCatalog.BatchColumn(bindings);
-   var catalog=catalogColumn>=0?template.Catalog:null;
+   var catalog=catalogColumn>=0&&template.CatalogLink==null?template.Catalog:null;
    var catalogIndex=catalog?.IndexByCode();
    template=template.WithoutEditorReference().WithoutCatalog();
    int start=table!=null&&header&&table.Rows.Count>0?1:0,count=table==null?generated:table.Rows.Count-start;

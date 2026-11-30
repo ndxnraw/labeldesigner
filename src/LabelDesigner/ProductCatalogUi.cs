@@ -7,8 +7,9 @@ using static EanEtikety.ManagementLayout;
 
 namespace EanEtikety {
  public partial class MainForm {
-  const string CatalogTitle="Katalóg položiek…";
+  const string CatalogTitle="Vložený katalóg položiek…";
   ProductCatalog productCatalog;
+  SharedCatalogLink catalogLink;
 
   void EditProductCatalog(){
    CommitInspectorIfFocused();
@@ -27,11 +28,12 @@ namespace EanEtikety {
   }
 
   ProductCatalog ChooseProductCatalog(Form owner,LabelSettings template){
-   using var dialog=FeatureForm(CatalogTitle,590,290);
+   using var dialog=FeatureForm(CatalogTitle,590,310);
    var fields=FeatureStack(dialog);
    var existing=template.Catalog;
-   StackAdd(fields,Description(existing==null?Loc.T("Šablóna nemá katalóg položiek."):
+   StackAdd(fields,Description(existing==null?Loc.T("Šablóna nemá vložený katalóg položiek."):
     string.Format(Loc.T("{0} · {1} položiek"),existing.SourceName,existing.Entries.Count)));
+   if(template.CatalogLink!=null)StackAdd(fields,Description("Pri tlači sa používa pripojený zdieľaný katalóg."));
    if(template.Inputs.Count==0)StackAdd(fields,Description(Loc.T("Najprv pridajte pomenovaný vstup šablóny.")));
    ProductCatalog replacement=existing;
    var import=Btn(Loc.T("Importovať katalóg z CSV/XLSX…"),delegate{
@@ -199,7 +201,8 @@ namespace EanEtikety {
    dialog.ShowDialog(owner);
   }
 
-  void AddProductCatalogPicker(TableLayoutPanel fields,Form owner,LabelSettings template,Dictionary<string,TextBox> editors){
+  void AddProductCatalogPicker(TableLayoutPanel fields,Form owner,LabelSettings template,Dictionary<string,TextBox> editors,
+      Dictionary<string,TemplateInputValue> samples,Action selectionChanged){
    var catalog=template.Catalog;
    if(catalog==null||!catalog.Bindings.Exists(binding=>template.Inputs.Exists(input=>input.Id==binding.Target)))return;
    var selected=Description("");
@@ -208,10 +211,15 @@ namespace EanEtikety {
    var choose=Btn(Loc.T("Vybrať položku z katalógu…"),delegate{
     var item=ChooseCatalogItem(owner,catalog);
     if(item==null)return;
-    foreach(var value in catalog.ValuesFor(item))
-     if(editors.TryGetValue(value.Key,out var editor))editor.Text=value.Value.Value;
+    samples.Clear();
+    foreach(var value in catalog.ValuesFor(item)){
+     if(!editors.TryGetValue(value.Key,out var editor))continue;
+     samples.Add(value.Key,value.Value);
+     editor.Text=value.Value.Value;
+    }
     selected.Text=item.ToString();
     selected.Visible=true;
+    selectionChanged();
    },HeaderIcon.Table);
    choose.Name="quickPrintCatalog";
    StackAdd(fields,choose);

@@ -19,7 +19,7 @@ namespace EanEtikety {
    }
    var service=new WorkspaceBackup(workspace.DirectoryPath,LocalPrintHistory());
    ManagementLayout.AddRow(rows,Description("Vyberte, čo má obsahovať záloha."));
-   var templates=Check(rows,"Šablóny",true);
+   var templates=Check(rows,"Šablóny a zdieľané katalógy",true);
    var profiles=Check(rows,"Profily médií",true);
    var batches=Check(rows,"Dávky a uzávierky",false);
    ManagementLayout.AddRow(rows,Description("Záloha dávok obsahuje identifikátory, počty a uzávierky. Obsah na dotlač sa uchováva v histórii tlače."));
@@ -100,7 +100,7 @@ namespace EanEtikety {
      root.Controls.Add(map,0,1);
     }
 
-    var replace=new CheckBox{AutoSize=true,Name="workspaceReplace",Text=Loc.T("Nahradiť položky s rovnakým názvom")};
+    var replace=new CheckBox{AutoSize=true,Name="workspaceReplace",Text=Loc.T("Nahradiť existujúce šablóny, katalógy a profily")};
     root.Controls.Add(replace,0,2);
     var items=WorkspaceReviewGrid("workspaceRestoreItems");
     items.AccessibleName=dialog.Text;items.ReadOnly=true;items.VirtualMode=true;
@@ -146,7 +146,7 @@ namespace EanEtikety {
      if(candidate==null||e.RowIndex<0||e.RowIndex>=candidate.Items.Count)return;
      var item=candidate.Items[e.RowIndex];
      switch(e.ColumnIndex){
-      case 0:e.Value=Loc.T(item.BatchId!=null?"Dávka":item.SourcePrinter==null?"Šablóna":"Profil média");break;
+      case 0:e.Value=Loc.T(item.BatchId!=null?"Dávka":item.SharedCatalog?"Zdieľaný katalóg":item.SourcePrinter==null?"Šablóna":"Profil média");break;
       case 1:e.Value=item.Name;break;
       case 2:e.Value=item.BackupBatchSummary??item.SourcePrinter;break;
       case 3:e.Value=item.LocalBatchSummary??item.TargetPrinter;break;
