@@ -34,6 +34,7 @@ namespace EanEtikety {
  public static class BatchPresets {
   public const int MaxPresets=24;
   public const int SampleLimit=5;
+  internal const int MaxBindings=75+TemplateInput.MaximumCount;
 
   public static BatchPreset Capture(string name,BatchSetup setup,DataTableSource table,bool workbook) {
    if(table==null||table.Rows.Count==0)throw new InvalidDataException(Loc.T("Najprv importujte tabuľku."));
@@ -117,7 +118,7 @@ namespace EanEtikety {
    if(preset==null||string.IsNullOrWhiteSpace(preset.Name)||preset.Name.Length>80||preset.Name!=preset.Name.Trim()||
       preset.SheetName!=null&&preset.SheetName.Length>100||preset.CodePage!=65001&&preset.CodePage!=1250||
       preset.Separator!=';'&&preset.Separator!=','&&preset.Separator!='\t'||preset.Bindings==null||
-      preset.Bindings.Count>74+TemplateInput.MaximumCount)throw InvalidPreset();
+      preset.Bindings.Count>MaxBindings)throw InvalidPreset();
    var targets=new HashSet<string>(StringComparer.Ordinal);
    foreach(var binding in preset.Bindings) {
     if(binding==null||!ValidTarget(binding.Target)||!targets.Add(binding.Target)||
@@ -130,7 +131,7 @@ namespace EanEtikety {
   }
 
   internal static bool ValidTarget(string target) {
-   if(target=="code"||target=="quantity"||target=="unique"||target==LabelLanguages.BatchTarget||
+   if(target=="code"||target=="quantity"||target=="unique"||target==LabelLanguages.BatchTarget||target==ProductCatalog.BatchTarget||
       TemplateInput.TryTarget(target,out _))return true;
    if(string.IsNullOrEmpty(target))return false;
    int index;

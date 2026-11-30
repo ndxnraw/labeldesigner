@@ -20,6 +20,7 @@ namespace EanEtikety {
 
  // Catalogs are snapshots. A successful import replaces the snapshot in the project.
  public sealed class ProductCatalog {
+  public const string BatchTarget="catalog-item";
   const int MaxRows=10000,MaxCharacters=2_000_000;
   static readonly StringComparer Codes=StringComparer.OrdinalIgnoreCase;
   public string SourceName,SheetName;
@@ -27,6 +28,9 @@ namespace EanEtikety {
   public ColumnBinding CodeColumn,NameColumn;
   public List<ColumnBinding> Bindings=new();
   public List<ProductCatalogEntry> Entries=new();
+
+  internal static int BatchColumn(List<ColumnBinding> bindings)=>
+   bindings.Find(binding=>binding.Target==BatchTarget&&binding.Column>=0)?.Column??-1;
 
   public static ProductCatalogImport Import(DataTableSource table,bool header,int codeColumn,int nameColumn,
       IReadOnlyDictionary<string,int> columns,LabelSettings template,string sourceName){
@@ -115,6 +119,15 @@ namespace EanEtikety {
      results.Add(entry);
    }
    return results;
+  }
+
+  internal Dictionary<string,ProductCatalogEntry> IndexByCode(){
+   var index=new Dictionary<string,ProductCatalogEntry>(Entries.Count,Codes);
+   foreach(var entry in Entries){
+    WorkContext.Check();
+    index.Add(entry.Code,entry);
+   }
+   return index;
   }
 
   public Dictionary<string,TemplateInputValue> ValuesFor(ProductCatalogEntry entry){

@@ -44,7 +44,8 @@ namespace EanEtikety {
   public static BatchReference Capture(DataTableSource table, BatchSetup mapping, int keyColumn,
       string sourceName, string sheetName, DateTime savedUtc) {
    if (mapping.UniqueColumn >= 0 && mapping.UniqueColumn != keyColumn) throw MappingChanged();
-   BatchComparison.EnsureIdentifiers(table, mapping.Header, keyColumn);
+   bool skipBlankRows = ProductCatalog.BatchColumn(mapping.Bindings) >= 0;
+   BatchComparison.EnsureIdentifiers(table, mapping.Header, keyColumn, skipBlankRows);
    var reference = new BatchReference { SourceName = Path.GetFileName(sourceName), SheetName = sheetName,
     SavedUtc = savedUtc, Header = mapping.Header, UsesConfiguredIdentifier = mapping.UniqueColumn >= 0,
     Identifier = Describe(table, mapping.Header, "unique", keyColumn) };
@@ -56,7 +57,7 @@ namespace EanEtikety {
     using (var writer = new BinaryWriter(raw, TextEncoding, true)) {
      for (int i = mapping.Header ? 1 : 0; i < table.Rows.Count; i++) {
       WorkContext.Report("Ukladám referenčnú dávku…", i, table.Rows.Count);
-      if (table.Rows[i].Length == 0) continue;
+      if (skipBlankRows ? BatchData.IsBlankRow(table.Rows[i]) : table.Rows[i].Length == 0) continue;
       if (++reference.RowCount > MaxRows) throw TooLarge();
       writer.Write(table.SourceRow(i));
       WriteValue(writer, BatchData.Value(table.Rows[i], keyColumn));
@@ -159,7 +160,7 @@ namespace EanEtikety {
    if (reference == null || reference.Version != 1 || string.IsNullOrWhiteSpace(reference.SourceName) || reference.SourceName.Length > 260 ||
        reference.SheetName != null && reference.SheetName.Length > 100 || reference.SavedUtc.Kind != DateTimeKind.Utc ||
        reference.RowCount < 1 || reference.RowCount > MaxRows || reference.Fields == null ||
-       reference.Fields.Count > 72+TemplateInput.MaximumCount ||
+       reference.Fields.Count > BatchPresets.MaxBindings-1 ||
        reference.PackedRows == null || reference.PackedRows.Length == 0 || reference.PackedRows.Length > MaxPackedBytes ||
        reference.Identifier == null || reference.Identifier.Target != "unique") throw InvalidReference();
    ValidateBinding(reference.Identifier, reference.Header);

@@ -32,11 +32,13 @@ namespace EanEtikety {
   sealed class Source {
    public readonly DataTableSource Table;
    public readonly int Start, Width, KeyColumn;
+   readonly bool skipBlankRows;
    public readonly Dictionary<string,int> Keys = new Dictionary<string,int>(StringComparer.Ordinal);
 
-   public Source(DataTableSource table, bool header, int keyColumn) {
+   public Source(DataTableSource table, bool header, int keyColumn, bool skipBlankRows) {
     Table = table;
     KeyColumn = keyColumn;
+    this.skipBlankRows = skipBlankRows;
     Start = header && table.Rows.Count > 0 ? 1 : 0;
     if (table.Rows.Count - Start > 10000) throw new InvalidDataException(Loc.T("Najviac 10000 záznamov"));
     foreach (var row in table.Rows) Width = Math.Max(Width, row.Length);
@@ -45,7 +47,7 @@ namespace EanEtikety {
 
    public string Key(int index) { return BatchData.Value(Table.Rows[index], KeyColumn); }
 
-   public bool HasRow(int index) { return Table.Rows[index].Length > 0; }
+   public bool HasRow(int index) => skipBlankRows ? !BatchData.IsBlankRow(Table.Rows[index]) : Table.Rows[index].Length > 0;
 
    public void ReadKeys(List<BatchComparisonIssue> issues, bool current, int offset, int total) {
     var reported = new HashSet<string>(StringComparer.Ordinal);
@@ -85,8 +87,8 @@ namespace EanEtikety {
    return CompareCore(current, reference, mapping, false, currentKey, 0, referenceColumns);
   }
 
-  internal static void EnsureIdentifiers(DataTableSource table, bool header, int column) {
-   var source = new Source(table, header, column);
+  internal static void EnsureIdentifiers(DataTableSource table, bool header, int column, bool skipBlankRows = false) {
+   var source = new Source(table, header, column, skipBlankRows);
    var issues = new List<BatchComparisonIssue>();
    source.ReadKeys(issues, true, 0, table.Rows.Count);
    if (issues.Count != 0)
@@ -96,8 +98,9 @@ namespace EanEtikety {
   static BatchComparisonResult CompareCore(DataTableSource current, DataTableSource reference,
       BatchSetup mapping, bool referenceHeader, int currentIdentifierColumn, int referenceIdentifierColumn,
       Dictionary<string,int> referenceColumns) {
-   var now = new Source(current, mapping.Header, currentIdentifierColumn);
-   var before = new Source(reference, referenceHeader, referenceIdentifierColumn);
+   bool skipBlankRows = ProductCatalog.BatchColumn(mapping.Bindings) >= 0;
+   var now = new Source(current, mapping.Header, currentIdentifierColumn, skipBlankRows);
+   var before = new Source(reference, referenceHeader, referenceIdentifierColumn, skipBlankRows);
    var result = new BatchComparisonResult();
    int rows = current.Rows.Count + reference.Rows.Count;
    int total = 2 * rows;

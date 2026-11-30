@@ -102,6 +102,11 @@ missing codes with original CSV/XLSX rows, leading zeros, searches, the quick
 fill dialog and preview, project persistence, catalog undo and redo, and the
 exclusion of the catalog from print snapshots and editable ZPL metadata.
 
+`BatchImportTests` covers exact catalog code lookup, leading zeros in CSV and
+XLSX, direct input overrides, saved presets with reordered columns, and
+physical row diagnostics. It also opens the batch review, checks the rendered
+label, and follows a catalog lookup error back to the original record.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

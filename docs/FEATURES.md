@@ -16,6 +16,13 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Dávková tlač z katalógu** páruje celý kód položky zo stĺpca CSV/XLSX.
+  V kroku **Mapovanie** vyberte **Kód položky z katalógu**. Kód si zachová
+  úvodné nuly. Predvoľba dávky uloží výber stĺpca.
+  Katalóg doplní pomenované vstupy bez priameho mapovania. Pri namapovanom
+  vstupe má prednosť bunka zo súboru, aj keď je prázdna. Krok **Kontrola**
+  zobrazí kód položky, výslednú etiketu a pôvodný riadok a stĺpec pri
+  chýbajúcom alebo neznámom kóde. Úplne prázdne riadky sa preskočia.
 - **Katalóg položiek** v ponuke **Projekt → Katalóg položiek…** importuje
   CSV alebo hárok XLSX. Vyberte stĺpec s jedinečným kódom, voliteľný názov
   a namapujte stĺpce na pomenované vstupy. Uloženú šablónu možno aktualizovať

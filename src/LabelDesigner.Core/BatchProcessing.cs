@@ -5,7 +5,10 @@ using System.Collections.Generic;
 namespace EanEtikety {
  public static class BatchProcessing {
   public static List<BatchRecord> Prepare(LabelSettings template,DataTableSource table,bool header,List<ColumnBinding> bindings,int quantity,int generated,DateTime instant){
-   template=template.WithoutEditorReference();
+   int catalogColumn=ProductCatalog.BatchColumn(bindings);
+   var catalog=catalogColumn>=0?template.Catalog:null;
+   var catalogIndex=catalog?.IndexByCode();
+   template=template.WithoutEditorReference().WithoutCatalog();
    int start=table!=null&&header&&table.Rows.Count>0?1:0,count=table==null?generated:table.Rows.Count-start;
    if(count<0||count>10000)throw new InvalidOperationException(Loc.T("Najviac 10000 záznamov"));
    var result=new List<BatchRecord>();
@@ -21,8 +24,10 @@ namespace EanEtikety {
     WorkContext.Report("Pripravujem záznamy…",i,count);
     int rowIndex=start+i;
     var row=table==null?new string[0]:table.Rows[rowIndex];
-    var record=BatchData.Record(template,row,bindings,quantity,i,table==null?i+1:table.SourceRow(rowIndex),instant,csv,
-     table?.InputKinds(rowIndex),table?.ErrorsFor(rowIndex));
+    if(catalogColumn>=0&&table!=null&&BatchData.IsBlankRow(row))continue;
+    int number=table==null?i+1:table.SourceRow(rowIndex);
+    var record=BatchData.Record(template,row,bindings,quantity,result.Count,number,instant,csv,
+     table?.InputKinds(rowIndex),table?.ErrorsFor(rowIndex),catalogColumn,catalog,catalogIndex);
     if(record.Label!=null&&record.Label.HideBarcode&&record.Label.Symbols.Count==0&&
         !record.Label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text))){
      record.AddIssue(-1,null,Loc.T("Dokument neobsahuje nič na tlač."));

@@ -1335,3 +1335,6 @@ Neplatná hodnota katalógu.	Invalid catalog value.	Neplatná hodnota katalogu.	
 Katalóg prekračuje limit veľkosti.	The catalog exceeds the size limit.	Katalog překračuje limit velikosti.	A katalógus túllépi a méretkorlátot.
 Neplatný katalóg položiek.	Invalid item catalog.	Neplatný katalog položek.	Érvénytelen tételkatalógus.
 Vstup používa katalóg položiek. Zmeňte mapovanie katalógu.	The item catalog uses this input. Change the catalog mapping.	Vstup používá katalog položek. Změňte mapování katalogu.	A tételkatalógus használja ezt a bemenetet. Módosítsa a katalógus leképezését.
+Kód položky z katalógu	Catalog item code	Kód položky z katalogu	Katalógustétel kódja
+Chýba kód položky.	The item code is missing.	Chybí kód položky.	Hiányzik a tételkód.
+Kód položky „{0}“ v katalógu chýba.	Item code “{0}” was not found in the catalog.	Kód položky „{0}“ v katalogu chybí.	A(z) „{0}” tételkód nem található a katalógusban.

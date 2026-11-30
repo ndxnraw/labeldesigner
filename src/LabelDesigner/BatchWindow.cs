@@ -16,6 +16,7 @@ namespace EanEtikety {
    readonly List<DataTableSource> tables=new List<DataTableSource>();readonly List<string> targets=new List<string>();
    List<BatchRecord> batch=new List<BatchRecord>();readonly List<bool> included=new List<bool>();
    string csvPath,tableSourcePath;char loadedSeparator;int loadedCodePage;bool updating,csvLineNumbers;
+   bool catalogAvailable;
    public BatchWindow(MainForm main){
     owner=main;setup=main.batchSetup.Copy();window=main.FeatureForm("Dávka a premenné",1100,750);window.Tag=this;
     sheet.DropDownStyle=ComboBoxStyle.DropDownList;sheet.Width=160;
@@ -62,14 +63,20 @@ namespace EanEtikety {
      var choices=new List<string>{Loc.T("Neprepojené")};int columns=0;if(table!=null)foreach(var row in table.Rows)columns=Math.Max(columns,row.Length);
      for(int i=0;i<columns;i++)choices.Add((i+1)+": "+(header.Checked&&table.Rows.Count>0?BatchData.Value(table.Rows[0],i):Loc.T("Stĺpec")));
      var column=(DataGridViewComboBoxColumn)mapping.Columns[1];column.Items.Clear();column.Items.AddRange(choices.ToArray());
-     schema=preset!=null&&table!=null?BatchPresets.Resolve(preset,table,columns):null;
+     schema=ResolveMapping(preset,table,columns);
      Action<string,string,int> add=(key,name,index)=>{
       int found;
-      if(preset!=null)index=schema!=null&&schema.Columns.TryGetValue(key,out found)?found:-1;
-      targets.Add(key);mapping.Rows.Add(name,index>=0&&index<columns?choices[index+1]:choices[0]);
+      bool catalog=key==ProductCatalog.BatchTarget;
+      if(preset!=null||catalog&&schema!=null)index=schema!=null&&schema.Columns.TryGetValue(key,out found)?found:-1;
+      bool unresolved=preset==null&&catalog&&schema?.Problems.ContainsKey(key)==true;
+      targets.Add(key);mapping.Rows.Add(name,unresolved?null:index>=0&&index<columns?choices[index+1]:choices[0]);
      };
      Action<string,string> bind=(key,name)=>{var saved=setup.Bindings.Find(b=>b.Target==key);add(key,name,saved==null?-1:saved.Column);};
      var model=owner.Read();
+     catalogAvailable=model.Catalog!=null;
+     if(table!=null&&(catalogAvailable||setup.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0)||
+        preset?.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget)==true))
+      bind(ProductCatalog.BatchTarget,Loc.T("Kód položky z katalógu"));
      var inputs=FieldCalculation.TextInputs(model);
      foreach(var named in model.Inputs)bind(TemplateInput.Target(named.Id),TemplateInputCaption(named));
      if(model.Languages!=null)bind(LabelLanguages.BatchTarget,Loc.T("Jazyk etikety"));
@@ -133,7 +140,8 @@ namespace EanEtikety {
     if(preview==null)return;
     int index=records.CurrentCell==null?-1:records.CurrentCell.RowIndex;
     var record=index>=0&&index<batch.Count?batch[index]:null;
-    previewCaption.Text=record==null?Loc.T("Pripravte dávku, aby sa zobrazil náhľad."):SourceRowHeading+" "+record.Row+(record.Error==null?"":
+    string item=record?.CatalogCode==null?"":" · "+SampleText(record.CatalogCode);
+    previewCaption.Text=record==null?Loc.T("Pripravte dávku, aby sa zobrazil náhľad."):SourceRowHeading+" "+record.Row+item+(record.Error==null?"":
      Environment.NewLine+Loc.T(record.PreviewLabel==null?"Náhľad tohto riadka nie je dostupný.":"Náhľad použiteľných prvkov. Záznam má chyby."));
     preview.Request(record==null?null:record.PreviewLabel);
    }

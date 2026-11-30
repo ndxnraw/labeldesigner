@@ -38,7 +38,7 @@ public class ColumnBinding {
 public class BatchRecord {
  public int Row,Count=1;
  public LabelSettings Label;
- public string Error,VariableValues;
+ public string Error,VariableValues,CatalogCode;
  public DateTime? PreparedAt;
  public readonly List<BatchInputIssue> Issues=new List<BatchInputIssue>();
  internal LabelSettings PartialPreview;
@@ -118,6 +118,7 @@ public static partial class BatchData {
     }
    }values[column-1]=value;if(error)errors[column-1]=value;else errors.Remove(column-1);}if(errors.Count>0)data.SetErrors(data.Rows.Count,errors);if(inputKinds.Exists(kind=>kind!=TextInputKind.Text))data.WorksheetInputs.Add(data.Rows.Count,inputKinds.ToArray());data.Rows.Add(values.ToArray());}output.Add(data);}return output;}}
  public static string Value(string[] row,int column){return column>=0&&column<row.Length?row[column]:"";}
+ internal static bool IsBlankRow(string[] row)=>Array.TrueForAll(row,string.IsNullOrWhiteSpace);
  public static Dictionary<string,string> Variables(LabelSettings template,int index,DateTime instant){var result=new Dictionary<string,string>(StringComparer.Ordinal);foreach(var variable in template.Variables){if(!Regex.IsMatch(variable.Name??"",@"^[\p{L}_][\p{L}\p{N}_]*$")||result.ContainsKey(variable.Name))throw new InvalidDataException(Loc.T("Neplatný alebo duplicitný názov premennej"));string value;if(variable.Type=="Number"){if(variable.Digits<1||variable.Digits>30)throw new InvalidDataException(Loc.T("Neplatný počet číslic"));value=checked(variable.Start+variable.Step*index).ToString("D"+variable.Digits,CultureInfo.InvariantCulture);}else if(variable.Type=="Date")value=(variable.FixedDate?variable.Date:instant.Date).AddMonths(variable.Months).AddDays(variable.Days).ToString(variable.Format,CultureInfo.InvariantCulture);else if(variable.Type=="Fixed")value=variable.FixedValue;else throw new InvalidDataException(Loc.T("Neplatný typ premennej"));result.Add(variable.Name,variable.Prefix+value+variable.Suffix);}WorkContext.Check();return result;}
  internal static string Expand(string text,Dictionary<string,string> values){return StyledText.Variable.Replace(text??"",match=>VariableValue(match,values));}
  internal static void Expand(TextItem text,Dictionary<string,string> values){

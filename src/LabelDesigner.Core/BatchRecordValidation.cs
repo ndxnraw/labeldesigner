@@ -8,22 +8,45 @@ namespace EanEtikety {
  public static partial class BatchData {
   public static BatchRecord Record(LabelSettings template,string[] row,List<ColumnBinding> mappings,
       int quantityColumn,int index,int rowNumber,DateTime instant) {
-   return Record(template,row,mappings,quantityColumn,index,rowNumber,instant,false);
+   int catalogColumn=ProductCatalog.BatchColumn(mappings);
+   var catalog=catalogColumn<0?null:template.Catalog;
+   return Record(template,row,mappings,quantityColumn,index,rowNumber,instant,false,
+    catalogColumn:catalogColumn,catalog:catalog,catalogIndex:catalog?.IndexByCode());
   }
 
   internal static BatchRecord Record(LabelSettings template,string[] row,List<ColumnBinding> mappings,
       int quantityColumn,int index,int rowNumber,DateTime instant,bool csv,TextInputKind[] inputKinds=null,
-      IReadOnlyDictionary<int,string> worksheetErrors=null) {
+      IReadOnlyDictionary<int,string> worksheetErrors=null,int catalogColumn=-1,ProductCatalog catalog=null,
+      IReadOnlyDictionary<string,ProductCatalogEntry> catalogIndex=null) {
    var record=new BatchRecord { Row=rowNumber, PreparedAt=instant };
    try {
     WorkContext.Check();
+    ProductCatalogEntry item=null;
+    if(catalogColumn>=0){
+     string code=Value(row,catalogColumn).Trim();
+     string error=catalog==null?Loc.T("Šablóna nemá katalóg položiek."):worksheetErrors?.GetValueOrDefault(catalogColumn);
+     if(error==null){
+      if(code.Length==0)error=Loc.T("Chýba kód položky.");
+      else if(!catalogIndex.TryGetValue(code,out item)){
+       string display=code.Length<=120?code:code[..119]+"…";
+       error=string.Format(Loc.T("Kód položky „{0}“ v katalógu chýba."),display);
+      }
+     }
+     if(error!=null){
+      record.Count=0;
+      record.AddIssue(catalogColumn,ProductCatalog.BatchTarget,error);
+      return record;
+     }
+     record.CatalogCode=item.Code;
+    }
     var label=JobPreparation.CloneForPreparation(template);
     var columns=new Dictionary<string,int>(StringComparer.Ordinal);
-    var namedValues=new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
+    var namedValues=item==null?new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal):catalog.ValuesFor(item);
+    foreach(string id in namedValues.Keys)columns.Add(TemplateInput.Target(id),catalogColumn);
     var kinds=new Dictionary<int,TextInputKind>();
     string requestedLanguage=null;
     foreach(var binding in mappings) {
-     if(binding.Column<0)continue;
+     if(binding.Column<0||binding.Target==ProductCatalog.BatchTarget)continue;
      if(TemplateInput.TryTarget(binding.Target,out string inputId)){
       string raw=Value(row,binding.Column);
       string error=csv&&binding.Column>=row.Length?Loc.T("V riadku chýba namapovaný stĺpec."):

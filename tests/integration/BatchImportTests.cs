@@ -1,5 +1,178 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void CatalogBatch(string dir){
+  var template=LabelSettings.Default();
+  template.Width=100;template.Height=58;template.Kind=128;template.BarX=5;template.BarWidth=60;
+  var code=new TemplateInput{Name="Barcode",Required=true,DefaultValue="DEFAULT"};
+  var name=new TemplateInput{Name="Name",DefaultValue="Default name"};
+  var lot=new TemplateInput{Name="Lot",Required=true,DefaultValue="DEFAULT-LOT"};
+  template.Inputs.AddRange(new[]{code,name,lot});
+  template.Texts.Add(new TextItem{X=3,Y=40,Width=70,Height=7,Text="Lot"});
+  Elements.Meta(template,-1).InputBinding=new(){InputId=code.Id};
+  Elements.Meta(template,0).InputBinding=new(){InputId=name.Id};
+  Elements.Meta(template,1).InputBinding=new(){InputId=lot.Id};
+  var table=BatchData.CsvText("SKU;Code;Name;Lot\r\n000123;000042;First item;Stock lot\r\n123;000987;Second item;Second lot",';');
+  var imported=ProductCatalog.Import(table,true,0,2,new Dictionary<string,int>{{code.Id,1},{name.Id,2},{lot.Id,3}},
+   template,"catalog.csv");
+  template.Catalog=imported.Catalog;
+  var instant=new DateTime(2026,11,30);
+  var bindings=new List<ColumnBinding>{
+   new(){Target=ProductCatalog.BatchTarget,Column=0},new(){Target=TemplateInput.Target(lot.Id),Column=2}
+  };
+  var csv=BatchData.CsvText("SKU;Qty;Lot;Notes\r\n000123;24;LOT-25;\"two\r\nlines\"\r\n"+
+   "123;1;LOT-26;\r\n00012;2;LOT-27;\r\n;1;LOT-28;\r\n000123;3;;\r\n000123;2;LOT-29;",';');
+  var rows=BatchProcessing.Prepare(template,csv,true,bindings,1,0,instant);
+  Check(rows[0].Label!=null&&rows[0].PreviewLabel.Texts[0].Text=="First item"&&
+   Engine.Caption(rows[0].Label)=="000042"&&rows[0].Label.Texts[1].Text=="LOT-25"&&rows[0].Count==24,
+   "catalog batch lookup supplies linked artwork while the mapped lot and quantity come from the source row");
+  Check(rows[1].Row==4&&Engine.Caption(rows[1].Label)=="000987","catalog codes with and without leading zeros remain distinct");
+  Check(rows[2].Row==5&&rows[2].Label==null&&rows[2].PreviewLabel==null&&
+   rows[2].Issues.Exists(issue=>issue.Blocking&&issue.Row==5&&issue.Column==0&&issue.Message.Contains("00012")),
+   "an unknown partial code is blocked with the exact physical CSV line and lookup column");
+  Check(rows[3].Row==6&&rows[3].Label==null&&rows[3].Issues.Exists(issue=>issue.Blocking&&issue.Row==6&&issue.Column==0),
+   "a missing catalog code reports the physical CSV line and lookup column");
+  Check(rows[4].Row==7&&rows[4].Label==null&&rows[4].Issues.Exists(issue=>issue.Blocking&&issue.Row==7&&issue.Column==2),
+   "an explicitly mapped blank required input is validated from the batch and does not fall back to the catalog value");
+  Check(rows[5].Row==8&&rows[5].Label!=null&&rows[5].Label.Texts[1].Text=="LOT-29","the same catalog code can occur in successive independent batch records");
+  Check(OutputPlan.Create(new(){rows[0],rows[1],rows[5]},template,instant).Placements.Count==27&&rows[0].Label.Catalog==null,
+   "only the selected, resolved labels and requested quantities enter the output plan");
+  var catalogOnly=BatchProcessing.Prepare(template,csv,true,new(){bindings[0]},1,0,instant);
+  Check(catalogOnly[0].Label.Texts[1].Text=="Stock lot","unmapped inputs keep their catalog values");
+  var noCatalog=ProjectXml.Clone(template);noCatalog.Catalog=null;
+  Check(BatchProcessing.Prepare(noCatalog,csv,true,bindings,1,0,instant)[0] is {Label:null,Error:not null},
+   "a lookup mapped without a catalog cannot turn into printing template defaults");
+  var ordinary=BatchProcessing.Prepare(template,csv,true,new(){bindings[1]},1,0,instant);
+  Check(ordinary[0].Label!=null&&Engine.Caption(ordinary[0].Label)=="DEFAULT","ordinary batches remain available without selecting a catalog code column");
+  var single=BatchData.Record(template,new[]{"000123","1","SINGLE"},bindings,1,0,12,instant);
+  var rejected=BatchData.Record(template,new[]{"00012","1","SINGLE"},bindings,1,0,13,instant);
+  Check(single.Label!=null&&Engine.Caption(single.Label)=="000042"&&
+   rejected.Label==null&&rejected.Issues.Exists(issue=>issue.Row==13&&issue.Column==0&&issue.Blocking),
+   "the public record preparer uses the same exact catalog lookup and cannot emit defaults for an unknown item");
+
+  template.Batch.Bindings=bindings;
+  template.Batch.QuantityColumn=1;
+  var preset=BatchPresets.Capture("Stock run",template.Batch,csv,false);
+  template.Batch.Presets.Add(preset);template.Batch.ActivePresetName=preset.Name;
+  string project=Path.Combine(dir,"catalog-batch.ean.xml");
+  Engine.Save(project,template);
+  template=Engine.Load(project);
+  preset=template.Batch.Presets[0];
+  Check(preset.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.HeaderName=="SKU"),
+   "the catalog key mapping survives project and preset round trips");
+  var edited=ProjectXml.Clone(template);Elements.Remove(edited,new(){0});
+  Check(edited.Batch.Presets[0].Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget)&&
+   edited.Batch.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget),"layout edits keep the independent catalog mapping");
+  var withoutHeader=BatchData.CsvText("Lot;Quantity;Item\r\nNEW;2;000123",';');
+  Check(BatchPresets.Resolve(preset,withoutHeader,3).Problems.ContainsKey(ProductCatalog.BatchTarget),
+   "a missing catalog key header in a saved preset is reported before the batch is prepared");
+  var spaced=BatchData.CsvText("SKU;Qty;Lot;Order\r\n000123;1;L;Order 1\r\n ;; ;\r\n123;1;L;Order 2",';');
+  var comparisonMapping=template.Batch.Copy();
+  comparisonMapping.UniqueColumn=3;
+  var comparison=BatchComparison.Compare(spaced,spaced,comparisonMapping,true,3,3);
+  var reference=BatchReferences.Capture(spaced,comparisonMapping,3,"orders.csv",null,DateTime.UtcNow);
+  var compared=BatchReferences.Compare(spaced,comparisonMapping,reference);
+  Check(comparison.Issues.Count==0&&comparison.Unchanged==2&&reference.RowCount==2&&
+   compared.Issues.Count==0&&compared.Unchanged==2&&BatchReferences.Open(reference).SourceRow(1)==4,
+   "blank catalog rows are skipped consistently in preparation, comparison and saved batch references");
+
+  string xlsx=Path.Combine(dir,"catalog-batch.xlsx");
+  using(var zip=ZipFile.Open(xlsx,ZipArchiveMode.Create)){
+   Entry(zip,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Stock' r:id='r1'/></sheets></workbook>");
+   Entry(zip,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry(zip,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf/><xf numFmtId='164'/></cellXfs></styleSheet>");
+   Entry(zip,"xl/worksheets/sheet1.xml","<worksheet><sheetData>"+
+    "<row r='1'><c r='A1' t='inlineStr'><is><t>Lot</t></is></c><c r='B1' t='inlineStr'><is><t>Qty</t></is></c><c r='C1' t='inlineStr'><is><t>SKU</t></is></c></row>"+
+    "<row r='3'><c r='A3' t='inlineStr'><is><t>X-3</t></is></c><c r='B3'><v>2</v></c><c r='C3' s='1'><v>123</v></c></row>"+
+    "<row r='5'><c r='A5' t='inlineStr'><is><t>X-5</t></is></c><c r='B5'><v>1</v></c><c r='C5' t='inlineStr'><is><t>123</t></is></c></row>"+
+    "<row r='8'><c r='A8' t='inlineStr'><is><t>X-8</t></is></c><c r='B8'><v>1</v></c><c r='C8' t='e'><v>#N/A</v></c></row>"+
+    "</sheetData></worksheet>");
+  }
+  var sheet=BatchData.Xlsx(xlsx)[0];
+  var mapped=BatchPresets.Resolve(preset,sheet,3);
+  Check(mapped.Problems.Count==0&&mapped.Columns[ProductCatalog.BatchTarget]==2,"saved preset remaps the catalog key by header after Excel columns are reordered");
+  var sheetBindings=new List<ColumnBinding>{
+   new(){Target=ProductCatalog.BatchTarget,Column=mapped.Columns[ProductCatalog.BatchTarget]},
+   new(){Target=TemplateInput.Target(lot.Id),Column=mapped.Columns[TemplateInput.Target(lot.Id)]}
+  };
+  var worksheet=BatchProcessing.Prepare(template,sheet,true,sheetBindings,mapped.Columns["quantity"],0,instant);
+  Check(worksheet.Count==3&&worksheet[0].Row==3&&Engine.Caption(worksheet[0].Label)=="000042"&&
+   worksheet[0].Count==2&&worksheet[0].Label.Texts[1].Text=="X-3"&&worksheet[1].Row==5&&Engine.Caption(worksheet[1].Label)=="000987",
+   "padded numeric and literal Excel keys preserve zeros and sparse worksheet row numbers");
+  Check(worksheet[2].Row==8&&worksheet[2].Label==null&&worksheet[2].Issues.Exists(issue=>
+   issue.Blocking&&issue.Row==8&&issue.Column==2&&issue.Message.Contains("#N/A")),
+   "an Excel error in the lookup column is reported at its original workbook cell");
+  CatalogBatchDialog(dir,template,sheet);
+ }
+
+ static void CatalogBatchDialog(string dir,LabelSettings template,DataTableSource sheet){
+  const System.Reflection.BindingFlags members=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  object Call(object control,string name,params object[] args)=>control.GetType().GetMethod(name,members).Invoke(control,args);
+  using var main=new MainForm(Path.Combine(dir,"catalog-batch-ui.xml"));
+  main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();
+  Call(main,"Apply",template);
+  var windowType=typeof(MainForm).GetNestedType("BatchWindow",System.Reflection.BindingFlags.NonPublic);
+  using var window=(IDisposable)Activator.CreateInstance(windowType,main);
+  var batchForm=(Form)windowType.GetField("window",members).GetValue(window);
+  batchForm.StartPosition=FormStartPosition.Manual;batchForm.Location=new Point(-20000,-20000);
+  batchForm.Show(main);
+  Call(window,"InstallTables",new List<DataTableSource>{sheet});
+  var mapping=(DataGridView)windowType.GetField("mapping",members).GetValue(window);
+  var targets=(List<string>)windowType.GetField("targets",members).GetValue(window);
+  int lookup=targets.IndexOf(ProductCatalog.BatchTarget);
+  Check(lookup>=0&&Convert.ToString(mapping.Rows[lookup].Cells["column"].Value).Contains("SKU"),
+   "the real batch mapping restores the catalog key field from the active preset");
+  Check((bool)Call(window,"CanPrepare"),"catalog setup can be prepared");
+  Call(window,"Prepare");
+  var preview=(PictureBox)windowType.GetField("view",members).GetValue(window);
+  var caption=(Label)windowType.GetField("previewCaption",members).GetValue(window);
+  var records=(DataGridView)windowType.GetField("records",members).GetValue(window);
+  var clock=System.Diagnostics.Stopwatch.StartNew();
+  while(preview.Image==null&&clock.ElapsedMilliseconds<20000){Application.DoEvents();System.Threading.Thread.Sleep(5);}
+  Check(records.RowCount==3&&preview.Image!=null&&caption.Text.Contains("3")&&caption.Text.Contains("000123"),
+   "the review step shows the rendered catalog label and the original row and catalog key");
+  Check(!((Button)windowType.GetField("printSelected",members).GetValue(window)).Enabled,
+   "an included unresolved catalog row blocks the normal print action");
+  bool inspected=false;
+  Exception failure=null;
+  using var timer=new Timer{Interval=80};
+  timer.Tick+=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    if(dialog.Controls.Find("batchIssues",true) is not {Length:1} controls)continue;
+    timer.Stop();
+    try{
+     var issues=(DataGridView)controls[0];
+     Check(issues.RowCount==1&&(int)issues.Rows[0].Cells["source"].Value==8&&(int)issues.Rows[0].Cells["column"].Value==3,
+      "catalog lookup errors appear in the real issue list with the original row and column");
+     issues.CurrentCell=issues.Rows[0].Cells["source"];
+     inspected=true;
+     dialog.AcceptButton.PerformClick();
+    }catch(Exception ex){failure=ex;dialog.DialogResult=DialogResult.Cancel;}
+    break;
+   }
+  };
+  timer.Start();Call(window,"ShowIssues");timer.Stop();
+  if(failure!=null)throw failure;
+  Check(inspected&&(int)records.CurrentRow.Cells["row"].Value==8&&preview.Image==null,
+   "jumping from a lookup error selects the original unresolved record without presenting an unrelated label");
+  Call(window,"ActivatePreset",new object[]{null});
+  var reordered=BatchData.CsvText("SKU;Qty;Lot\r\n000123;2;NEW",';');
+  Call(window,"InstallTables",new List<DataTableSource>{reordered});
+  lookup=targets.IndexOf(ProductCatalog.BatchTarget);
+  Check((bool)Call(window,"CanPrepare")&&Convert.ToString(mapping.Rows[lookup].Cells["column"].Value)=="1: SKU",
+   "a remembered manual lookup follows its header even when the catalog column moves");
+  var unrelated=BatchData.CsvText("Other code;Qty;Lot\r\n000123;2;NEW",';');
+  Call(window,"InstallTables",new List<DataTableSource>{unrelated});
+  lookup=targets.IndexOf(ProductCatalog.BatchTarget);
+  Check(lookup>=0&&mapping.Rows[lookup].Cells["column"].Value==null&&!(bool)Call(window,"CanPrepare"),
+   "a remembered manual lookup requires an explicit correction when the selected header is gone");
+  var choices=(DataGridViewComboBoxColumn)mapping.Columns["column"];
+  mapping.Rows[lookup].Cells["column"].Value=choices.Items[0];
+  Check((bool)Call(window,"CanPrepare"),"the operator can explicitly turn off a stale manual catalog lookup");
+  batchForm.Close();
+  Call(main,"Apply",template);
+  main.Close();
+ }
+
  static void FormattedFields(string dir){
   var template=LabelSettings.Default();template.Kind=128;template.Ean="000123";
   template.Texts[0].Text="1,5";template.Texts[0].AutoWidth=false;
@@ -521,7 +694,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");
