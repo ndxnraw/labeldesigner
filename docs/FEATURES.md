@@ -16,6 +16,14 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Katalóg položiek** v ponuke **Projekt → Katalóg položiek…** importuje
+  CSV alebo hárok XLSX. Vyberte stĺpec s jedinečným kódom, voliteľný názov
+  a namapujte stĺpce na pomenované vstupy. Pred uložením sa zobrazia chyby
+  vrátane oboch pôvodných riadkov pri duplicitnom kóde. V rýchlom vyplnení
+  možno položku vyhľadať podľa kódu alebo názvu, doplniť šaržu a množstvo
+  a skontrolovať etiketu v náhľade. Údaje sa ukladajú so šablónou a fungujú
+  offline. Kódy sa porovnávajú bez ohľadu na veľkosť písmen a okrajové
+  medzery. V XLSX použite textovú bunku alebo formát s nulami ako `000000`.
 - **Prepojenie na vstup** vo vlastnostiach prvku použije ten istý pomenovaný
   vstup v texte, čiarovom aj 2D kóde. K textu možno pridať pevný popis pred
   hodnotu aj za ňu. Pri GS1-128 sa vyberie existujúci aplikačný identifikátor.

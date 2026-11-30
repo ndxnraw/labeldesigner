@@ -35,6 +35,7 @@ public partial class MainForm {
    FeatureItem("Šablóny a nedávne projekty",HeaderIcon.Library,ShowLibrary),
    FeatureItem("Upraviteľné polia šablóny…",HeaderIcon.AddText,ConfigureQuickPrintFields),
    FeatureItem(TemplateInputsTitle,HeaderIcon.Data,()=>EditTemplateInputs()),
+   FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),
    FeatureItem("Jazyky etikety…",HeaderIcon.Data,EditLabelLanguages),
    FeatureItem("Automatické ukladanie",HeaderIcon.AutoSave,RecoveryPreferences)});
  }

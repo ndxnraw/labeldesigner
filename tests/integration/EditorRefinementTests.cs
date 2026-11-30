@@ -1,5 +1,165 @@
-using System;using System.IO;using System.Drawing;using System.Windows.Forms;using System.Reflection;using EanEtikety;
+using System;using System.IO;using System.Linq;using System.Drawing;using System.Windows.Forms;using System.Reflection;using EanEtikety;
 class EditorRefinementTests {
+ static void ProductCatalogQuickPrint(string dir){
+  var label=LabelSettings.Default();
+  label.Kind=128;label.BarWidth=46;label.BarX=5;
+  var code=new TemplateInput{Name="SKU",DefaultValue="00001",Required=true};
+  var name=new TemplateInput{Name="Name",DefaultValue="Product"};
+  var lot=new TemplateInput{Name="Lot",DefaultValue="LOT"};
+  var expiry=new TemplateInput{Name="Expiry",Kind=TemplateInputKind.Date};
+  label.Inputs.AddRange(new[]{code,name,lot,expiry});
+  Elements.Meta(label,-1).InputBinding=new(){InputId=code.Id};
+  Elements.Meta(label,0).InputBinding=new(){InputId=name.Id};
+  var columns=new System.Collections.Generic.Dictionary<string,int>{{code.Id,0},{name.Id,1}};
+  var invalid=BatchData.CsvText("SKU;Name\r\n00042;\"First\r\nitem\"\r\n00042;Duplicate\r\n;Missing code",';');
+  var rejected=ProductCatalog.Import(invalid,true,0,1,columns,label,"catalog.csv");
+  Check(rejected.Catalog==null&&rejected.Issues.Exists(issue=>issue.Row==2&&issue.Message.Contains("4"))&&
+   rejected.Issues.Exists(issue=>issue.Row==4&&issue.Message.Contains("2"))&&rejected.Issues.Exists(issue=>issue.Row==5),
+   "catalog rejects both occurrences of a duplicate and the missing code with original CSV line numbers");
+  var valid=BatchData.CsvText("SKU;Name\r\n00042;Červený výrobok\r\n42;Blue item\r\n\r\n",';');
+  var accepted=ProductCatalog.Import(valid,true,0,1,columns,label,"catalog.csv");
+  Check(accepted.Issues.Count==0&&accepted.Catalog.Entries.Count==2,"catalog keeps distinct text codes and skips entirely empty rows");
+  var item=accepted.Catalog.Find("cerveny").Single();
+  Check(item.Code=="00042"&&accepted.Catalog.Find("00042").Single().Row==2,"search matches names without accents and preserves exact leading zeros");
+  var values=accepted.Catalog.ValuesFor(item);
+  Check(!values.ContainsKey(lot.Id),"selection supplies only mapped inputs");
+  values[lot.Id]=new("LOT-99");
+  var draft=QuickPrint.Prepare(label,null,DateTime.Today,null,values);
+  Check(draft.CanPrint&&Engine.Caption(draft.Label)=="00042"&&draft.Label.Texts[0].Text=="Červený výrobok",
+   "the same quick print preview and output use both catalog-mapped fields");
+  Check(draft.CreatePlan(3).Placements.Count==3,"catalog selection keeps the requested print quantity");
+
+  string workbook=Path.Combine(dir,"product-catalog.xlsx");
+  using(var zip=System.IO.Compression.ZipFile.Open(workbook,System.IO.Compression.ZipArchiveMode.Create)){
+   void Entry(string path,string xml){using var writer=new StreamWriter(zip.CreateEntry(path).Open());writer.Write(xml);}
+   Entry("xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Stock' r:id='r1'/></sheets></workbook>");
+   Entry("xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry("xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='00000'/></numFmts><cellXfs><xf/><xf numFmtId='164'/></cellXfs></styleSheet>");
+   Entry("xl/worksheets/sheet1.xml","<worksheet><sheetData>"+
+    "<row r='1'><c r='A1' t='inlineStr'><is><t>SKU</t></is></c></row>"+
+    "<row r='3'><c r='A3' s='1'><v>42</v></c><c r='B3' t='inlineStr'><is><t>Red</t></is></c></row>"+
+    "<row r='7'><c r='A7' t='inlineStr'><is><t>00042</t></is></c><c r='B7' t='inlineStr'><is><t>Other</t></is></c></row>"+
+    "</sheetData></worksheet>");
+  }
+  var sheet=BatchData.Xlsx(workbook)[0];
+  var duplicate=ProductCatalog.Import(sheet,true,0,1,columns,label,"product-catalog.xlsx");
+  Check(duplicate.Catalog==null&&duplicate.Issues.Exists(issue=>issue.Row==3)&&duplicate.Issues.Exists(issue=>issue.Row==7),
+   "a padded XLSX number and the equivalent text code are duplicates with the original sheet rows");
+  sheet.Rows.RemoveAt(6);
+  var excel=ProductCatalog.Import(sheet,true,0,1,columns,label,"product-catalog.xlsx");
+  Check(excel.Catalog.ValuesFor(excel.Catalog.Entries[0])[code.Id].Value=="00042"&&excel.Catalog.Entries[0].Row==3,
+   "padded XLSX code is supplied as text without losing zeros or the source row");
+  var invalidDate=ProductCatalog.Import(sheet,true,0,-1,new System.Collections.Generic.Dictionary<string,int>{{expiry.Id,0}},label,"product-catalog.xlsx");
+  Check(invalidDate.Catalog==null&&invalidDate.Issues.Exists(issue=>issue.Row==3&&issue.Column==0),
+   "worksheet number mapped to a date reports the original row and source column");
+
+  label.Catalog=accepted.Catalog;
+  string project=Path.Combine(dir,"catalog-template.ean.xml");
+  Engine.Save(project,label);
+  var opened=Engine.Load(project);
+  opened.Inputs[0].Name="Renamed SKU";
+  Check(opened.Catalog.ValuesFor(opened.Catalog.Find("00042").Single())[code.Id].Value=="00042",
+   "product data and input mapping survive reopening the template and renaming the input");
+  var history=new EditHistory();history.Reset(opened);opened.Catalog=excel.Catalog;history.Record(opened);
+  Check(history.Undo().Catalog.Entries.Count==2&&history.Redo().Catalog.Entries.Count==1,"undo and redo restore catalog snapshots");
+  Check(QuickPrint.Prepare(opened,null,DateTime.Today,null,values).Label.Catalog==null,
+   "the print snapshot contains only selected values and no catalog payload");
+  string zpl=Path.Combine(dir,"catalog-output.zpl");
+  File.WriteAllText(zpl,"^XA^XZ");
+  ZplImport.AddProject(zpl,opened);
+  Check(ZplImport.Project(File.ReadAllText(zpl)) is {Catalog:null},
+   "editable ZPL metadata does not carry the catalog");
+
+  opened.Catalog=accepted.Catalog;
+  using var owner=new MainForm(Path.Combine(dir,"catalog-quick-print.xml"));
+  owner.StartPosition=FormStartPosition.Manual;
+  owner.Location=new Point(-20000,-20000);
+  owner.Show();
+  using var timer=new Timer{Interval=80};
+  Exception failure=null;
+  int phase=0;
+  Image original=null;
+  var deadline=DateTime.UtcNow.AddSeconds(30);
+  timer.Tick+=delegate{
+   var forms=Application.OpenForms.Cast<Form>().ToArray();
+   var quick=forms.FirstOrDefault(form=>form.Controls.Find("quickPrintCatalog",true).Length!=0);
+   var picker=forms.FirstOrDefault(form=>form.Controls.Find("catalogSearch",true).Length!=0);
+   try{
+    if(DateTime.UtcNow>deadline)throw new Exception("catalog search or quick print preview did not complete");
+    if(quick==null)return;
+    Control Control(string id)=>quick.Controls.Find(id,true)[0];
+    var picture=(PictureBox)Control("quickPrintPreview");
+    if(phase==0&&picture.Image!=null){
+     original=picture.Image;
+     Control("quickPrintInput"+lot.Id).Text="LOT-UI";
+     Control("quickPrintQuantity").Text="7";
+     phase=1;
+     ((Button)Control("quickPrintCatalog")).PerformClick();
+    }else if(phase==1&&picker!=null){
+     picker.Controls.Find("catalogSearch",true)[0].Text="cerveny";
+     var results=(ListBox)picker.Controls.Find("catalogSearchResults",true)[0];
+     Check(results.Items.Count==1&&((ProductCatalogEntry)results.SelectedItem).Code=="00042",
+      "the real search dialog finds the item by name");
+     phase=2;
+     ((Button)picker.Controls.Find("useCatalogItem",true)[0]).PerformClick();
+    }else if(phase==2&&picture.Image!=null&&picture.Image!=original&&Control("quickPrintContinue").Enabled){
+     Check(Control("quickPrintInput"+code.Id).Text=="00042"&&Control("quickPrintInput"+name.Id).Text=="Červený výrobok",
+      "selecting a product updates the named fields and refreshes the real quick print preview");
+     Check(Control("quickPrintInput"+lot.Id).Text=="LOT-UI"&&Control("quickPrintQuantity").Text=="7",
+      "selecting a product preserves the operator's lot and quantity");
+     phase=3;
+     timer.Stop();
+     quick.DialogResult=DialogResult.Cancel;
+    }
+   }catch(Exception ex){
+    failure=ex;
+    timer.Stop();
+    if(picker!=null)picker.DialogResult=DialogResult.Cancel;
+    if(quick!=null)quick.DialogResult=DialogResult.Cancel;
+   }
+  };
+  timer.Start();
+  Call(owner,"ShowQuickPrint",owner,opened);
+  timer.Stop();
+  if(failure!=null)throw failure;
+  Check(phase==3,"catalog selection was verified in quick print");
+  CatalogMappingDialog(owner,opened,code.Id,name.Id);
+  owner.Close();
+ }
+
+ static void CatalogMappingDialog(MainForm owner,LabelSettings previous,string code,string name){
+  var table=BatchData.CsvText("Name;SKU\r\nReplacement;00099",';');
+  using var timer=new Timer{Interval=80};
+  Exception failure=null;
+  var deadline=DateTime.UtcNow.AddSeconds(20);
+  timer.Tick+=delegate{
+   var window=Application.OpenForms.Cast<Form>().FirstOrDefault(form=>form.Controls.Find("catalogMapping",true).Length>0);
+   if(window==null)return;
+   try{
+    if(DateTime.UtcNow>deadline)throw new Exception("catalog mapping dialog did not show a sample");
+    var grid=(DataGridView)window.Controls.Find("catalogMapping",true)[0];
+    if(grid.Rows[0].Cells[2].Value==null)return;
+    Check((string)grid.Rows[0].Cells[2].Value=="00099"&&(string)grid.Rows[1].Cells[2].Value=="Replacement",
+     "the catalog mapping dialog restores code and name columns by header and previews the first record");
+    var save=(Button)window.Controls.Find("saveProductCatalog",true)[0];
+    Check(save.Enabled,"a restored mapping can import a replacement catalog");
+    timer.Stop();
+    save.PerformClick();
+   }catch(Exception ex){
+    failure=ex;timer.Stop();window.DialogResult=DialogResult.Cancel;
+   }
+  };
+  timer.Start();
+  var imported=(ProductCatalog)Call(owner,"MapProductCatalog",owner,previous,
+   new System.Collections.Generic.List<DataTableSource>{table},true,"replacement.csv");
+  timer.Stop();
+  if(failure!=null)throw failure;
+  Check(imported!=null&&imported.Entries.Count==1&&previous.Catalog.Entries.Count==2,
+   "import prepares a replacement without changing the current catalog until confirmed");
+  var values=imported.ValuesFor(imported.Entries[0]);
+  Check(values[code].Value=="00099"&&values[name].Value=="Replacement","restored input mappings follow reordered columns");
+ }
+
  static void NamedInputArtworkBindings(string dir){
   var label=LabelSettings.Default();
   label.Width=100;label.Height=80;
@@ -1707,5 +1867,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

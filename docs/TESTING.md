@@ -97,6 +97,11 @@ preview rendering, PDF, SVG, Word, and the ZPL raster and embedded XML.
 linear codes, QR and GS1, live preview, quick fill, leading zeros in CSV
 and XLSX, physical source rows, template persistence and reusable blocks.
 
+`EditorRefinementTests` covers local product catalog mapping, duplicate and
+missing codes with original CSV/XLSX rows, leading zeros, searches, the quick
+fill dialog and preview, project persistence, catalog undo and redo, and the
+exclusion of the catalog from print snapshots and editable ZPL metadata.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

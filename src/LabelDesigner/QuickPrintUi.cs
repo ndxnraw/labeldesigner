@@ -96,6 +96,8 @@ namespace EanEtikety {
     var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(0,0,12,0)};
     var fields=Stack();scroll.Controls.Add(fields);layout.Controls.Add(scroll,0,0);
     var editors=new Dictionary<int,TextBox>();
+    var namedEditors=new Dictionary<string,TextBox>(StringComparer.Ordinal);
+    AddProductCatalogPicker(fields,dialog,template,namedEditors);
     ComboBox labelLanguage=null;
     if(template.Languages!=null){
      var codes=template.Languages.Codes;
@@ -106,7 +108,6 @@ namespace EanEtikety {
      StackField(fields,Loc.T("Jazyk etikety"),labelLanguage);
     }
     var errors=new Dictionary<int,Label>();
-    var namedEditors=new Dictionary<string,TextBox>(StringComparer.Ordinal);
     var namedErrors=new Dictionary<string,Label>(StringComparer.Ordinal);
     foreach(var input in template.Inputs){
      var editor=Input(fields,TemplateInputCaption(input),input.DefaultValue);

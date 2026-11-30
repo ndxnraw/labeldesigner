@@ -9,23 +9,29 @@ public static class ProjectXml {
  public static void Save<T>(string path,T value,string backup){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{string xml=Encode(value);if(xml.Length>64000000)throw new InvalidDataException(Loc.T("Príliš veľa údajov"));File.WriteAllText(temp,xml,new System.Text.UTF8Encoding(false));if(File.Exists(path))File.Replace(temp,path,backup,true);else File.Move(temp,path);}finally{if(File.Exists(temp))File.Delete(temp);}}
 }
 public sealed class EditHistory {
- readonly List<(string Xml,EditorReference Reference)> states=new();
+ readonly List<(string Xml,EditorReference Reference,ProductCatalog Catalog)> states=new();
  readonly Dictionary<string,int> rasters=new(ReferenceEqualityComparer.Instance);
+ readonly Dictionary<ProductCatalog,(int Count,long Bytes)> catalogs=new(ReferenceEqualityComparer.Instance);
  int position=-1;long bytes;
  public bool CanUndo=>position>0;
  public bool CanRedo=>position>=0&&position<states.Count-1;
- public void Reset(LabelSettings s){states.Clear();rasters.Clear();position=-1;bytes=0;Record(s);}
+ public void Reset(LabelSettings s){states.Clear();rasters.Clear();catalogs.Clear();position=-1;bytes=0;Record(s);}
  public bool Record(LabelSettings s){
   // Keep the raster shared across ordinary editor changes.
   var reference=s.EditorReference;
-  string xml=ProjectXml.Encode(s.WithoutEditorReference());
-  if(position>=0&&states[position].Xml==xml&&states[position].Reference==reference)return false;
+  var catalog=s.Catalog;
+  string xml=ProjectXml.Encode(s.WithoutEditorReference().WithoutCatalog());
+  if(position>=0&&states[position].Xml==xml&&states[position].Reference==reference&&states[position].Catalog==catalog)return false;
   while(states.Count>position+1)Remove(states.Count-1);
-  states.Add((xml,reference==null?null:reference with { }));
+  states.Add((xml,reference==null?null:reference with { },catalog));
   position++;bytes+=xml.Length*2L;
   if(reference?.Raster is string raster){
    if(!rasters.TryGetValue(raster,out int count))bytes+=raster.Length*2L;
    rasters[raster]=count+1;
+  }
+  if(catalog!=null){
+   if(!catalogs.TryGetValue(catalog,out var entry)){entry.Bytes=catalog.MemoryCost();bytes+=entry.Bytes;}
+   catalogs[catalog]=(entry.Count+1,entry.Bytes);
   }
   while(states.Count>2&&(states.Count>100||bytes>128*1024*1024)){Remove(0);position--;}
   return true;
@@ -37,11 +43,17 @@ public sealed class EditHistory {
    if(remaining==0){rasters.Remove(raster);bytes-=raster.Length*2L;}
    else rasters[raster]=remaining;
   }
+  if(state.Catalog!=null){
+   var entry=catalogs[state.Catalog];
+   if(entry.Count==1){catalogs.Remove(state.Catalog);bytes-=entry.Bytes;}
+   else catalogs[state.Catalog]=(entry.Count-1,entry.Bytes);
+  }
  }
  LabelSettings Restore(){
   var state=states[position];
   var label=ProjectXml.Decode<LabelSettings>(state.Xml);
   label.EditorReference=state.Reference==null?null:state.Reference with { };
+  label.Catalog=state.Catalog;
   return label;
  }
  public LabelSettings Undo(){if(!CanUndo)return null;position--;return Restore();}
@@ -56,8 +68,8 @@ public sealed class WorkspaceStore:IDisposable {
  public WorkspaceStore(string preferences){DirectoryPath=preferences+".workspace";Directory.CreateDirectory(DirectoryPath);Directory.CreateDirectory(TemplatesPath);string id=Guid.NewGuid().ToString("N");recoveryPath=Path.Combine(DirectoryPath,id+".recovery.xml");string p=Path.Combine(DirectoryPath,"options.xml");Options=File.Exists(p)?ProjectXml.Decode<WorkspaceOptions>(File.ReadAllText(p)):new WorkspaceOptions();Options.IntervalSeconds=Math.Max(10,Math.Min(3600,Options.IntervalSeconds));if(Options.Recent==null)Options.Recent=new List<string>();lease=new FileStream(recoveryPath+".lock",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None);}
  public void SaveOptions(){ProjectXml.Save(Path.Combine(DirectoryPath,"options.xml"),Options);}
  public void Remember(string path){path=Path.GetFullPath(path);Options.Recent.RemoveAll(p=>string.Equals(p,path,StringComparison.OrdinalIgnoreCase));Options.Recent.Insert(0,path);if(Options.Recent.Count>15)Options.Recent.RemoveRange(15,Options.Recent.Count-15);SaveOptions();}
- public void Recoverable(Action<string,RecoveryDocument> found,Action<string> invalid){foreach(string p in Directory.GetFiles(DirectoryPath,"*.recovery.xml")){if(p==recoveryPath)continue;try{using(var l=new FileStream(p+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){RecoveryDocument d;try{d=ProjectXml.Decode<RecoveryDocument>(File.ReadAllText(p));Engine.ValidateDraft(d.Label);d.Label.EditorReference?.ValidateImage();}catch(Exception ex){invalid(Path.GetFileName(p)+": "+ex.Message);continue;}found(p,d);}}catch(IOException){/* A running instance owns the recovery; do not touch it. */}}}
- public void SaveRecovery(LabelSettings s,string original){Engine.ValidateDraft(s);ProjectXml.Save(recoveryPath,new RecoveryDocument{OriginalPath=original,SavedUtc=DateTime.UtcNow,Label=s});}
+ public void Recoverable(Action<string,RecoveryDocument> found,Action<string> invalid){foreach(string p in Directory.GetFiles(DirectoryPath,"*.recovery.xml")){if(p==recoveryPath)continue;try{using(var l=new FileStream(p+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){RecoveryDocument d;try{d=ProjectXml.Decode<RecoveryDocument>(File.ReadAllText(p));Engine.ValidateDraft(d.Label);d.Label.EditorReference?.ValidateImage();d.Label.Catalog?.Validate();}catch(Exception ex){invalid(Path.GetFileName(p)+": "+ex.Message);continue;}found(p,d);}}catch(IOException){/* A running instance owns the recovery; do not touch it. */}}}
+ public void SaveRecovery(LabelSettings s,string original){Engine.ValidateDraft(s);s.Catalog?.Validate();ProjectXml.Save(recoveryPath,new RecoveryDocument{OriginalPath=original,SavedUtc=DateTime.UtcNow,Label=s});}
  public void Clean(){if(File.Exists(recoveryPath))File.Delete(recoveryPath);}
  public void Dispose(){lease.Dispose();try{File.Delete(recoveryPath+".lock");}catch(IOException){}}
 }

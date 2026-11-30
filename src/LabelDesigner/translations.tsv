@@ -1311,3 +1311,27 @@ Vyberte existujúci aplikačný identifikátor GS1.	Choose an existing GS1 appli
 Vybraný typ kódu nepoužíva tento aplikačný identifikátor GS1.	The selected code type does not use this GS1 application identifier.	Vybraný typ kódu nepoužívá tento aplikační identifikátor GS1.	A kiválasztott kódtípus nem használja ezt a GS1 alkalmazásazonosítót.
 Vstupy používajú texty, kódy, výpočty aj pravidlá zobrazenia.	Text fields, codes, calculations and visibility rules use these inputs.	Vstupy používají texty, kódy, výpočty i pravidla zobrazení.	A bemeneteket szövegmezők, kódok, számítások és megjelenítési szabályok használják.
 Vstup používa prvok, výpočet alebo pravidlo zobrazenia.	An element, calculation or visibility rule uses this input.	Vstup používá prvek, výpočet nebo pravidlo zobrazení.	A bemenetet elem, számítás vagy megjelenítési szabály használja.
+Katalóg položiek…	Item catalog…	Katalog položek…	Tételkatalógus…
+Šablóna nemá katalóg položiek.	This template has no item catalog.	Šablona nemá katalog položek.	A sablonhoz nem tartozik tételkatalógus.
+{0} · {1} položiek	{0} · {1} items	{0} · {1} položek	{0} · {1} tétel
+Najprv pridajte pomenovaný vstup šablóny.	Add a named template input first.	Nejprve přidejte pojmenovaný vstup šablony.	Először adjon hozzá egy elnevezett sablonbemenetet.
+Importovať katalóg z CSV/XLSX…	Import catalog from CSV/XLSX…	Importovat katalog z CSV/XLSX…	Katalógus importálása CSV/XLSX-fájlból…
+Odpojiť katalóg	Detach catalog	Odpojit katalog	Katalógus leválasztása
+Mapovanie katalógu	Catalog mapping	Mapování katalogu	Katalógus leképezése
+Vyberte stĺpec kódu a namapujte aspoň jeden vstup.	Choose the code column and map at least one input.	Vyberte sloupec kódu a namapujte alespoň jeden vstup.	Válassza ki a kódoszlopot, és rendeljen hozzá legalább egy bemenetet.
+Položka alebo vstup	Item or input	Položka nebo vstup	Tétel vagy bemenet
+Kód položky	Item code	Kód položky	Tételkód
+Názov položky	Item name	Název položky	Tétel neve
+Uložiť katalóg	Save catalog	Uložit katalog	Katalógus mentése
+Kontrolujem položky katalógu…	Checking catalog items…	Kontroluji položky katalogu…	Katalógustételek ellenőrzése…
+Chyby katalógu	Catalog errors	Chyby katalogu	Katalógushibák
+Vybrať položku z katalógu…	Choose an item from the catalog…	Vybrat položku z katalogu…	Tétel kiválasztása a katalógusból…
+Hľadať podľa kódu alebo názvu	Search by code or name	Hledat podle kódu nebo názvu	Keresés kód vagy név alapján
+Položky katalógu	Catalog items	Položky katalogu	Katalógustételek
+Použiť položku	Use item	Použít položku	Tétel alkalmazása
+Žiadna zodpovedajúca položka.	No matching item.	Žádná odpovídající položka.	Nincs megfelelő tétel.
+Zobrazuje sa prvých 100 výsledkov. Spresnite vyhľadávanie.	Showing the first 100 results. Refine your search.	Zobrazuje se prvních 100 výsledků. Upřesněte vyhledávání.	Az első 100 találat látható. Pontosítsa a keresést.
+Neplatná hodnota katalógu.	Invalid catalog value.	Neplatná hodnota katalogu.	Érvénytelen katalógusérték.
+Katalóg prekračuje limit veľkosti.	The catalog exceeds the size limit.	Katalog překračuje limit velikosti.	A katalógus túllépi a méretkorlátot.
+Neplatný katalóg položiek.	Invalid item catalog.	Neplatný katalog položek.	Érvénytelen tételkatalógus.
+Vstup používa katalóg položiek. Zmeňte mapovanie katalógu.	The item catalog uses this input. Change the catalog mapping.	Vstup používá katalog položek. Změňte mapování katalogu.	A tételkatalógus használja ezt a bemenetet. Módosítsa a katalógus leképezését.

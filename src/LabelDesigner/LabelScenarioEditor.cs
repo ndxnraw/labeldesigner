@@ -108,24 +108,31 @@ namespace EanEtikety {
   };
 
   LabelScenario ImportScenarioRow(Form owner,LabelSettings template){
+   return TryReadTemplateTable(owner,template,"scenario-import",out _,out var tables,out bool csv)?
+    PickScenarioRow(owner,template,tables,csv):null;
+  }
+
+  bool TryReadTemplateTable(Form owner,LabelSettings template,string operation,out string path,
+      out List<DataTableSource> tables,out bool csv){
+   path=null;tables=null;csv=false;
    using var file=new OpenFileDialog{Filter="CSV / Excel|*.csv;*.xlsx",CheckFileExists=true};
-   if(file.ShowDialog(owner)!=DialogResult.OK)return null;
-   bool csv=Path.GetExtension(file.FileName).Equals(".csv",StringComparison.OrdinalIgnoreCase);
+   if(file.ShowDialog(owner)!=DialogResult.OK)return false;
+   string source=file.FileName;
+   bool isCsv=Path.GetExtension(source).Equals(".csv",StringComparison.OrdinalIgnoreCase);
+   path=source;csv=isCsv;
    char separator=template.Batch.Separator;
    int codePage=template.Batch.CodePage;
-   if(csv){
+   if(isCsv){
     using var options=FeatureForm("Nastavenie CSV",460,280);
     var stack=FeatureStack(options);
     char[] separators={';',',','\t'};
     var split=Choice(stack,"Oddeľovač",new[]{";",",","Tab"},Array.IndexOf(separators,separator));
     var encoding=Choice(stack,"Kódovanie",new[]{"UTF-8","Windows-1250"},codePage==1250?1:0);
     AddAccept(options,stack,delegate{separator=separators[split.SelectedIndex];codePage=encoding.SelectedIndex==1?1250:65001;});
-    if(options.ShowDialog(owner)!=DialogResult.OK)return null;
+    if(options.ShowDialog(owner)!=DialogResult.OK)return false;
    }
-   if(!RunWork(owner,"scenario-import","Načítavam tabuľku…",
-       ()=>csv?new List<DataTableSource>{BatchData.Csv(file.FileName,separator,codePage)}:BatchData.Xlsx(file.FileName),
-       out var tables))return null;
-   return PickScenarioRow(owner,template,tables,csv);
+   return RunWork(owner,operation,"Načítavam tabuľku…",
+    ()=>isCsv?new List<DataTableSource>{BatchData.Csv(source,separator,codePage)}:BatchData.Xlsx(source),out tables);
   }
 
   LabelScenario PickScenarioRow(Form owner,LabelSettings template,List<DataTableSource> tables,bool csv){
