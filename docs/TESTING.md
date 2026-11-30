@@ -93,6 +93,10 @@ project reopening, editor opacity and position, locking, hiding and undo.
 Comparison of output with and without a reference covers Windows print and
 preview rendering, PDF, SVG, Word, and the ZPL raster and embedded XML.
 
+`EditorRefinementTests` verifies named bindings for text, main and placed
+linear codes, QR and GS1, live preview, quick fill, leading zeros in CSV
+and XLSX, physical source rows, template persistence and reusable blocks.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

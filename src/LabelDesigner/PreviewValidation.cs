@@ -6,11 +6,11 @@ public static class PreviewValidation {
 }
 public partial class MainForm {
  void UsePreparedGeometry(LabelSettings source,LabelSettings placed){
-  if(source.VerticalStacks.Count==0&&!source.Metadata.Exists(meta=>meta.Calculation!=null))return;
+  if(source.VerticalStacks.Count==0&&!source.Metadata.Exists(meta=>meta.Calculation!=null||meta.InputBinding!=null))return;
   foreach(int index in Elements.Indices(placed)){
    int original=Elements.SourceIndex(placed,index);
    if(VerticalStack.ForElement(source,original)==null&&
-      !(original>=0&&source.Texts[original].AutoWidth&&FieldCalculation.ForField(source,original)!=null))continue;
+      !(original>=0&&source.Texts[original].AutoWidth&&(FieldCalculation.ForField(source,original)!=null||NamedInputBinding.ForField(source,original)!=null)))continue;
    var item=ElementTransform.Get(placed,index);
    item.Index=original;
    preview.ProjectedElements[original]=item;

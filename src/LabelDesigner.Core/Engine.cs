@@ -49,6 +49,11 @@ public static class Engine {
   foreach(var m in s.Metadata){
    if(m==null)throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));
    LabelLanguages.ValidateTranslations(m.Translations);
+   if(m.InputBinding!=null){
+    if(m.Calculation!=null||m.Index!=-1&&!NamedInputBinding.Supports(s,m.Index))
+     throw new InvalidDataException(Loc.T("Neplatné prepojenie na pomenovaný vstup."));
+    m.InputBinding.Validate();
+   }
    if(m.Calculation!=null){
     if(m.Index<0||s.Texts==null||m.Index>=s.Texts.Count)throw new InvalidDataException(Loc.T("Neplatná definícia výpočtu."));
     m.Calculation.Validate(s.Texts.Count);
@@ -82,7 +87,14 @@ public static class Engine {
  }
  static bool DraftText(string value,int maximum){return value==null||value.Length<=maximum;}
  public static int Quiet(int kind){return kind==13?11:kind==8?7:kind==12||kind==112?9:10;}
- public static double ExtraHeight(LabelSettings s,double width,double font){int m=(int)Math.Floor(width*s.Dpi/25.4/Modules(s)+1e-7);return (s.Digits?font*25.4/72*1.5:0)+(s.Kind==14?10*Math.Max(1,m)*25.4/s.Dpi:0);}
+ // ITF-14 always has the same module count. Geometry is available before the input is filled.
+ static readonly int Itf14Modules=MoreBarcodes.Bits("00000000000000",25).Length+2*Quiet(14);
+ public static double ExtraHeight(LabelSettings s,double width,double font){
+  double caption=s.Digits?font*25.4/72*1.5:0;
+  if(s.Kind!=14)return caption;
+  int dotsPerModule=(int)Math.Floor(width*s.Dpi/25.4/Itf14Modules+1e-7);
+  return caption+10*Math.Max(1,dotsPerModule)*25.4/s.Dpi;
+ }
  public static double BarcodeHeight(LabelSettings s){return s.BarHeight+ExtraHeight(s,s.BarWidth,s.DigitSize);}
  public static bool Outside(LabelSettings s,double x,double y,double w,double h){return x<0||y<0||x+w>s.Width+.001||y+h>s.Height+.001;}
  public static bool IsGs1(LabelSettings s){return s.Kind==128&&s.Gs1Mode;}

@@ -66,6 +66,7 @@ public class ElementMeta {
  public List<LanguageTranslation> Translations;
  public LabelDataFormat DataFormat;
  public FieldCalculation Calculation;
+ public NamedInputBinding InputBinding;
  public bool ShouldSerializeTranslations()=>Translations?.Count>0;
  [XmlIgnore]public int? SourceIndex;
 }

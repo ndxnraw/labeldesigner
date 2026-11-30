@@ -1298,3 +1298,16 @@ Pomenovaný vstup už nie je dostupný.	The named input is no longer available.	
 Pomenovaný vstup nemá platnú hodnotu.	The named input has no valid value.	Pojmenovaný vstup nemá platnou hodnotu.	Az elnevezett bemenetnek nincs érvényes értéke.
 Typ pomenovaného vstupu nesúhlasí s výpočtom.	The named input type does not match the calculation.	Typ pojmenovaného vstupu neodpovídá výpočtu.	Az elnevezett bemenet típusa nem egyezik a számítással.
 Vstup používa uložená referenčná dávka.	A saved reference batch uses this input.	Vstup používá uložená referenční dávka.	A bemenetet egy mentett referencia-köteg használja.
+Prepojenie na vstup…	Link to input…	Propojení se vstupem…	Hozzárendelés bemenethez…
+Bez prepojenia	No input link	Bez propojení	Nincs hozzárendelés
+Text pred hodnotou	Text before value	Text před hodnotou	Szöveg az érték előtt
+Text za hodnotou	Text after value	Text za hodnotou	Szöveg az érték után
+Náhľad obsahu	Content preview	Náhled obsahu	Tartalom előnézete
+Testovací scenár	Test scenario	Testovací scénář	Tesztforgatókönyv
+Neplatné prepojenie na pomenovaný vstup.	Invalid link to a named input.	Neplatné propojení s pojmenovaným vstupem.	Érvénytelen hozzárendelés elnevezett bemenethez.
+Formát textu nezodpovedá typu pomenovaného vstupu.	The text format does not match the named input type.	Formát textu neodpovídá typu pojmenovaného vstupu.	A szövegformátum nem egyezik az elnevezett bemenet típusával.
+Pre kód zvoľte pomenovaný vstup typu Text.	Choose a named Text input for the code.	Pro kód vyberte pojmenovaný vstup typu Text.	A kódhoz Szöveg típusú elnevezett bemenetet válasszon.
+Vyberte existujúci aplikačný identifikátor GS1.	Choose an existing GS1 application identifier.	Vyberte existující aplikační identifikátor GS1.	Válasszon meglévő GS1 alkalmazásazonosítót.
+Vybraný typ kódu nepoužíva tento aplikačný identifikátor GS1.	The selected code type does not use this GS1 application identifier.	Vybraný typ kódu nepoužívá tento aplikační identifikátor GS1.	A kiválasztott kódtípus nem használja ezt a GS1 alkalmazásazonosítót.
+Vstupy používajú texty, kódy, výpočty aj pravidlá zobrazenia.	Text fields, codes, calculations and visibility rules use these inputs.	Vstupy používají texty, kódy, výpočty i pravidla zobrazení.	A bemeneteket szövegmezők, kódok, számítások és megjelenítési szabályok használják.
+Vstup používa prvok, výpočet alebo pravidlo zobrazenia.	An element, calculation or visibility rule uses this input.	Vstup používá prvek, výpočet nebo pravidlo zobrazení.	A bemenetet elem, számítás vagy megjelenítési szabály használja.

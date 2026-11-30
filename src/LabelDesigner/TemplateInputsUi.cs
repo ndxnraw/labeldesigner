@@ -18,7 +18,7 @@ namespace EanEtikety {
    var document=Read();
    using var window=FeatureForm(TemplateInputsTitle,675,440);
    var root=Rows();window.Controls.Add(root);
-   ManagementLayout.AddRow(root,Description("Vstupy používajú výpočty, pravidlá zobrazenia a formuláre šablóny."));
+   ManagementLayout.AddRow(root,Description("Vstupy používajú texty, kódy, výpočty aj pravidlá zobrazenia."));
    var list=new ListBox{Dock=DockStyle.Fill,Name="templateInputs",
     IntegralHeight=false,HorizontalScrollbar=true,AccessibleName=Loc.T(TemplateInputsTitle)};
    ManagementLayout.AddRow(root,list,SizeType.Percent);
@@ -30,7 +30,7 @@ namespace EanEtikety {
    edit=Btn(Loc.T("Upraviť"),()=>{if(list.SelectedItem is InputRow row)Edit(row.Input,true);});
    remove=Btn(Loc.T("Odstrániť"),delegate{
     if(list.SelectedItem is not InputRow row)return;
-    if(row.Input.IsReferenced(document)){status.Text=Loc.T("Vstup používa výpočet alebo pravidlo zobrazenia.");return;}
+    if(row.Input.IsReferenced(document)){status.Text=Loc.T("Vstup používa prvok, výpočet alebo pravidlo zobrazenia.");return;}
     string target=TemplateInput.Target(row.Input.Id);
     if(document.Batch.Presets.Exists(preset=>preset.Reference?.Fields.Exists(binding=>binding.Target==target)==true)){
      status.Text=Loc.T("Vstup používa uložená referenčná dávka.");

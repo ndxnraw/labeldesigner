@@ -123,6 +123,7 @@ namespace EanEtikety {
      meta.Locked=original.Locked;
      meta.Translations=original.Translations;
      meta.DataFormat=original.DataFormat;
+     meta.InputBinding=original.InputBinding?.Copy();
      if(original.Calculation is { } formula){
       foreach(int field in new[]{formula.Left.Field,formula.Right.Field})
        if(field>=0&&!map.ContainsKey(field))

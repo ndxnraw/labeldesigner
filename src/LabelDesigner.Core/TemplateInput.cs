@@ -78,7 +78,7 @@ namespace EanEtikety {
 
   public bool IsReferencedBy(ElementMeta meta)=>meta!=null&&(
    meta.Visibility?.InputId==Id||meta.GroupVisibility?.InputId==Id||
-   meta.Calculation?.Left.InputId==Id||meta.Calculation?.Right.InputId==Id);
+   meta.Calculation?.Left.InputId==Id||meta.Calculation?.Right.InputId==Id||meta.InputBinding?.InputId==Id);
 
   public bool IsReferenced(LabelSettings document)=>document.Metadata.Exists(IsReferencedBy);
 

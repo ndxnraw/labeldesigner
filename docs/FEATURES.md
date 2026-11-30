@@ -16,6 +16,12 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Prepojenie na vstup** vo vlastnostiach prvku použije ten istý pomenovaný
+  vstup v texte, čiarovom aj 2D kóde. K textu možno pridať pevný popis pred
+  hodnotu aj za ňu. Pri GS1-128 sa vyberie existujúci aplikačný identifikátor.
+  Kódy používajú vstupy typu Text, ktoré zachovajú úvodné nuly z CSV a
+  z textových alebo vhodne formátovaných číselných buniek XLSX.
+  Kontrola označí vstup a prvok, pri dávke aj pôvodný riadok a stĺpec.
 - **Pomenované vstupy šablóny** v ponuke Projekt majú typ text, číslo alebo
   dátum, predvolenú hodnotu a voliteľnú povinnosť. Bez prvku na plátne môžu
   riadiť výpočty alebo zobrazenie prvkov. Pri rýchlom vyplnení, mapovaní

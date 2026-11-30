@@ -191,7 +191,10 @@ namespace EanEtikety {
       foreach(var issue in draft.Issues){
        Label error;
        if(issue.InputId!=null&&namedErrors.TryGetValue(issue.InputId,out error)){
-        if(error.Text.Length==0){error.Text=issue.Message;error.Visible=true;}
+        if(error.Text.Length==0||issue.Element!=-2){
+         error.Text=error.Text.Length==0?issue.Message:error.Text+Environment.NewLine+issue.Message;
+         error.Visible=true;
+        }
         continue;
        }
        if(!errors.TryGetValue(Elements.SourceIndex(draft.Label,issue.Element),out error)||(!issue.Blocking&&error.Text.Length>0))continue;

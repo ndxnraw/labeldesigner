@@ -12,7 +12,12 @@ namespace EanEtikety {
    layers.Controls.Add(elementList);
    BuildLayerMenu();
    elementList.SelectedIndexChanged+=delegate{if(!studioSync)SelectFromLayerList();};
-   elementList.DoubleClick+=delegate{EditSelection();};
+   elementList.MouseDoubleClick+=delegate(object sender,MouseEventArgs args){
+    if(args.Button!=MouseButtons.Left)return;
+    int index=LayerElementAt(elementList.IndexFromPoint(args.Location));
+    if(index>=0&&SelectedInputBinding(index)!=null)BeginInlineText(index);
+    else EditSelection();
+   };
    problemView=new IssueView{Dock=DockStyle.Fill};problemView.SelectedIssueChanged+=SelectEditorIssue;
    problemView.RepairRequested+=issue=>{
     if(issue.Element!=-2){SelectEditorIssue(issue);FocusInspector();}
@@ -34,32 +39,47 @@ namespace EanEtikety {
    edit.ShortcutKeyDisplayString="F2";
    var visibility=FeatureItem(VisibilityTitle,HeaderIcon.Visibility,EditVisibility);
    var stack=FeatureItem(StackTitle,HeaderIcon.Panels,ConfigureStack);
-   layerMenu.Items.AddRange(new ToolStripItem[]{edit,visibility,stack,
+   var inputBinding=FeatureItem(InputBindingTitle,HeaderIcon.Data,()=>EditNamedInputBindingFor(layerContextTarget));
+   layerMenu.Items.AddRange(new ToolStripItem[]{edit,inputBinding,visibility,stack,
     FeatureItem("Do popredia",HeaderIcon.Panels,()=>Arrange("front")),
     FeatureItem("Do pozadia",HeaderIcon.Panels,()=>Arrange("back")),
     FeatureItem("Zamknúť / odomknúť",HeaderIcon.Settings,ToggleSelectionLock),
     new ToolStripSeparator(),FeatureItem("Odstrániť prvok",HeaderIcon.Delete,RemoveSelected)});
    layerMenu.Opening+=delegate(object sender,System.ComponentModel.CancelEventArgs args){
     var selection=SelectedElements();
+    layerContextTarget=pendingLayerContextTarget??LayerElementAt(FocusedLayerRow());
+    pendingLayerContextTarget=null;
     args.Cancel=selection.Count==0;
     visibility.Enabled=CanEditVisibility();
     stack.Enabled=CanConfigureStack();
     edit.Enabled=selection.Count==1&&!elementMetadata.Exists(m=>m.Index==selection[0]&&m.Locked);
+    inputBinding.Visible=OffersInputBinding(layerContextTarget);
+    inputBinding.Enabled=!elementMetadata.Exists(m=>m.Index==layerContextTarget&&m.Locked);
    };
    elementList.ContextMenuStrip=layerMenu;
    elementList.MouseDown+=delegate(object sender,MouseEventArgs args){
     if(args.Button!=MouseButtons.Right)return;
     int index=elementList.IndexFromPoint(args.Location);
+    pendingLayerContextTarget=LayerElementAt(index);
     if(index>=0&&!elementList.GetSelected(index)){
-     preview.SelectElement(((StudioItem)elementList.Items[index]).Index);
+     preview.SelectElement(pendingLayerContextTarget.Value);
     }
    };
    Disposed+=delegate{layerMenu.Dispose();};
   }
   UiContextMenuStrip layerMenu;
+  int? pendingLayerContextTarget;
+  int layerContextTarget=-2;
+  const int ListBoxGetCaretIndex=0x019F;
+  [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+  static extern IntPtr SendLayerListMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
+  int FocusedLayerRow()=>elementList.IsHandleCreated?
+   SendLayerListMessage(elementList.Handle,ListBoxGetCaretIndex,IntPtr.Zero,IntPtr.Zero).ToInt32():elementList.SelectedIndex;
+  int LayerElementAt(int row)=>row>=0&&row<elementList.Items.Count?((StudioItem)elementList.Items[row]).Index:-2;
   void OpenLayerMenuFromKeyboard(){
-   int index=elementList.SelectedIndex;
-   var row=index>=0?elementList.GetItemRectangle(index):Rectangle.Empty;
+   int index=FocusedLayerRow();
+   pendingLayerContextTarget=LayerElementAt(index);
+   var row=index>=0&&index<elementList.Items.Count?elementList.GetItemRectangle(index):Rectangle.Empty;
    layerMenu.Show(elementList,new Point(row.Left+12,Math.Max(0,Math.Min(row.Bottom,elementList.ClientSize.Height))));
   }
   void InitializeSelectionInspector(){selectionInspector=Stack();inspectorHost.Controls.Add(selectionInspector);selectionOverview=new FocusText{AutoSize=true,UseMnemonic=false,Font=new Font(Font,FontStyle.Bold)};StackAdd(selectionInspector,selectionOverview);
@@ -94,7 +114,7 @@ namespace EanEtikety {
   void SelectEditorIssue(LabelIssue issue){preview.HighlightedSafetyZone=issue?.SafetyZone;if(issue!=null&&issue.Element!=-2){preview.SelectElement(issue.Element);preview.ProblemElements.Clear();preview.ProblemElements.Add(issue.Element);}preview.Invalidate();}
   void SyncIssueViews(){if(problemView==null)return;var issues=scenarioPreviewIssues??labelIssues;problemView.SetIssues(issues);workspaceTabs.SetTitle(1,Loc.T("Kontrola")+(issues.Count==0?"":" ("+issues.Count+")"));}
   void FocusProblems(){if(workspaceTabs==null)return;if(studioBody.ColumnStyles[0].Width==0)SetStudioPanel(0,true);workspaceTabs.SelectedIndex=1;problemView.FocusList();}
-  void FocusInspector(){if(studioBody.ColumnStyles[2].Width==0)SetStudioPanel(2,true);if(preview.Selection.Count!=1){selectionOverview.Focus();return;}if(preview.SelectedIndex==-1)ean.Focus();else if(preview.SelectedIndex>=0){if(elementMetadata.Exists(meta=>meta.Index==preview.SelectedIndex&&meta.Calculation!=null))textCalculation.Focus();else if(HasTextTranslations(preview.SelectedIndex))textTranslations.Focus();else inspectText.Focus();}else inspectNumbers[0].Focus();}
+  void FocusInspector(){if(studioBody.ColumnStyles[2].Width==0)SetStudioPanel(2,true);if(preview.Selection.Count!=1){selectionOverview.Focus();return;}if(SelectedInputBinding(preview.SelectedIndex)!=null){(preview.SelectedIndex==-1?codeInputBinding:elementInputBinding).Focus();return;}if(preview.SelectedIndex==-1)ean.Focus();else if(preview.SelectedIndex>=0){if(elementMetadata.Exists(meta=>meta.Index==preview.SelectedIndex&&meta.Calculation!=null))textCalculation.Focus();else if(HasTextTranslations(preview.SelectedIndex))textTranslations.Focus();else inspectText.Focus();}else inspectNumbers[0].Focus();}
   void CycleEditorSection(bool backwards){
    if(studioBody==null)return;
    var left=studioBody.GetControlFromPosition(0,0);

@@ -32,7 +32,7 @@ namespace EanEtikety {
   }
 
   public static List<int> Editable(LabelSettings label)=>Available(label).FindAll(index=>
-   !LabelLanguages.Translated(label,index)&&FieldCalculation.ForField(label,index)==null);
+   !LabelLanguages.Translated(label,index)&&FieldCalculation.ForField(label,index)==null&&NamedInputBinding.ForField(label,index)==null);
 
   public static List<int> Selected(LabelSettings label) {
    var selected = new HashSet<int>(label.QuickPrintFields ?? new List<int>());
@@ -95,7 +95,10 @@ namespace EanEtikety {
    bool gs1=UsesAiLines(label,index);
    if(gs1){
     var ai=symbol==null?label.ApplicationIdentifiers:symbol.Code.ApplicationIdentifiers;
-    if(fromTemplate)foreach(var item in ai)item.Data=content(item.Data);
+    if(fromTemplate){
+     string boundAi=NamedInputBinding.ForField(label,index)?.ApplicationIdentifier;
+     foreach(var item in ai)if(item.AI!=boundAi)item.Data=content(item.Data);
+    }
     else if(symbol==null)label.ApplicationIdentifiers=ParseAiLines(content(value));
     else symbol.Code.ApplicationIdentifiers=ParseAiLines(content(value));
    }else if(symbol==null)label.Ean=content(value);
@@ -128,10 +131,16 @@ namespace EanEtikety {
    var outputCulture=LabelDataFormat.HasFields(label)?LabelDataFormat.CultureFor(template,language):null;
    LabelLanguages.Resolve(label,language,(field,message)=>issues.Add(new LabelIssue{Element=field,Blocking=true,Message=message}));
    if(!editor)for(int index=0;index<label.Texts.Count;index++)
-    if(FieldCalculation.ForField(label,index)==null)label.Texts[index].AutoWidth=false;
+    if(FieldCalculation.ForField(label,index)==null&&NamedInputBinding.ForField(label,index)==null)label.Texts[index].AutoWidth=false;
    foreach(int index in Available(label)){
     WorkContext.Check();
     if(FieldCalculation.ForField(label,index)!=null)continue;
+    if(NamedInputBinding.ForField(label,index)!=null){
+     if(UsesAiLines(label,index))try{ApplyValue(label,index,null,true,variables);}
+     catch(OperationCanceledException){throw;}
+     catch(Exception ex){issues.Add(new LabelIssue{Element=index,Blocking=true,Message=ex.Message});}
+     continue;
+    }
     string original=Value(label,index), value=null;
     bool edited=selected.Contains(index)&&values!=null&&values.TryGetValue(index,out value)&&value!=original;
     if(overrides!=null&&overrides.TryGetValue(index,out var sample)&&!LabelLanguages.Translated(template,index)){
@@ -148,6 +157,11 @@ namespace EanEtikety {
     catch(XmlException){issues.Add(new LabelIssue{Element=index,Blocking=true,Message=Loc.T("Hodnota obsahuje nepovolený znak.")});}
     catch(Exception ex){issues.Add(new LabelIssue{Element=index,Blocking=true,Message=ex.Message});}
    }
+   void BindingProblem(int field,BoundArtworkInput input,string message)=>issues.Add(new LabelIssue{
+    Element=field,InputId=input.Binding.InputId,Blocking=true,
+    Message=input.Describe(template,Elements.SourceIndex(label,field),message)
+   });
+   var bound=NamedInputBinding.Apply(label,resolvedInputs,inputKinds,BindingProblem);
    FieldCalculation.Apply(label,inputKinds,resolvedInputs,index=>issues.Exists(issue=>issue.Blocking&&issue.Element==index),
     (field,_,id,message)=>issues.Add(new LabelIssue{Element=field,InputId=id,Blocking=true,Message=message}));
    var ruleErrors=new HashSet<(int Element,string Message)>();
@@ -161,22 +175,42 @@ namespace EanEtikety {
    foreach(var error in ruleErrors)issues.Add(new LabelIssue{Blocking=true,Message=error.Message,SourceElement=error.Element});
    if(outputCulture!=null)LabelDataFormat.ApplyFields(label,outputCulture,
     index=>inputKinds.GetValueOrDefault(Elements.SourceIndex(label,index),TextInputKind.Text),
-    (index,message)=>{if(!issues.Exists(issue=>issue.Element==index&&issue.Blocking))
-     issues.Add(new LabelIssue{Element=index,Blocking=true,Message=message});});
+    (index,message)=>{
+     if(issues.Exists(issue=>issue.Element==index&&issue.Blocking))return;
+     if(bound.TryGetValue(Elements.SourceIndex(label,index),out var input))BindingProblem(index,input,message);
+     else issues.Add(new LabelIssue{Element=index,Blocking=true,Message=message});
+    });
+   NamedInputBinding.ApplyAffixes(label,bound,BindingProblem);
    label.Variables.Clear();
    BatchReferences.Strip(label);
    TextAutoLayout.Apply(label);
    VerticalStack.Apply(label);
-   foreach(var issue in LabelChecks.Inspect(label))
-    if(!issues.Exists(item=>item.Blocking&&item.Element==issue.Element))issues.Add(issue);
+   foreach(var issue in LabelChecks.Inspect(label)){
+    if(issues.Exists(item=>item.Blocking&&item.Element==issue.Element))continue;
+    int original=Elements.SourceIndex(label,issue.Element);
+    if(issue.Blocking&&bound.TryGetValue(original,out var input)){
+     issue.InputId=input.Binding.InputId;
+     issue.Message=input.Describe(template,original,issue.Message);
+    }
+    issues.Add(issue);
+   }
    for(int index=0;index<label.Texts.Count;index++){
-    if(!selected.Contains(Elements.SourceIndex(label,index)))continue;
+    int original=Elements.SourceIndex(label,index);
+    bound.TryGetValue(original,out var input);
+    if(!selected.Contains(original)&&(editor||input==null))continue;
     if(label.Texts[index].MinimumFitSize>0)continue;
     if(LabelChecks.TextFits(label.Texts[index],label.Dpi,true))continue;
     string message=Loc.T("Text sa nezmestí do poľa");
     var issue=issues.Find(item=>item.Element==index&&item.Message==message);
-    if(issue==null)issues.Add(new LabelIssue{Element=index,Blocking=true,Message=message});
-    else issue.Blocking=true;
+    if(issue==null){
+     issue=new LabelIssue{Element=index,Message=message};
+     issues.Add(issue);
+    }
+    issue.Blocking=true;
+    if(input!=null){
+     issue.InputId=input.Binding.InputId;
+     issue.Message=input.Describe(template,original,message);
+    }
    }
    if(label.HideBarcode&&label.Symbols.Count==0&&!label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text))){
     string empty=Loc.T("Dokument neobsahuje nič na tlač.");

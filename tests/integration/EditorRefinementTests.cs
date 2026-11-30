@@ -1,5 +1,217 @@
 using System;using System.IO;using System.Drawing;using System.Windows.Forms;using System.Reflection;using EanEtikety;
 class EditorRefinementTests {
+ static void NamedInputArtworkBindings(string dir){
+  var label=LabelSettings.Default();
+  label.Width=100;label.Height=80;
+  label.Kind=128;label.Ean="ORIGINAL";label.BarX=5;label.BarY=18;label.BarWidth=55;label.BarHeight=18;
+  label.Texts[0].Text="Original text";
+  label.Texts[0].AutoWidth=false;label.Texts[0].X=5;label.Texts[0].Y=3;label.Texts[0].Width=80;
+  label.Symbols.Add(new SymbolItem{X=68,Y=22,Width=23,Height=23,Matrix=new MatrixContent{Type="QR",Data="Original QR"}});
+  var additionalCode=BarcodeContent.From(label);
+  additionalCode.Kind=39;additionalCode.Ean="ORIGINAL";
+  label.Symbols.Add(new SymbolItem{X=5,Y=52,Width=55,Height=20,Code=additionalCode});
+  var input=new TemplateInput{Name="Product code",Kind=TemplateInputKind.Text,DefaultValue="00123",Required=true};
+  label.Inputs.Add(input);
+  Elements.Meta(label,0).InputBinding=new NamedInputBinding{InputId=input.Id,Prefix="Product [",Suffix="]"};
+  foreach(int index in new[]{-1,-3,-4})Elements.Meta(label,index).InputBinding=new NamedInputBinding{InputId=input.Id};
+  label.QuickPrintFields.AddRange(new[]{0,-1,-3,-4});
+  var instant=DateTime.Today;
+
+  void BoundArtwork(LabelSettings prepared,string expected,string route){
+   Check(prepared!=null&&prepared.Texts[0].Text=="Product ["+expected+"]"&&
+    Engine.Caption(prepared)==expected&&prepared.Symbols[0].Matrix.Data==expected&&prepared.Symbols[1].Code.Ean==expected,
+    route+" feeds text, the main linear code, QR and a movable linear code without losing leading zeros");
+  }
+
+  var draft=QuickPrint.PrepareEditor(label,instant);
+  Check(draft.CanPrint,"bound defaults produce a valid preview");
+  BoundArtwork(draft.Label,"00123","The editor preview");
+  BoundArtwork(new PreparedLabelJob(label,instant).Plan.Placements[0].Label,"00123","The print plan");
+  var supplied=new System.Collections.Generic.Dictionary<string,TemplateInputValue>{{input.Id,new("000019")}};
+  var quick=QuickPrint.Prepare(label,null,instant,null,supplied);
+  Check(quick.CanPrint,"a valid named quick-fill override can be printed");
+  Check(QuickPrint.InputFields(label).Count==0,"previously editable linked artwork does not duplicate the named input in quick fill");
+  BoundArtwork(quick.CreatePlan(1).Placements[0].Label,"000019","Quick fill");
+  var scenario=new LabelScenario{Name="Linked sample",Values=new(){
+   new(){InputId=input.Id,Element=-2,Value="000067"}
+  }};
+  BoundArtwork(QuickPrint.PrepareScenario(label,scenario,instant).Label,"000067","A test scenario");
+  Check(label.Texts[0].Text=="Original text"&&label.Ean=="ORIGINAL"&&
+   label.Symbols[0].Matrix.Data=="Original QR","preparation leaves the template artwork unchanged");
+
+  supplied[input.Id]=new("Ž");
+  var invalidQuick=QuickPrint.Prepare(label,null,instant,null,supplied);
+  Check(!invalidQuick.CanPrint&&invalidQuick.SourceIssues().Exists(issue=>
+   issue.Blocking&&issue.Element==-1&&issue.InputId==input.Id),
+   "quick fill identifies the affected barcode and its named input when the format rejects the value");
+  var fixedText=LabelSettings.Default();
+  fixedText.Inputs.Add(input.Copy());
+  fixedText.Texts[0].AutoWidth=false;fixedText.Texts[0].Width=12;fixedText.Texts[0].Height=5;
+  fixedText.Texts[0].MinimumFitSize=0;
+  Elements.Meta(fixedText,0).InputBinding=new NamedInputBinding{InputId=input.Id};
+  supplied[input.Id]=new("This line is too wide\nThis is another line\nAnd another one");
+  var overflowing=QuickPrint.Prepare(fixedText,null,instant,null,supplied);
+  Check(!overflowing.CanPrint&&overflowing.SourceIssues().Exists(issue=>issue.Blocking&&issue.Element==0&&
+   issue.InputId==input.Id&&issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),
+   "quick fill blocks overflowing linked fixed text and identifies the input to repair");
+  var longRows=BatchData.CsvText("Product code\r\n\"This line is too wide\r\nAnd another long line\r\nOne more long line\"",';');
+  var longRow=BatchProcessing.Prepare(fixedText,longRows,true,
+   new(){new(){Target=TemplateInput.Target(input.Id),Column=0}},-1,0,instant)[0];
+  Check(longRow.Issues.Exists(issue=>!issue.Blocking&&issue.Row==2&&issue.Column==0&&
+   issue.Message.Contains(input.Name)&&issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),
+   "batch validation identifies overflowing linked text at the original source row and input column");
+
+  var bindings=new System.Collections.Generic.List<ColumnBinding>{
+   new(){Target=TemplateInput.Target(input.Id),Column=1},
+   new(){Target="text:0",Column=0},new(){Target="code",Column=0},
+   new(){Target="symbol:0",Column=0},new(){Target="symbol:1",Column=0}
+  };
+  var csv=BatchData.CsvText("Note;Product code\r\n\"multiline\r\nnote\";000073\r\ninvalid;Ž",';');
+  var csvRows=BatchProcessing.Prepare(label,csv,true,bindings,-1,0,instant);
+  BoundArtwork(csvRows[0].Label,"000073","CSV");
+  Check(csvRows[1].Row==4&&csvRows[1].Label==null&&
+   csvRows[1].Issues.Exists(issue=>issue.Blocking&&issue.Row==4&&issue.Column==1),
+   "a code rejected in CSV retains the physical line and mapped input column after a multiline cell");
+
+  string workbook=Path.Combine(dir,"named-artwork-bindings.xlsx");
+  using(var zip=System.IO.Compression.ZipFile.Open(workbook,System.IO.Compression.ZipArchiveMode.Create)){
+   void Entry(string name,string body){using var writer=new StreamWriter(zip.CreateEntry(name).Open());writer.Write(body);}
+   Entry("xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Product codes' r:id='r1'/></sheets></workbook>");
+   Entry("xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry("xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/></cellXfs></styleSheet>");
+   Entry("xl/worksheets/sheet1.xml","<worksheet><sheetData>"+
+    "<row r='1'><c r='B1' t='inlineStr'><is><t>Product code</t></is></c></row>"+
+    "<row r='2'><c r='B2' s='1'><v>42</v></c></row>"+
+    "<row r='3'><c r='B3' t='inlineStr'><is><t>000089</t></is></c></row>"+
+    "<row r='5'><c r='B5' t='inlineStr'><is><t>Ž</t></is></c></row>"+
+    "</sheetData></worksheet>");
+  }
+  var sheet=BatchData.Xlsx(workbook)[0];
+  var xlsxRows=BatchProcessing.Prepare(label,sheet,true,bindings,-1,0,instant);
+  BoundArtwork(xlsxRows[0].Label,"000042","An Excel cell using number format 000000");
+  BoundArtwork(xlsxRows[1].Label,"000089","An Excel text cell");
+  var invalidRow=xlsxRows.Find(row=>row.Row==5);
+  Check(invalidRow!=null&&invalidRow.Label==null&&invalidRow.Issues.Exists(issue=>
+   issue.Blocking&&issue.Row==5&&issue.Column==1),
+   "a code rejected in XLSX retains the original worksheet row and the mapped input column");
+
+  string saved=Path.Combine(dir,"named-artwork-bindings.ean.xml");
+  Engine.Save(saved,label);
+  var reloaded=Engine.Load(saved);
+  BoundArtwork(QuickPrint.PrepareEditor(reloaded,instant).Label,"00123","A reopened template");
+  Check(reloaded.Inputs[0].IsReferenced(reloaded),"direct artwork bindings are counted as input references");
+  var block=LabelBlock.Capture(reloaded,new[]{0},"Linked product text");
+  var destination=LabelSettings.Default();
+  int inserted=block.Insert(destination)[0];
+  Check(destination.Inputs.Count==1&&destination.Inputs[0].Id==input.Id&&
+   QuickPrint.PrepareEditor(destination,instant).Label.Texts[inserted].Text=="Product [00123]",
+   "a reusable block carries a directly linked input and its text wrappers into another template");
+  Elements.Remove(reloaded,new(){0,-1,-3,-4});
+  Check(!reloaded.Inputs[0].IsReferenced(reloaded),"removing the bound elements releases the input references");
+
+  var formatted=ProjectXml.Clone(label);
+  Elements.Meta(formatted,0).DataFormat=new LabelDataFormat{Kind=TextDataKind.Number,Decimals=2};
+  Check(QuickPrint.PrepareEditor(formatted,instant).Label.Texts[0].Text=="Product [00123]",
+   "a text input stays verbatim even if the destination previously had numeric formatting");
+  var amount=new TemplateInput{Name="Weight",Kind=TemplateInputKind.Number,DefaultValue="1,25"};
+  formatted.Inputs.Add(amount);
+  var textMeta=Elements.Meta(formatted,0);
+  textMeta.InputBinding=new(){InputId=amount.Id,Prefix="Weight [",Suffix=" kg]"};
+  formatted.Languages=new(){Codes=new(){"SK"},Selected="SK"};
+  textMeta.Translations=new(){new(){Language="SK",Text="8"}};
+  Check(QuickPrint.PrepareEditor(formatted,instant).Label.Texts[0].Text=="Weight [1,25 kg]",
+   "typed text is formatted before adding wrappers and overrides the authored translation while linked");
+  textMeta.InputBinding=null;
+  Check(QuickPrint.PrepareEditor(formatted,instant).Label.Texts[0].Text=="8,00",
+   "unlinking restores the authored translation and its format");
+
+  var compact=ProjectXml.Clone(label);
+  Elements.Meta(compact,-3).Visibility=new VisibilityRule{InputId=input.Id,Mode=VisibilityMode.EqualsValue,Value="keep"};
+  var compactRow=BatchProcessing.Prepare(compact,csv,true,bindings,-1,0,instant)[1];
+  Check(compactRow.Issues.Exists(issue=>issue.Blocking&&issue.Row==4&&issue.Column==1&&
+   issue.Message.Contains(input.Name)&&issue.Message.Contains(QuickPrint.Name(compact,-4))),
+   "a hidden earlier symbol does not lose the affected symbol or the original input column");
+  var optionalCode=ProjectXml.Clone(label);
+  optionalCode.Inputs[0].Required=false;
+  optionalCode.Inputs[0].DefaultValue="";
+  foreach(int index in new[]{-1,-3,-4})Elements.Meta(optionalCode,index).Visibility=new VisibilityRule{
+   Field=index,Mode=VisibilityMode.Filled
+  };
+  optionalCode.Texts.Add(new TextItem{Text="Other artwork"});
+  var optionalDraft=QuickPrint.PrepareEditor(optionalCode,instant);
+  Check(optionalDraft.CanPrint&&optionalDraft.Hidden.Contains(-1)&&optionalDraft.Hidden.Contains(-3)&&optionalDraft.Hidden.Contains(-4),
+   "optional blank linked codes can be hidden by their own filled-value rules");
+
+  var gs1=LabelSettings.Default();
+  gs1.Kind=128;gs1.Gs1Mode=true;
+  gs1.ApplicationIdentifiers.Add(new AiValue{AI="01",Data="00000000000000"});
+  gs1.ApplicationIdentifiers.Add(new AiValue{AI="10",Data="LOT-42"});
+  var gtin=new TemplateInput{Name="GTIN",Kind=TemplateInputKind.Text,DefaultValue="09506000134352"};
+  gs1.Inputs.Add(gtin);
+  Elements.Meta(gs1,-1).InputBinding=new NamedInputBinding{InputId=gtin.Id,ApplicationIdentifier="01"};
+  var gs1Draft=QuickPrint.PrepareEditor(gs1,instant);
+  Check(gs1Draft.CanPrint&&Engine.Caption(gs1Draft.Label)=="(01)09506000134352(10)LOT-42",
+   "a GS1 binding preserves the leading zero and only replaces its selected application identifier");
+  var itf=ProjectXml.Clone(gs1);
+  itf.Kind=14;itf.Gs1Mode=false;itf.Ean="";
+  Elements.Meta(itf,-1).InputBinding.ApplicationIdentifier=null;
+  var frame=ElementTransform.Get(itf,-1);
+  frame.Height+=3;
+  Elements.Set(itf,frame);
+  var resolvedItf=QuickPrint.PrepareEditor(itf,instant);
+  Check(resolvedItf.CanPrint&&Math.Abs(Engine.BarcodeHeight(resolvedItf.Label)-frame.Height)<0.001,
+   "a linked ITF-14 can be resized with the bearer bars included before resolving its payload");
+
+  using var owner=new MainForm(Path.Combine(dir,"named-artwork-bindings-ui.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);owner.Show();
+  var validBinding=ProjectXml.Clone(label);
+  validBinding.Ean="";
+  Call(owner,"Apply",validBinding);
+  F<PreviewPanel>(owner,"preview").SelectElement(-1);
+  var copy=ElementTransfer.Decode((string)Call(owner,"CopyElementData"));
+  Check(copy.InputBinding.InputId==input.Id&&copy.Symbol.Height>0,
+   "copying a bound main barcode preserves its binding when the authored fallback is blank");
+  var grouped=ProjectXml.Clone(label);
+  Elements.Meta(grouped,0).Group=Elements.Meta(grouped,-3).Group="product";
+  Call(owner,"Apply",grouped);Call(owner,"DocumentOpened");
+  var canvas=F<PreviewPanel>(owner,"preview");
+  canvas.SelectElement(0);
+  Check(canvas.Selection.Count==2,"the linked text and QR remain selected as one group");
+  using var timer=new Timer{Interval=80};
+  Exception failure=null;
+  bool changed=false,verified=false;
+  DateTime deadline=DateTime.UtcNow.AddSeconds(20);
+  timer.Tick+=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    if(dialog==owner)continue;
+    var source=dialog.Controls.Find("namedInputBindingSource",true);
+    if(source.Length==0){
+     if(DateTime.UtcNow>deadline){
+      failure=new Exception("the named input binding dialog did not open");
+      timer.Stop();dialog.DialogResult=DialogResult.Cancel;
+      break;
+     }
+     continue;
+    }
+    try{
+     var sample=dialog.Controls.Find("namedInputBindingSample",true)[0];
+     if(!changed&&sample.Text.Contains("Product [00123]")){
+      Check(((ComboBox)source[0]).SelectedIndex>0,"the binding dialog restores the saved named input");
+      dialog.Controls.Find("namedInputBindingPrefix",true)[0].Text="SKU [";
+      changed=true;
+     }else if(changed&&sample.Text.Contains("SKU [00123]")){
+      verified=true;timer.Stop();dialog.DialogResult=DialogResult.Cancel;
+     }else if(DateTime.UtcNow>deadline)throw new Exception("the binding dialog did not refresh its resolved preview");
+    }catch(Exception ex){failure=ex;timer.Stop();dialog.DialogResult=DialogResult.Cancel;}
+    break;
+   }
+  };
+  timer.Start();Call(owner,"BeginInlineText",0);
+  if(failure!=null)throw failure;
+  Check(verified,"editing grouped text opens the binding dialog and changing wrappers updates its preview");
+  owner.Close();
+ }
+
  static void NamedTemplateInputs(string dir){
   var label=LabelSettings.Default();
   label.HideBarcode=true;
@@ -1495,5 +1707,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

@@ -35,7 +35,8 @@ namespace EanEtikety {
      bool language=binding.Target==LabelLanguages.BatchTarget;
      if(language&&label.Languages==null)continue;
      bool element=Elements.TryFieldIndex(binding.Target,out int field);
-     if(element&&(LabelLanguages.Translated(label,field)||FieldCalculation.ForField(label,field)!=null))continue;
+     if(element&&(LabelLanguages.Translated(label,field)||FieldCalculation.ForField(label,field)!=null||
+        NamedInputBinding.ForField(label,field)!=null))continue;
      string value=Value(row,binding.Column);
      string issue=csv&&binding.Column>=row.Length?Loc.T("V riadku chýba namapovaný stĺpec."):
       value.StartsWith("!ERROR:",StringComparison.Ordinal)?value:null;
@@ -69,10 +70,12 @@ namespace EanEtikety {
      catch(InvalidDataException ex){AddFieldIssue(record,columns,target,ex.Message);return "";}
      catch(XmlException){AddFieldIssue(record,columns,target,Loc.T("Hodnota obsahuje nepovolený znak."));return "";}
     };
-    label.Ean=resolve("code",label.Ean);
-    foreach(var ai in label.ApplicationIdentifiers)ai.Data=resolve("code",ai.Data);
+    var mainBinding=NamedInputBinding.ForField(label,-1);
+    if(mainBinding==null)label.Ean=resolve("code",label.Ean);
+    foreach(var ai in label.ApplicationIdentifiers)
+     if(mainBinding==null||Engine.IsGs1(label)&&ai.AI!=mainBinding.ApplicationIdentifier)ai.Data=resolve("code",ai.Data);
     for(int i=0;i<label.Texts.Count;i++) {
-     if(FieldCalculation.ForField(label,i)!=null)continue;
+     if(FieldCalculation.ForField(label,i)!=null||NamedInputBinding.ForField(label,i)!=null)continue;
      var text=label.Texts[i];
      try {
       // A formatted source cell is a literal typed value.
@@ -85,11 +88,24 @@ namespace EanEtikety {
     for(int i=0;i<label.Symbols.Count;i++) {
      var symbol=label.Symbols[i];
      string target="symbol:"+i;
-     if(symbol.Matrix!=null)symbol.Matrix.Data=resolve(target,symbol.Matrix.Data);
+     var binding=NamedInputBinding.ForField(label,-3-i);
+     if(symbol.Matrix!=null&&binding==null)symbol.Matrix.Data=resolve(target,symbol.Matrix.Data);
      if(symbol.Code!=null) {
-      symbol.Code.Ean=resolve(target,symbol.Code.Ean);
-      foreach(var ai in symbol.Code.ApplicationIdentifiers)ai.Data=resolve(target,ai.Data);
+      if(binding==null)symbol.Code.Ean=resolve(target,symbol.Code.Ean);
+      foreach(var ai in symbol.Code.ApplicationIdentifiers)
+       if(binding==null||QuickPrint.UsesAiLines(label,-3-i)&&ai.AI!=binding.ApplicationIdentifier)ai.Data=resolve(target,ai.Data);
      }
+    }
+    void BindingProblem(int field,BoundArtworkInput input,string message)=>record.AddIssue(
+     columns.GetValueOrDefault(Elements.FieldTarget(field),columns.GetValueOrDefault(TemplateInput.Target(input.Binding.InputId),-1)),
+     Elements.FieldTarget(field),input.Describe(template,Elements.SourceIndex(label,field),message));
+    var bound=NamedInputBinding.Apply(label,inputs,kinds,BindingProblem);
+    foreach(var pair in bound)
+     if(columns.TryGetValue(TemplateInput.Target(pair.Value.Binding.InputId),out int column))
+      columns[Elements.FieldTarget(pair.Key)]=column;
+    string Describe(int field,string message){
+     int original=Elements.SourceIndex(label,field);
+     return bound.TryGetValue(original,out var input)?input.Describe(template,original,message):message;
     }
     FieldCalculation.Apply(label,kinds,inputs,index=>record.Issues.Exists(issue=>issue.Blocking&&issue.Target==Elements.FieldTarget(index)),
      (field,source,id,message)=>{
@@ -116,7 +132,8 @@ namespace EanEtikety {
     }
     if(outputCulture!=null)LabelDataFormat.ApplyFields(label,outputCulture,field=>
      kinds.GetValueOrDefault(Elements.SourceIndex(label,field)),
-     (field,message)=>AddFieldIssue(record,columns,Elements.FieldTarget(field),message));
+     (field,message)=>AddFieldIssue(record,columns,Elements.FieldTarget(field),Describe(field,message)));
+    NamedInputBinding.ApplyAffixes(label,bound,BindingProblem);
     label.Variables.Clear();
     TextAutoLayout.Apply(label);
     VerticalStack.Apply(label);
@@ -124,7 +141,8 @@ namespace EanEtikety {
      string target=Elements.FieldTarget(issue.Element);
      record.AddIssue(columns.GetValueOrDefault(target,-1),target,issue.Message,issue.Blocking);
     }
-    ValidatePreparedLabel(record,label,columns);
+    ValidatePreparedLabel(record,label,columns,Describe,
+     field=>bound.ContainsKey(Elements.SourceIndex(label,field)));
    }catch(OperationCanceledException){throw;}
     catch(Exception ex){record.AddIssue(-1,null,ex.Message);}
    WorkContext.Check();
@@ -148,14 +166,15 @@ namespace EanEtikety {
    record.AddIssue(columns.TryGetValue(target,out column)?column:-1,target,message);
   }
 
-  static void ValidatePreparedLabel(BatchRecord record,LabelSettings label,Dictionary<string,int> columns) {
+  static void ValidatePreparedLabel(BatchRecord record,LabelSettings label,Dictionary<string,int> columns,
+      Func<int,string,string> describe,Predicate<int> linked) {
    try { Engine.Validate(label); }
    catch(OperationCanceledException){throw;}
    catch(Exception) {
     // Keep the usable artwork for the row inspector. The sanitized label
     // can only be assigned to the preview, never to the printable record.
     var invalidCodes=new List<int>();
-    if(!label.HideBarcode&&!ValidField(record,columns,"code",()=>{
+    if(!label.HideBarcode&&!ValidField(record,columns,-1,describe,()=>{
      if(Engine.Module(label)<1)throw new InvalidDataException(Loc.T("Kód je pre zvolené rozlíšenie príliš úzky."));
     })) {
      invalidCodes.Add(-1);
@@ -164,7 +183,7 @@ namespace EanEtikety {
     for(int i=0;i<label.Symbols.Count;i++){
      WorkContext.Check();
      var symbol=label.Symbols[i];
-     if((symbol.Code!=null||symbol.Matrix!=null)&&!ValidField(record,columns,"symbol:"+i,()=>{
+     if((symbol.Code!=null||symbol.Matrix!=null)&&!ValidField(record,columns,-3-i,describe,()=>{
       if(symbol.Code!=null)Engine.Validate(symbol.Code.Settings());
       if(symbol.Matrix!=null)Engine.ValidateMatrix(symbol,label.Dpi);
      }))invalidCodes.Add(-3-i);
@@ -179,19 +198,21 @@ namespace EanEtikety {
    }
    for(int i=0;i<label.Texts.Count;i++) {
     var text=label.Texts[i];
-    if((text.MinimumFitSize<=0&&text.Styles.Count==0)||LabelChecks.TextFits(text,label.Dpi))continue;
+    bool bound=linked(i);
+    if((!bound&&text.MinimumFitSize<=0&&text.Styles.Count==0)||LabelChecks.TextFits(text,label.Dpi,bound))continue;
     string target="text:"+i;
-    string field=string.Format(Loc.T("Text {0}"),i+1);
-    record.AddIssue(columns.TryGetValue(target,out int column)?column:-1,target,field+" — "+Loc.T("Text sa nezmestí do poľa"),false);
+    string warning=Loc.T("Text sa nezmestí do poľa");
+    string message=bound?describe(i,warning):QuickPrint.Name(label,i)+" — "+warning;
+    record.AddIssue(columns.TryGetValue(target,out int column)?column:-1,target,message,false);
    }
    if(record.Error==null)record.Label=label;
    else record.PartialPreview=label;
   }
 
-  static bool ValidField(BatchRecord record,Dictionary<string,int> columns,string target,Action validate) {
+  static bool ValidField(BatchRecord record,Dictionary<string,int> columns,int field,Func<int,string,string> describe,Action validate) {
    try{validate();return true;}
    catch(OperationCanceledException){throw;}
-   catch(Exception ex){AddFieldIssue(record,columns,target,ex.Message);return false;}
+   catch(Exception ex){AddFieldIssue(record,columns,Elements.FieldTarget(field),describe(field,ex.Message));return false;}
   }
  }
 }
