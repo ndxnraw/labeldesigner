@@ -15,6 +15,11 @@ public class PrinterProfileStore {
  public List<PrinterProfile> ForPrinter(string name){return Profiles.FindAll(p=>string.Equals(p.Printer,name,StringComparison.OrdinalIgnoreCase));}
  public PrinterProfile Find(string name){return Profiles.FindLast(p=>string.Equals(p.Printer,name,StringComparison.OrdinalIgnoreCase));}
  public PrinterProfile Find(string printer,string name){return Profiles.Find(p=>string.Equals(p.Printer,printer,StringComparison.OrdinalIgnoreCase)&&string.Equals(p.DisplayName,name,StringComparison.OrdinalIgnoreCase));}
+ internal PrinterProfile FindRuleMedia(BatchTemplateRule rule){
+  var profile=Find(rule.Printer,rule.MediaProfile)??throw new InvalidDataException(
+   string.Format(Loc.T("Profil média „{0}“ na tlačiarni „{1}“ chýba."),rule.MediaProfile,rule.Printer));
+  return ValidatedCopy(profile);
+ }
  internal static PrinterProfile ValidatedCopy(PrinterProfile value){
   if(value==null||string.IsNullOrWhiteSpace(value.Printer)||value.Width<1||value.Height<1||value.Width>20000||value.Height>20000)
    throw new ArgumentException(Loc.T("Neplatný profil média."));

@@ -63,11 +63,29 @@ namespace EanEtikety {
   }
 
   public void Replace(SharedCatalog previous,SharedCatalog replacement){
-   replacement.Validate();
    if(replacement.Id!=previous.Id||replacement.Revision==previous.Revision)throw Changed();
    using var lease=WorkspaceBackup.LockDirectory(workspace);
-   if(Read(previous.Id).Revision!=previous.Revision)throw Changed();
+   replacement.PrintRules=Current(previous).PrintRules?.Copy();
+   replacement.Validate();
    Save(PathFor(replacement.Id),replacement);
+  }
+
+  public SharedCatalog SetPrintRules(SharedCatalog previous,CatalogPrintRules rules){
+   using var lease=WorkspaceBackup.LockDirectory(workspace);
+   var updated=Current(previous).WithPrintRules(rules);
+   Save(PathFor(updated.Id),updated);
+   return updated;
+  }
+
+  SharedCatalog Current(SharedCatalog previous){
+   var current=Read(previous.Id);
+   if(current.Revision!=previous.Revision)throw Changed();
+   return current;
+  }
+
+  internal void EnsureCurrent(SharedCatalog snapshot){
+   using var lease=WorkspaceBackup.LockDirectory(workspace);
+   Current(snapshot);
   }
 
   public LabelSettings Resolve(LabelSettings template)=>template.CatalogLink==null?

@@ -36,7 +36,7 @@ namespace EanEtikety {
    ManagementLayout.AddRow(root,list,SizeType.Percent);
    var status=Description("");
    ManagementLayout.AddRow(root,status);
-   Button refresh=null;
+   Button refresh=null,printRules=null;
    void AddItem(SharedCatalog catalog){
     list.Items.Add(catalog);
     list.SelectedItem=catalog;
@@ -63,6 +63,20 @@ namespace EanEtikety {
    }
    var import=Btn(Loc.T("Importovať katalóg z CSV/XLSX…"),()=>Import(null),HeaderIcon.Open);
    refresh=Btn(Loc.T("Aktualizovať katalóg…"),()=>{if(list.SelectedItem is SharedCatalog selected)Import(selected);},HeaderIcon.Data);
+   printRules=Btn(Loc.T(CatalogPrintRulesTitle),delegate{
+    if(list.SelectedItem is not SharedCatalog listed)return;
+    try{
+     if(!RunWork(dialog,"reload-catalog-print-rules","Načítavam zdieľaný katalóg…",()=>library.Load(listed.Id),out var previous))return;
+     if(!ChooseCatalogPrintRules(dialog,previous,out var rules))return;
+     if(ProjectXml.Encode(previous.PrintRules)==ProjectXml.Encode(rules))return;
+     if(!RunWork(dialog,"save-catalog-print-rules","Ukladám katalóg…",()=>library.SetPrintRules(previous,rules),out var saved))return;
+     int index=list.Items.IndexOf(listed);
+     list.Items[index]=saved;
+     list.SelectedIndex=index;
+     UpdateSelection();
+    }catch(Exception ex){UiMessageBox.Show(dialog,ex.Message,dialog.Text);}
+   },HeaderIcon.Print);
+   printRules.Name="editCatalogPrintRules";
    var copy=Btn(Loc.T("Skopírovať vložený katalóg…"),delegate{
     try{
      using var nameDialog=FeatureForm("Názov katalógu",460,230);
@@ -80,13 +94,15 @@ namespace EanEtikety {
    copy.Enabled=template.Catalog!=null;
    var close=Btn(Loc.T("Zavrieť"),dialog.Close);
    var actions=new UiMessageBox.ActionRow();
-   foreach(var button in new[]{import,refresh,copy,close})actions.AddAction(button);
+   foreach(var button in new[]{import,refresh,printRules,copy,close})actions.AddAction(button);
    ManagementLayout.AddRow(root,actions);
    dialog.CancelButton=close;
    void UpdateSelection(){
     var item=list.SelectedItem as SharedCatalog;
-    refresh.Enabled=item!=null;
+    printRules.Enabled=refresh.Enabled=item!=null;
     status.Text=item==null?"":string.Format(Loc.T("{0} · {1} položiek"),item.SourceName,item.Entries.Count);
+    if(item?.PrintRules is CatalogPrintRules rules)status.Text+=Environment.NewLine+
+     Loc.T("Predvoľba dávky")+" · "+rules.SourceTemplate+" · "+rules.PresetName;
    }
    list.SelectedIndexChanged+=delegate{UpdateSelection();};
    list.Items.AddRange(catalogs.ToArray());
@@ -189,6 +205,8 @@ namespace EanEtikety {
    var notes=new List<string>();
    if(changes.AddedColumns.Count>0)notes.Add(Loc.T("Pridané stĺpce")+" · "+string.Join(", ",changes.AddedColumns));
    if(changes.RemovedColumns.Count>0)notes.Add(Loc.T("Chýbajúce stĺpce")+" · "+string.Join(", ",changes.RemovedColumns));
+   if(previous?.PrintRules is CatalogPrintRules rules&&candidate.ColumnIndex(rules.Column)<0)
+    notes.Add(string.Format(Loc.T("V katalógu „{0}“ chýba stĺpec „{1}“ na výber šablóny."),candidate.Name,SharedCatalog.ColumnCaption(rules.Column)));
    if(previous!=null){
     void NoteColumn(string label,int before,int after){
      var oldKey=before<0?null:previous.Columns[before];

@@ -119,13 +119,15 @@ namespace EanEtikety {
    Target=target,Column=column,HeaderName=header?BatchData.Value(table.Rows[0],column).Trim():null
   };
 
-  public List<ProductCatalogEntry> Find(string query,int limit=100){
+  public List<ProductCatalogEntry> Find(string query,int limit=100)=>Find(Entries,query,limit);
+
+  internal static List<ProductCatalogEntry> Find(List<ProductCatalogEntry> entries,string query,int limit){
    var results=new List<ProductCatalogEntry>();
    string text=query?.Trim()??"";
-   var exact=text.Length==0?null:Entries.Find(entry=>Codes.Equals(entry.Code,text));
+   var exact=text.Length==0?null:entries.Find(entry=>Codes.Equals(entry.Code,text));
    if(exact!=null&&limit>0)results.Add(exact);
    var comparison=CultureInfo.InvariantCulture.CompareInfo;
-   foreach(var entry in Entries){
+   foreach(var entry in entries){
     if(results.Count>=limit)break;
     if(entry==exact)continue;
     if(text.Length==0||entry.Code.Contains(text,StringComparison.OrdinalIgnoreCase)||

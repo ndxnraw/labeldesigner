@@ -33,6 +33,29 @@ namespace EanEtikety {
   public readonly List<BatchInputIssue> Issues=new();
  }
 
+ public sealed class CatalogPrintRules {
+  public string SourceTemplate,PresetName,Column;
+
+  public CatalogPrintRules Copy()=>(CatalogPrintRules)MemberwiseClone();
+
+  internal void Validate(){
+   if(!BatchTemplateRule.ValidTemplateName(SourceTemplate)||!BatchTemplateRule.ValidText(PresetName,80)||!SharedCatalog.ValidColumn(Column))
+    throw new InvalidDataException(Loc.T("Neplatné nastavenie tlače z katalógu."));
+  }
+
+  public BatchTemplateRule SelectRule(SharedCatalog catalog,ProductCatalogEntry item,BatchPreset preset){
+   Validate();
+   if(preset==null||!string.Equals(preset.Name,PresetName,StringComparison.OrdinalIgnoreCase)||
+      !preset.Bindings.Exists(binding=>binding.Target==BatchTemplateRule.Target)||preset.TemplateRules.Count==0)
+    throw new InvalidDataException(Loc.T("Uložená predvoľba s pravidlami výberu šablóny chýba."));
+   BatchTemplateRule.Validate(preset.TemplateRules);
+   int column=catalog.PrintColumn(Column);
+   var value=item.ValueAt(column);
+   if(value.Error!=null)throw new InvalidDataException(value.Error);
+   return preset.TemplateRules.Find(rule=>string.Equals(rule.Value,value.Value.Trim(),StringComparison.OrdinalIgnoreCase));
+  }
+ }
+
  public sealed record SharedCatalogItemChange(ProductCatalogEntry Before,ProductCatalogEntry After,IReadOnlyList<string> Columns);
 
  public sealed class SharedCatalogChanges {
@@ -48,8 +71,25 @@ namespace EanEtikety {
   public string Name,SourceName,SheetName;
   public bool Header;
   public int CodeColumn,NameColumn=-1;
+  public CatalogPrintRules PrintRules;
   public List<string> Columns=new();
   public List<ProductCatalogEntry> Entries=new();
+
+  public List<ProductCatalogEntry> Find(string query,int limit=100)=>ProductCatalog.Find(Entries,query,limit);
+
+  public SharedCatalog WithPrintRules(CatalogPrintRules rules){
+   if(rules!=null){rules.Validate();PrintColumn(rules.Column);}
+   var copy=(SharedCatalog)MemberwiseClone();
+   copy.PrintRules=rules?.Copy();
+   copy.Revision=Guid.NewGuid().ToString("N");
+   return copy;
+  }
+
+  internal int PrintColumn(string key){
+   int column=ColumnIndex(key);
+   if(column<0)throw new InvalidDataException(string.Format(Loc.T("V katalógu „{0}“ chýba stĺpec „{1}“ na výber šablóny."),Name,ColumnCaption(key)));
+   return column;
+  }
 
   public static List<string> ReadColumns(DataTableSource table,bool header){
    int width=table.Rows.Count==0?0:table.Rows.Max(row=>row.Length);
@@ -134,20 +174,29 @@ namespace EanEtikety {
   public List<string> MissingColumns(SharedCatalogLink link)=>link.Bindings
    .Select(binding=>binding.Column).Distinct(ColumnComparer).Where(key=>ColumnIndex(key)<0).Select(ColumnCaption).ToList();
 
-  public LabelSettings Resolve(LabelSettings template){
+  List<ColumnBinding> MappedBindings(LabelSettings template){
    var link=template.CatalogLink;
-   if(link==null||link.CatalogId!=Id)throw Invalid();
+   if(link==null||link.CatalogId!=Id)throw new InvalidDataException(Loc.T("Šablóna nie je pripojená k vybranému katalógu."));
    link.Validate(template.Inputs);
    var missing=MissingColumns(link);
    if(missing.Count>0)throw new InvalidDataException(string.Format(Loc.T("V zdieľanom katalógu „{0}“ chýbajú stĺpce {1}."),Name,string.Join(", ",missing)));
+   return link.Bindings.ConvertAll(binding=>new ColumnBinding{
+    Target=binding.InputId,Column=ColumnIndex(binding.Column),HeaderName=ColumnCaption(binding.Column)
+   });
+  }
+
+  public Dictionary<string,TemplateInputValue> InputValues(LabelSettings template,ProductCatalogEntry item){
+   var values=new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
+   foreach(var binding in MappedBindings(template))values.Add(binding.Target,item.ValueAt(binding.Column));
+   return values;
+  }
+
+  public LabelSettings Resolve(LabelSettings template){
    var product=new ProductCatalog{
     SourceName=SourceName,SheetName=SheetName,Header=Header,
     CodeColumn=new ColumnBinding{Column=CodeColumn},
-    NameColumn=NameColumn<0?null:new ColumnBinding{Column=NameColumn}
+    NameColumn=NameColumn<0?null:new ColumnBinding{Column=NameColumn},Bindings=MappedBindings(template)
    };
-   foreach(var binding in link.Bindings)product.Bindings.Add(new ColumnBinding{
-    Target=binding.InputId,Column=ColumnIndex(binding.Column),HeaderName=ColumnCaption(binding.Column)
-   });
    int width=product.Bindings.Count;
    foreach(var source in Entries){
     WorkContext.Check();
@@ -211,6 +260,7 @@ namespace EanEtikety {
       Columns==null||Columns.Count is <1 or >256||Columns.Any(column=>!ValidColumn(column))||
       Columns.Distinct(ColumnComparer).Count()!=Columns.Count||
       CodeColumn<0||CodeColumn>=Columns.Count||NameColumn< -1||NameColumn>=Columns.Count)throw Invalid();
+   PrintRules?.Validate();
   }
 
   static InvalidDataException Invalid()=>new(Loc.T("Neplatný zdieľaný katalóg."));

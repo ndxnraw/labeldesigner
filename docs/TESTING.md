@@ -118,6 +118,10 @@ rules, heading reorder, physical row diagnostics, per-template catalog mappings,
 and grouping by document dimensions and media. It opens the real batch review
 and media selection dialog without submitting a physical print job.
 
+Catalog-first quick print tests save settings from the catalog library, search
+by padded code and name, verify preset routing and manual fallback, and check
+prefilled inputs, required values, quantities and the real print panel handoff.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

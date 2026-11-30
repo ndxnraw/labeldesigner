@@ -162,6 +162,16 @@ namespace EanEtikety {
    return layout;
   }
 
+  LabelSettings LoadLibraryTemplate(string name){
+   if(workspace==null)throw new InvalidOperationException(Loc.T("Pracovné úložisko nie je dostupné."));
+   if(!BatchTemplateRule.ValidTemplateName(name))throw new InvalidDataException(Loc.T("Neplatný názov"));
+   var path=Path.Combine(workspace.TemplatesPath,name+".ean.xml");
+   using var lease=WorkspaceBackup.LockDirectory(workspace.DirectoryPath);
+   if(!File.Exists(path))throw new FileNotFoundException(Loc.T("Šablóna chýba v knižnici."));
+   UpdateFiles.NoReparseParents(workspace.DirectoryPath,path);
+   return Engine.Load(path);
+  }
+
   void UpdateSavedTemplate(string path,Func<LabelSettings,bool> change){
    LabelSettings template;
    string hash;

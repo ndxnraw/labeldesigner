@@ -34,17 +34,11 @@ namespace EanEtikety {
       var key=MediaKey(rule.Printer,rule.MediaProfile);
       if(!profiles.ContainsKey(key)){
        media??=new PrinterProfileStore(Path.Combine(workspace.DirectoryPath,"printers.xml"));
-       var profile=media.Find(rule.Printer,rule.MediaProfile)??throw new InvalidDataException(
-        string.Format(Loc.T("Profil média „{0}“ na tlačiarni „{1}“ chýba."),rule.MediaProfile,rule.Printer));
-       profiles.Add(key,PrinterProfileStore.ValidatedCopy(profile));
+       profiles.Add(key,media.FindRuleMedia(rule));
       }
      }
      if(templates.TryGetValue(rule.Template,out var template))return template;
-     string path=Path.Combine(workspace.TemplatesPath,rule.Template+".ean.xml");
-     using var lease=WorkspaceBackup.LockDirectory(workspace.DirectoryPath);
-     if(!File.Exists(path))throw new FileNotFoundException(Loc.T("Šablóna chýba v knižnici."));
-     UpdateFiles.NoReparseParents(workspace.DirectoryPath,path);
-     template=Engine.Load(path);
+     template=owner.LoadLibraryTemplate(rule.Template);
      templates.Add(rule.Template,template);
      return template;
     }

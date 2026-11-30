@@ -1,5 +1,154 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void CatalogFirstQuickPrint(string dir){
+  var source=BatchData.CsvText("SKU;Name;Kind;Barcode\r\n000123;Červená etiketa;kartón;000007\r\n123;Iná etiketa;neznámy;000099",';');
+  var catalog=SharedCatalog.Import(source,true,0,1,"Product stock","stock.csv").Catalog;
+  var library=new SharedCatalogLibrary(Path.Combine(dir,"quick-from-catalog"));
+  library.Add(catalog);
+  var options=new CatalogPrintRules{SourceTemplate="Control",PresetName="Orders",Column="name:Kind"};
+  var saved=library.SetPrintRules(catalog,options);
+  var before=library.Load(catalog.Id);
+  Check(saved.Revision!=catalog.Revision&&before.PrintRules.PresetName=="Orders","catalog stores a durable reference to a preset");
+  var preset=new BatchPreset{Name="Orders",Header=true,Bindings=new(){new(){Target=BatchTemplateRule.Target,Column=1,HeaderName="Delivery"}},
+   TemplateRules=new(){new(){Value="KARTÓN",Template="Carton",Printer="Zebra",MediaProfile="Blue roll"}}};
+  var item=before.Find("000123")[0];
+  Check(item.Code=="000123"&&before.Find("cervena")[0].Code=="000123"&&
+   before.PrintRules.SelectRule(before,item,preset)?.MediaProfile=="Blue roll"&&
+   before.PrintRules.SelectRule(before,before.Find("123")[0],preset)==null,"search keeps exact leading zeros and name matching, and rules select the existing template and media");
+  var template=LabelSettings.Default();template.Kind=128;
+  var barcode=new TemplateInput{Name="Barcode",Required=true};
+  var lot=new TemplateInput{Name="Lot",Required=true};
+  template.Inputs.AddRange(new[]{barcode,lot});
+  template.CatalogLink=new SharedCatalogLink{CatalogId=before.Id,Bindings=new(){new(){InputId=barcode.Id,Column="name:Barcode"}}};
+  Elements.Meta(template,-1).InputBinding=new NamedInputBinding{InputId=barcode.Id};
+  Elements.Meta(template,0).InputBinding=new NamedInputBinding{InputId=lot.Id};
+  var values=before.InputValues(template,item);
+  var instant=new DateTime(2026,11,30);
+  Check(values[barcode.Id].Value=="000007"&&!QuickPrint.Prepare(template,null,instant,null,values).CanPrint,
+   "the selected item's mapped code is prefilled and a missing required field blocks printing");
+  values.Add(lot.Id,new TemplateInputValue("LOT-8"));
+  var draft=QuickPrint.Prepare(template,null,instant,null,values);
+  Check(draft.CanPrint&&draft.Label.Texts[0].Text=="LOT-8"&&Engine.Caption(draft.Label)=="000007"&&draft.CreatePlan(4).Placements.Count==4,
+   "valid required fields enable the exact requested quantity using the selected catalog data");
+  var replacement=SharedCatalog.Import(BatchData.CsvText("Barcode;SKU;Kind;Name\r\n000011;000123;KARTÓN;Nová etiketa",';'),
+   true,1,3,"Product stock","new.csv",catalog.Id).Catalog;
+  library.Replace(before,replacement);
+  var after=library.Load(catalog.Id);
+  Check(after.PrintRules.Column=="name:Kind"&&after.PrintRules.SelectRule(after,after.Entries[0],preset).Template=="Carton"&&
+   before.InputValues(template,item)[barcode.Id].Value=="000007"&&after.InputValues(template,after.Entries[0])[barcode.Id].Value=="000011",
+   "refresh retains the rule column by header, and open jobs keep the selected snapshot");
+  CatalogFirstQuickPrintUi(dir,catalog,preset,template,barcode.Id,lot.Id);
+ }
+
+ static void CatalogFirstQuickPrintUi(string dir,SharedCatalog catalog,BatchPreset preset,LabelSettings template,string barcode,string lot){
+  const System.Reflection.BindingFlags members=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  TField Field<TField>(object control,string name)=>(TField)control.GetType().GetField(name,members).GetValue(control);
+  object Call(object control,string name,params object[] args)=>control.GetType().GetMethod(name,members).Invoke(control,args);
+  TControl Control<TControl>(Form form,string name) where TControl:Control=>(TControl)form.Controls.Find(name,true)[0];
+  Form Find(string name){foreach(Form form in Application.OpenForms)if(form.Controls.Find(name,true).Length==1)return form;return null;}
+  using var main=new MainForm(Path.Combine(dir,"catalog-first-ui.xml"));
+  main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();
+  var workspace=Field<WorkspaceStore>(main,"workspace");
+  var library=new SharedCatalogLibrary(workspace.DirectoryPath);
+  library.Add(catalog);
+  foreach(var rule in preset.TemplateRules)rule.Printer="Microsoft Print to PDF";
+  var control=LabelSettings.Default();control.Batch.Presets.Add(preset);
+  Engine.Save(Path.Combine(workspace.TemplatesPath,"Control.ean.xml"),control);
+  Engine.Save(Path.Combine(workspace.TemplatesPath,"Carton.ean.xml"),template);
+  var incompatible=ProjectXml.Clone(template);
+  incompatible.UsePaper=true;incompatible.PageWidth=50;
+  Engine.Save(Path.Combine(workspace.TemplatesPath,"Too small.ean.xml"),incompatible);
+  new PrinterProfileStore(Path.Combine(workspace.DirectoryPath,"printers.xml")).Save(new PrinterProfile{
+   Printer="Microsoft Print to PDF",Name="Blue roll",Paper="Blue stock",Width=236,Height=177,X=.3
+  });
+  int phase=0;
+  bool mappingRequired=false;
+  using var timer=new Timer{Interval=80};
+  EventHandler editRules=delegate{
+   var rules=Find("catalogPrintRuleColumn");
+   var libraryDialog=Find("editCatalogPrintRules");
+   if(phase==0&&libraryDialog!=null){phase=1;Control<Button>(libraryDialog,"editCatalogPrintRules").PerformClick();}
+   else if(phase==1&&rules!=null){
+    var apply=Control<Button>(rules,"saveCatalogPrintRules");
+    mappingRequired=!apply.Enabled&&Control<ComboBox>(rules,"catalogPrintPreset").SelectedIndex==0;
+    Control<ComboBox>(rules,"catalogPrintRuleColumn").SelectedIndex=2;
+    phase=2;apply.PerformClick();
+   }else if(phase==2&&libraryDialog!=null&&library.Load(catalog.Id).PrintRules!=null){
+    phase=3;timer.Stop();libraryDialog.DialogResult=DialogResult.Cancel;
+   }
+  };
+  timer.Tick+=editRules;timer.Start();Call(main,"ShowSharedCatalogLibrary");timer.Stop();timer.Tick-=editRules;
+  Check(phase==3&&mappingRequired&&library.Load(catalog.Id).PrintRules.Column=="name:Kind","real catalog library dialog saves an explicitly selected rule column");
+  bool stale=false;
+  try{Call(main,"ResolveCatalogPrint",catalog,catalog.Entries[0]);}
+  catch(System.Reflection.TargetInvocationException failure)when(failure.InnerException is IOException){stale=true;}
+  Check(stale,"stale picker results are rejected before resolving current rules or printing");
+
+  void RunPicker(bool manual){
+   phase=0;
+   Exception failure=null;
+   var expires=DateTime.UtcNow.AddSeconds(50);
+   EventHandler verify=delegate{
+    try{
+     if(DateTime.UtcNow>=expires)throw new Exception("catalog-first UI did not complete the expected step "+phase);
+     var picker=Find("quickPrintSharedCatalog");
+     var fallback=Find("catalogPrintManualTemplate");
+     var quick=Find("quickPrintCatalogRoute");
+     if(phase==0&&picker!=null){
+      Control<TextBox>(picker,"catalogSearch").Text=manual?"123":"cervena";
+      phase=manual?1:2;
+      Control<Button>(picker,"useCatalogItem").PerformClick();
+     }else if(phase==1&&fallback!=null){
+      var choice=Control<ComboBox>(fallback,"catalogPrintManualTemplate");
+      Check(choice.Items.Count==1&&Equals(choice.Items[0],"Carton")&&choice.SelectedIndex==-1,
+       "unmatched items require an explicit choice from templates linked to the selected catalog");
+      phase=2;choice.SelectedIndex=0;Control<Button>(fallback,"confirmCatalogPrintTemplate").PerformClick();
+     }else if(phase==2&&quick!=null&&Control<PictureBox>(quick,"quickPrintPreview").Image!=null){
+      var route=Control<Label>(quick,"quickPrintCatalogRoute").Text;
+      var proceed=Control<Button>(quick,"quickPrintContinue");
+      Check(route.Contains("Carton")&&route.Contains(manual?"123":"000123")&&
+       route.Contains(manual?Loc.T("Rozmery dokumentu"):"Blue roll")&&
+       Control<TextBox>(quick,"quickPrintInput"+barcode).Text==(manual?"000099":"000007")&&!proceed.Enabled,
+       "catalog selection prefills the exact item, displays routed media and blocks submission with missing required input");
+      if(manual){phase=5;timer.Stop();quick.DialogResult=DialogResult.Cancel;return;}
+      var quantity=Control<TextBox>(quick,"quickPrintQuantity");
+      quantity.Text="0";
+      Control<TextBox>(quick,"quickPrintInput"+lot).Text="LOT-A";
+      phase=3;
+     }else if(phase==3&&quick!=null&&Control<PictureBox>(quick,"quickPrintPreview").Image!=null&&
+        Control<Label>(quick,"quickPrintInputError"+lot).Text==""){
+      var proceed=Control<Button>(quick,"quickPrintContinue");
+      Check(!proceed.Enabled,"invalid quantity prevents leaving the editor even with valid label data");
+      Control<TextBox>(quick,"quickPrintQuantity").Text="4";
+      phase=4;proceed.PerformClick();
+     }else if(phase==4){
+      foreach(Form form in Application.OpenForms){
+       if(form.Controls.Count!=1||form.Controls[0] is not PrintPanel panel)continue;
+       var plan=Field<OutputPlan>(panel,"outputPlan");
+       var media=Field<PrinterProfile>(panel,"routedProfile");
+       Check(plan.Placements.Count==4&&plan.Placements[0].Label.Texts[0].Text=="LOT-A"&&
+        Engine.Caption(plan.Placements[0].Label)=="000007"&&media.DisplayName=="Blue roll"&&media.X==.3,
+        "handoff opens the real print panel with exact count, resolved label and saved media calibration");
+       phase=5;timer.Stop();form.DialogResult=DialogResult.Cancel;
+       if(quick!=null)quick.DialogResult=DialogResult.Cancel;
+       break;
+      }
+     }
+    }catch(Exception ex){
+     failure=ex;timer.Stop();
+     var forms=new List<Form>();foreach(Form form in Application.OpenForms)forms.Add(form);
+     foreach(Form form in forms)if(form!=main)form.DialogResult=DialogResult.Cancel;
+    }
+   };
+   timer.Tick+=verify;timer.Start();Call(main,"ShowCatalogQuickPrint");timer.Stop();timer.Tick-=verify;
+   if(failure!=null)throw failure;
+   Check(phase==5,"catalog-first quick print completed the requested UI path");
+  }
+  RunPicker(false);
+  RunPicker(true);
+  main.Close();
+ }
+
  static void RoutedBatch(string dir){
   var table=BatchData.CsvText("Kind;SKU;Qty;Note\r\nretail;000123;2;\"two\r\nlines\"\r\ncarton;000123;3;Pallet\r\nshelf;000123;1;Shelf\r\nother-roll;000123;1;Roll\r\nUNKNOWN;000123;1;Bad\r\n;000123;1;Blank",';');
   var setup=new BatchSetup{QuantityColumn=2,TemplateRules=new(){
@@ -1065,7 +1214,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{RoutedBatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogFirstQuickPrint(dir);RoutedBatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");

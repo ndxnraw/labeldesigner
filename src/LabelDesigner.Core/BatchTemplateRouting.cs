@@ -20,15 +20,16 @@ namespace EanEtikety {
    if(rules==null||rules.Count>Limit)throw Invalid();
    var values=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
    foreach(var rule in rules){
-    if(rule==null||!ValidText(rule.Value,160)||!ValidText(rule.Template,247)||
-       rule.Template.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
+    if(rule==null||!ValidText(rule.Value,160)||!ValidTemplateName(rule.Template)||
        (rule.Printer==null)!=(rule.MediaProfile==null)||
        rule.Printer!=null&&(!ValidText(rule.Printer,512)||!ValidText(rule.MediaProfile,120)))throw Invalid();
     if(!values.Add(rule.Value))throw new InvalidDataException(string.Format(Loc.T("Hodnota „{0}“ má viac pravidiel výberu šablóny."),rule.Value));
    }
   }
 
-  static bool ValidText(string value,int max){
+  public static bool ValidTemplateName(string value)=>ValidText(value,247)&&value.IndexOfAny(Path.GetInvalidFileNameChars())<0;
+
+  internal static bool ValidText(string value,int max){
    if(string.IsNullOrWhiteSpace(value)||value.Length>max||value!=value.Trim())return false;
    try{XmlConvert.VerifyXmlChars(value);return true;}catch(XmlException){return false;}
   }

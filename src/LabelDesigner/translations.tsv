@@ -1339,6 +1339,24 @@ Kód položky z katalógu	Catalog item code	Kód položky z katalogu	Katalógust
 Chýba kód položky.	The item code is missing.	Chybí kód položky.	Hiányzik a tételkód.
 Kód položky „{0}“ v katalógu chýba.	Item code “{0}” was not found in the catalog.	Kód položky „{0}“ v katalogu chybí.	A(z) „{0}” tételkód nem található a katalógusban.
 Knižnica katalógov…	Catalog library…	Knihovna katalogů…	Katalógustár…
+Tlač z katalógu…	Print from catalog…	Tisk z katalogu…	Nyomtatás katalógusból…
+Pravidlá tlače z katalógu…	Catalog print rules…	Pravidla tisku z katalogu…	Katalógusnyomtatási szabályok…
+Predvoľba dávky	Batch preset	Předvolba dávky	Kötegbeállítás
+Načítavam šablóny…	Loading templates…	Načítám šablony…	Sablonok betöltése…
+Pokračovať	Continue	Pokračovat	Folytatás
+Predvolená tlačiareň Windows	Windows default printer	Výchozí tiskárna Windows	A Windows alapértelmezett nyomtatója
+Pre tento katalóg nie sú nastavené pravidlá výberu šablóny.	This catalog has no template selection rules configured.	Tento katalog nemá nastavená pravidla výběru šablony.	Ehhez a katalógushoz nincsenek beállítva sablonválasztási szabályok.
+Položka nemá zodpovedajúce pravidlo tlače.	No print rule matches this item.	Položka nemá odpovídající pravidlo tisku.	Ehhez a tételhez nincs megfelelő nyomtatási szabály.
+Pripojte ku katalógu šablónu s platným rozložením a mapovaním.	Link a template with a valid layout and mapping to the catalog.	Připojte ke katalogu šablonu s platným rozložením a mapováním.	Kapcsoljon érvényes elrendezésű és hozzárendelésű sablont a katalógushoz.
+Výber šablóny na tlač	Select a template to print	Výběr šablony k tisku	Nyomtatási sablon kiválasztása
+Vyberte šablónu na tlač tejto položky.	Choose a template for printing this item.	Vyberte šablonu k tisku této položky.	Válasszon sablont a tétel nyomtatásához.
+Uložte do knižnice šablónu s predvoľbou, ktorá obsahuje pravidlá výberu šablóny.	Save a template to the library with a preset that includes template selection rules.	Uložte do knihovny šablonu s předvolbou, která obsahuje pravidla výběru šablony.	Mentsen a könyvtárba egy sablont sablonválasztási szabályokat tartalmazó készlettel.
+Vyberte predvoľbu dávky a stĺpec katalógu, podľa ktorého sa vyberie šablóna a médium.	Choose a batch preset and the catalog column that selects the template and media.	Vyberte předvolbu dávky a sloupec katalogu, podle kterého se vybere šablona a médium.	Válasszon kötegbeállítást és katalógusoszlopot a sablon és a média kiválasztásához.
+Odpojiť pravidlá	Detach rules	Odpojit pravidla	Szabályok leválasztása
+Neplatné nastavenie tlače z katalógu.	Invalid catalog print settings.	Neplatné nastavení tisku z katalogu.	Érvénytelen katalógusnyomtatási beállítások.
+Uložená predvoľba s pravidlami výberu šablóny chýba.	The saved preset with template selection rules is missing.	Uložená předvolba s pravidly výběru šablony chybí.	Hiányzik a sablonválasztási szabályokat tartalmazó mentett készlet.
+V katalógu „{0}“ chýba stĺpec „{1}“ na výber šablóny.	Catalog “{0}” is missing template selection column “{1}”.	V katalogu „{0}“ chybí sloupec „{1}“ pro výběr šablony.	A(z) „{0}” katalógusból hiányzik a(z) „{1}” sablonválasztó oszlop.
+Šablóna nie je pripojená k vybranému katalógu.	The template is not linked to the selected catalog.	Šablona není připojena k vybranému katalogu.	A sablon nincs a kiválasztott katalógushoz kapcsolva.
 Stĺpec výberu šablóny	Template selection column	Sloupec výběru šablony	Sablonválasztó oszlop
 Pravidlá výberu šablóny…	Template selection rules…	Pravidla výběru šablony…	Sablonválasztási szabályok…
 Pridajte aspoň jedno pravidlo výberu šablóny.	Add at least one template selection rule.	Přidejte alespoň jedno pravidlo výběru šablony.	Adjon hozzá legalább egy sablonválasztási szabályt.

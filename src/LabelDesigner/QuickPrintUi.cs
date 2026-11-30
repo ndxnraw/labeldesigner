@@ -79,6 +79,10 @@ namespace EanEtikety {
     if(!RunWork(owner,"resolve-shared-catalog","Načítavam zdieľaný katalóg…",()=>ResolveSharedCatalog(template),out var resolved))return;
     template=resolved;
    }
+   RunQuickPrint(owner,template,null);
+  }
+
+  void RunQuickPrint(Form owner,LabelSettings template,CatalogQuickPrintJob catalogJob) {
    var instant=DateTime.Now;
    using(var dialog=FeatureForm("Rýchle vyplnenie a tlač…",945,650))
    using(var changes=new Timer{Interval=180}){
@@ -93,9 +97,19 @@ namespace EanEtikety {
     var fields=Stack();scroll.Controls.Add(fields);layout.Controls.Add(scroll,0,0);
     var editors=new Dictionary<int,TextBox>();
     var namedEditors=new Dictionary<string,TextBox>(StringComparer.Ordinal);
-    var catalogSamples=new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
+    var catalogSamples=catalogJob?.Values??new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
     EventHandler schedulePreview=null;
-    AddProductCatalogPicker(fields,dialog,template,namedEditors,catalogSamples,()=>schedulePreview?.Invoke(dialog,EventArgs.Empty));
+    if(catalogJob==null)AddProductCatalogPicker(fields,dialog,template,namedEditors,catalogSamples,()=>schedulePreview?.Invoke(dialog,EventArgs.Empty));
+    else{
+     var route=ManagementLayout.Description(string.Join(Environment.NewLine,
+      catalogJob.CatalogName+" · "+catalogJob.Item,Loc.T("Šablóna")+" · "+catalogJob.TemplateName,
+      Loc.T("Tlačiareň")+" · "+(catalogJob.Profile?.Printer??Loc.T("Predvolená tlačiareň Windows")),
+      Loc.T("Profil média")+" · "+(catalogJob.Profile?.DisplayName??Loc.T("Rozmery dokumentu"))));
+     route.Name="quickPrintCatalogRoute";
+     route.MaximumSize=new Size(315,0);
+     scroll.ClientSizeChanged+=delegate{route.MaximumSize=new Size(Math.Max(1,scroll.ClientSize.Width-scroll.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth),0);};
+     StackAdd(fields,route);
+    }
     ComboBox labelLanguage=null;
     if(template.Languages!=null){
      var codes=template.Languages.Codes;
@@ -108,7 +122,7 @@ namespace EanEtikety {
     var errors=new Dictionary<int,Label>();
     var namedErrors=new Dictionary<string,Label>(StringComparer.Ordinal);
     foreach(var input in template.Inputs){
-     var editor=Input(fields,TemplateInputCaption(input),input.DefaultValue);
+     var editor=Input(fields,TemplateInputCaption(input),catalogSamples.TryGetValue(input.Id,out var sample)?sample.Value:input.DefaultValue);
      editor.Name="quickPrintInput"+input.Id;editor.MaxLength=4000;
      if(input.Kind==TemplateInputKind.Text){editor.Multiline=true;editor.AcceptsReturn=true;editor.Height=54;}
      var hint=new Label{AutoSize=true,MaximumSize=new Size(330,0),Visible=false,Name="quickPrintInputError"+input.Id};
@@ -157,7 +171,7 @@ namespace EanEtikety {
       using(var print=CreateJobPrintWindow(draft.Label,plan,issue=>{
        TextBox field;
        if(editors.TryGetValue(issue.Element,out field))field.Focus();
-      })){
+      },routedMedia:catalogJob!=null,mediaProfile:catalogJob?.Profile)){
        ((PrintPanel)print.Controls[0]).LimitToSingleRun();
        print.ShowDialog(dialog);
       }

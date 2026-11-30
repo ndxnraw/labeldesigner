@@ -16,6 +16,15 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Tlač z katalógu** v ponuke **Projekt → Tlač z katalógu…** vyhľadá
+  položku podľa celého alebo čiastočného kódu a podľa názvu. V **Knižnici
+  katalógov → Pravidlá tlače z katalógu…** priraďte stĺpec katalógu k
+  predvoľbe dávky uloženej v knižnici šablón. Tlač pri každom výbere načíta
+  jej aktuálne pravidlá pre šablónu a médium. Pri chýbajúcom alebo
+  neplatnom pravidle si vyberiete šablónu pripojenú k danému katalógu.
+  Náhľad predvyplní namapované vstupy a ukáže šablónu, tlačiareň a médium.
+  Povinné údaje a počet etikiet sa overia pred otvorením tlačového náhľadu.
+  Doplnené a upravené hodnoty platia pre otvorenú tlačovú úlohu.
 - **Výber šablóny pre riadok dávky** použije stĺpec z CSV/XLSX a pravidlá
   v kroku **Mapovanie → Pravidlá výberu šablóny…**. Každá hodnota vyberie
   uloženú šablónu a voliteľný profil média. Voľba **Uložiť aktuálne

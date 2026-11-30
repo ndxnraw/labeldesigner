@@ -226,12 +226,22 @@ namespace EanEtikety {
    StackAdd(fields,selected);
   }
 
-  ProductCatalogEntry ChooseCatalogItem(Form owner,ProductCatalog catalog){
-   using var dialog=FeatureForm("Vybrať položku z katalógu…",640,465);
+  ProductCatalogEntry ChooseCatalogItem(Form owner,ProductCatalog catalog)=>BrowseCatalogItems(owner,catalog,null,out _);
+
+  ProductCatalogEntry BrowseCatalogItems(Form owner,ProductCatalog catalog,List<SharedCatalog> shared,out SharedCatalog chosenCatalog){
+   using var dialog=FeatureForm(shared==null?"Vybrať položku z katalógu…":CatalogQuickPrintTitle,680,505);
    var root=Rows();
    dialog.Controls.Add(root);
    var inputs=Stack();
    inputs.Padding=Padding.Empty;
+   ModernComboBox catalogs=null;
+   if(shared!=null){
+    catalogs=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Name="quickPrintSharedCatalog",FormattingEnabled=true};
+    catalogs.Format+=FormatSharedCatalog;
+    catalogs.Items.AddRange(shared.ToArray());
+    catalogs.SelectedIndex=0;
+    StackField(inputs,Loc.T("Zdieľaný katalóg"),catalogs);
+   }
    var search=Input(inputs,"Hľadať podľa kódu alebo názvu","");
    search.Name="catalogSearch";
    search.MaxLength=4000;
@@ -242,7 +252,7 @@ namespace EanEtikety {
     Name="catalogSearchResults",AccessibleName=Loc.T("Položky katalógu")};
    ManagementLayout.AddRow(root,items,SizeType.Percent);
    ProductCatalogEntry choice=null;
-   var use=Btn(Loc.T("Použiť položku"),delegate{
+   var use=Btn(Loc.T(shared==null?"Použiť položku":"Pokračovať"),delegate{
     if(items.SelectedItem is ProductCatalogEntry selected){
      choice=selected;
      dialog.DialogResult=DialogResult.OK;
@@ -257,7 +267,7 @@ namespace EanEtikety {
    dialog.CancelButton=cancel;
    void Search(){
     const int limit=100;
-    var matches=catalog.Find(search.Text,limit+1);
+    var matches=catalog!=null?catalog.Find(search.Text,limit+1):((SharedCatalog)catalogs.SelectedItem).Find(search.Text,limit+1);
     bool truncated=matches.Count>limit;
     if(truncated)matches.RemoveAt(limit);
     items.BeginUpdate();
@@ -272,6 +282,7 @@ namespace EanEtikety {
     use.Enabled=items.SelectedIndex>=0;
    }
    search.TextChanged+=delegate{Search();};
+   if(catalogs!=null)catalogs.SelectedIndexChanged+=delegate{Search();};
    search.KeyDown+=delegate(object sender,KeyEventArgs args){
     if(args.KeyCode==Keys.Down&&items.Items.Count>0){
      if(items.SelectedIndex<0)items.SelectedIndex=0;
@@ -283,7 +294,9 @@ namespace EanEtikety {
    dialog.Shown+=delegate{search.Focus();};
    Search();
    ApplyColors(dialog);
-   return dialog.ShowDialog(owner)==DialogResult.OK?choice:null;
+   bool accepted=dialog.ShowDialog(owner)==DialogResult.OK;
+   chosenCatalog=accepted?catalogs?.SelectedItem as SharedCatalog:null;
+   return accepted?choice:null;
   }
  }
 }
