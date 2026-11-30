@@ -85,3 +85,55 @@ Expect-Rejection 'Published offline checksum does not match the .NET 10 x64 ZIP.
 Set-Checksum $modernHash
 & $check -PublishedTarget $fixtureCommit
 Write-Output 'PASS publication check rejects mismatched identities, legacy offers, extra assets and stale offline checksums.'
+
+$eventPath = (New-TemporaryFile).FullName
+$originalEventName = $env:GITHUB_EVENT_NAME
+$originalEventPath = $env:GITHUB_EVENT_PATH
+$event = @{
+    action = 'edited'
+    release = @{ tag_name = 'Pre-release'; draft = $false; target_commitish = $otherCommit }
+}
+$retry = @{ Count = 0; AssetsAfterRetry = $null }
+function Start-Sleep([int]$Seconds) {
+    $retry.Count++
+    if ($retry.AssetsAfterRetry) { $release.assets = $retry.AssetsAfterRetry }
+}
+
+try {
+    $env:GITHUB_EVENT_NAME = 'release'
+    $env:GITHUB_EVENT_PATH = $eventPath
+    $event | ConvertTo-Json | Set-Content -LiteralPath $eventPath
+
+    # Older workflows pass the SHA from the edit, even after Pre-release moved on.
+    & $check -PublishedTarget $otherCommit
+    if ($retry.Count -ne 0) { throw 'A coherent live edit should pass immediately.' }
+
+    $release.assets = @($validAssets | Where-Object name -ne 'UPDATE-INDEX.xml')
+    $retry.AssetsAfterRetry = $validAssets
+    & $check -PublishedTarget $otherCommit
+    if ($retry.Count -ne 1) { throw 'Expected the check to retry while assets were being replaced.' }
+
+    $retry.Count = 0
+    $retry.AssetsAfterRetry = $null
+    $event.release.target_commitish = $fixtureCommit
+    $event | ConvertTo-Json | Set-Content -LiteralPath $eventPath
+    Set-IndexCommit $otherCommit
+    Expect-Rejection 'Published update index does not match the Pre-release commit.' @{ PublishedTarget = $fixtureCommit }
+    if ($retry.Count -ne 6) { throw 'Expected the invalid final edit to fail after bounded retries.' }
+
+    Set-IndexCommit $fixtureCommit
+    $retry.Count = 0
+    & $check -PublishedTarget $fixtureCommit
+    if ($retry.Count -ne 0) { throw 'The final release edit should verify immediately.' }
+
+    $event.action = 'published'
+    $event.release.target_commitish = $otherCommit
+    $event | ConvertTo-Json | Set-Content -LiteralPath $eventPath
+    Expect-Rejection 'The public Pre-release commit does not match the publication event.' @{ PublishedTarget = $otherCommit }
+    if ($retry.Count -ne 0) { throw 'Initial publication must verify its event SHA immediately.' }
+} finally {
+    $env:GITHUB_EVENT_NAME = $originalEventName
+    $env:GITHUB_EVENT_PATH = $originalEventPath
+    Remove-Item -LiteralPath $eventPath
+}
+Write-Output 'PASS release edits verify live state, retry incomplete transitions and fail on persistent corruption.'

@@ -104,6 +104,9 @@ V metadátach GitHub vydania nastavte `target_commitish` na plný 40-znakový
 SHA zo `SourceCommit` v indexe. Staršie aktualizátory odmietnu názov vetvy
 `main` aj vtedy, keď značka vydania a ZIPy ukazujú na správny commit.
 GitHub Actions po zverejnení alebo úprave verejného Pre-release automaticky
-porovná metadáta vydania, značku, index a údaje ZIPu. Pri nezhode kontrola
-zlyhá v karte **Actions → Pre-release publication check**. Kontrola je dostupná
-aj ručne cez `pwsh -File scripts/test-published-update.ps1`.
+porovná metadáta vydania, značku, index a údaje ZIPu. Pri prvom zverejnení
+overí aj SHA z udalosti. Pri výmene aktív môže vzniknúť viac udalostí úpravy.
+Nová úprava nahradí prebiehajúcu kontrolu staršej úpravy a overí aktuálny
+verejný stav. Ak výmena ešte prebieha, kontrola sa niekoľkokrát zopakuje.
+Pretrvávajúca nezhoda sa zobrazí v karte **Actions → Pre-release publication check**.
+Kontrola je dostupná aj ručne cez `pwsh -File scripts/test-published-update.ps1`.

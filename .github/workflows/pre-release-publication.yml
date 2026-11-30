@@ -8,6 +8,9 @@ permissions:
 jobs:
   check:
     if: github.event_name == 'workflow_dispatch' || (github.event.release.tag_name == 'Pre-release' && !github.event.release.draft)
+    concurrency:
+      group: pre-release-publication-${{ github.event.action == 'edited' && 'edit' || github.run_id }}
+      cancel-in-progress: ${{ github.event.action == 'edited' }}
     runs-on: windows-2022
     timeout-minutes: 5
     steps:
