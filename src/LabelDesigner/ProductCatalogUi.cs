@@ -13,6 +13,20 @@ namespace EanEtikety {
   void EditProductCatalog(){
    CommitInspectorIfFocused();
    var template=Read();
+   var replacement=ChooseProductCatalog(this,template);
+   if(replacement!=template.Catalog)ChangeDocument(s=>s.Catalog=replacement);
+  }
+
+  void ConfigureLibraryProductCatalog(Form owner,string path){
+   UpdateSavedTemplate(path,template=>{
+    var replacement=ChooseProductCatalog(owner,template);
+    if(replacement==template.Catalog)return false;
+    template.Catalog=replacement;
+    return true;
+   });
+  }
+
+  ProductCatalog ChooseProductCatalog(Form owner,LabelSettings template){
    using var dialog=FeatureForm(CatalogTitle,590,290);
    var fields=FeatureStack(dialog);
    var existing=template.Catalog;
@@ -31,16 +45,19 @@ namespace EanEtikety {
    },HeaderIcon.Open);
    import.Enabled=template.Inputs.Count>0;
    StackAdd(fields,import);
-   if(existing!=null)StackAdd(fields,Btn(Loc.T("Odpojiť katalóg"),delegate{
-    replacement=null;
-    dialog.DialogResult=DialogResult.OK;
-   }));
+   if(existing!=null){
+    var detach=Btn(Loc.T("Odpojiť katalóg"),delegate{
+     replacement=null;
+     dialog.DialogResult=DialogResult.OK;
+    });
+    detach.Name="detachProductCatalog";
+    StackAdd(fields,detach);
+   }
    var close=Btn(Loc.T("Zavrieť"),dialog.Close);
    StackAdd(fields,close);
    dialog.CancelButton=close;
    ApplyColors(dialog);
-   if(dialog.ShowDialog(this)==DialogResult.OK&&replacement!=existing)
-    ChangeDocument(s=>s.Catalog=replacement);
+   return dialog.ShowDialog(owner)==DialogResult.OK?replacement:existing;
   }
 
   ProductCatalog MapProductCatalog(Form owner,LabelSettings template,List<DataTableSource> tables,bool csv,string source){
@@ -239,7 +256,8 @@ namespace EanEtikety {
     try{
      items.Items.Clear();
      items.Items.AddRange(matches.ToArray());
-     if(matches.Count>0)items.SelectedIndex=0;
+     if(matches.Count==1||matches.Count>1&&string.Equals(matches[0].Code,search.Text.Trim(),StringComparison.OrdinalIgnoreCase))
+      items.SelectedIndex=0;
     }finally{items.EndUpdate();}
     found.Text=matches.Count==0?Loc.T("Žiadna zodpovedajúca položka."):
      truncated?Loc.T("Zobrazuje sa prvých 100 výsledkov. Spresnite vyhľadávanie."):"";
@@ -247,7 +265,10 @@ namespace EanEtikety {
    }
    search.TextChanged+=delegate{Search();};
    search.KeyDown+=delegate(object sender,KeyEventArgs args){
-    if(args.KeyCode==Keys.Down&&items.Items.Count>0){items.Focus();args.SuppressKeyPress=true;}
+    if(args.KeyCode==Keys.Down&&items.Items.Count>0){
+     if(items.SelectedIndex<0)items.SelectedIndex=0;
+     items.Focus();args.SuppressKeyPress=true;
+    }
    };
    items.SelectedIndexChanged+=delegate{use.Enabled=items.SelectedIndex>=0;};
    items.MouseDoubleClick+=delegate(object sender,MouseEventArgs args){if(items.IndexFromPoint(args.Location)>=0)use.PerformClick();};

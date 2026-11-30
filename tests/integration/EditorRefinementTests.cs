@@ -96,12 +96,20 @@ class EditorRefinementTests {
      phase=1;
      ((Button)Control("quickPrintCatalog")).PerformClick();
     }else if(phase==1&&picker!=null){
-     picker.Controls.Find("catalogSearch",true)[0].Text="cerveny";
+     var search=picker.Controls.Find("catalogSearch",true)[0];
      var results=(ListBox)picker.Controls.Find("catalogSearchResults",true)[0];
+     var use=(Button)picker.Controls.Find("useCatalogItem",true)[0];
+     search.Text="4";
+     Check(results.Items.Count==2&&results.SelectedIndex<0&&!use.Enabled,
+      "an ambiguous search requires an explicit selection");
+     search.Text="42";
+     Check(use.Enabled&&((ProductCatalogEntry)results.SelectedItem).Code=="42",
+      "an exact code is selected ahead of partial matches");
+     search.Text="cerveny";
      Check(results.Items.Count==1&&((ProductCatalogEntry)results.SelectedItem).Code=="00042",
       "the real search dialog finds the item by name");
      phase=2;
-     ((Button)picker.Controls.Find("useCatalogItem",true)[0]).PerformClick();
+     use.PerformClick();
     }else if(phase==2&&picture.Image!=null&&picture.Image!=original&&Control("quickPrintContinue").Enabled){
      Check(Control("quickPrintInput"+code.Id).Text=="00042"&&Control("quickPrintInput"+name.Id).Text=="Červený výrobok",
       "selecting a product updates the named fields and refreshes the real quick print preview");
@@ -124,7 +132,28 @@ class EditorRefinementTests {
   if(failure!=null)throw failure;
   Check(phase==3,"catalog selection was verified in quick print");
   CatalogMappingDialog(owner,opened,code.Id,name.Id);
+  CatalogLibraryUpdate(owner,opened);
   owner.Close();
+ }
+
+ static void CatalogLibraryUpdate(MainForm owner,LabelSettings template){
+  var workspace=F<WorkspaceStore>(owner,"workspace");
+  string path=Path.Combine(workspace.TemplatesPath,"catalog.ean.xml");
+  Engine.Save(path,template);
+  using var timer=new Timer{Interval=80};
+  bool detached=false;
+  timer.Tick+=delegate{
+   var window=Application.OpenForms.Cast<Form>().FirstOrDefault(form=>form.Controls.Find("detachProductCatalog",true).Length>0);
+   if(window==null)return;
+   timer.Stop();
+   detached=true;
+   ((Button)window.Controls.Find("detachProductCatalog",true)[0]).PerformClick();
+  };
+  timer.Start();
+  Call(owner,"ConfigureLibraryProductCatalog",owner,path);
+  timer.Stop();
+  Check(detached&&Engine.Load(path).Catalog==null&&Engine.Load(path+".bak").Catalog.Entries.Count==2,
+   "catalog management updates an existing library template in place and keeps its previous file as backup");
  }
 
  static void CatalogMappingDialog(MainForm owner,LabelSettings previous,string code,string name){

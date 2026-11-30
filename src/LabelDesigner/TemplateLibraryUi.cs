@@ -109,6 +109,11 @@ namespace EanEtikety {
     if(path==null)return;
     try{ConfigureLibraryQuickPrint(library,path);}catch(Exception ex){Error(ex);}
    });
+   management.Items.Add(Loc.T(CatalogTitle),null,delegate{
+    string path=SelectedTemplate();
+    if(path==null)return;
+    try{ConfigureLibraryProductCatalog(library,path);}catch(Exception ex){Error(ex);}
+   });
    management.Items.Add(Loc.T("Odstrániť šablónu"),null,delegate{RemoveTemplate();});
    void UpdateTemplateActions(){quick.Enabled=edit.Enabled=manage.Enabled=SelectedTemplate()!=null;}
    list.SelectedIndexChanged+=delegate{UpdateTemplateActions();};
@@ -150,6 +155,20 @@ namespace EanEtikety {
    layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    page.Controls.Add(layout);
    return layout;
+  }
+
+  void UpdateSavedTemplate(string path,Func<LabelSettings,bool> change){
+   LabelSettings template;
+   string hash;
+   using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath)){
+    hash=UpdateFiles.Hash(path);
+    template=Engine.Load(path);
+   }
+   if(!change(template))return;
+   using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath)){
+    if(UpdateFiles.Hash(path)!=hash)throw new IOException(Loc.T("Šablóna sa medzitým zmenila. Otvorte ju znova."));
+    Engine.Save(path,template);
+   }
   }
 
   bool SaveLibraryTemplate(Form owner,Action refresh,LabelSettings variant=null) {

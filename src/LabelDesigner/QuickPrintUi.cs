@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -52,19 +51,12 @@ namespace EanEtikety {
   }
 
   void ConfigureLibraryQuickPrint(Form owner,string path) {
-   LabelSettings template;
-   string hash;
-   using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath)){
-    hash=UpdateFiles.Hash(path);
-    template=Engine.Load(path);
-   }
-   var fields=ChooseQuickPrintFields(owner,template);
-   if(fields==null||QuickPrint.Selected(template).SequenceEqual(fields))return;
-   using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath)){
-    if(UpdateFiles.Hash(path)!=hash)throw new IOException(Loc.T("Šablóna sa medzitým zmenila. Otvorte ju znova."));
+   UpdateSavedTemplate(path,template=>{
+    var fields=ChooseQuickPrintFields(owner,template);
+    if(fields==null||QuickPrint.Selected(template).SequenceEqual(fields))return false;
     template.QuickPrintFields=fields;
-    Engine.Save(path,template);
-   }
+    return true;
+   });
   }
 
   static Bitmap QuickPrintImage(QuickPrintDraft draft) {

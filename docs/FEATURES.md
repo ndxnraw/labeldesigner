@@ -18,7 +18,8 @@ Názov produktu je naďalej Pre-release.
 
 - **Katalóg položiek** v ponuke **Projekt → Katalóg položiek…** importuje
   CSV alebo hárok XLSX. Vyberte stĺpec s jedinečným kódom, voliteľný názov
-  a namapujte stĺpce na pomenované vstupy. Pred uložením sa zobrazia chyby
+  a namapujte stĺpce na pomenované vstupy. Uloženú šablónu možno aktualizovať
+  cez **Správa šablóny → Katalóg položiek…**. Pred uložením sa zobrazia chyby
   vrátane oboch pôvodných riadkov pri duplicitnom kóde. V rýchlom vyplnení
   možno položku vyhľadať podľa kódu alebo názvu, doplniť šaržu a množstvo
   a skontrolovať etiketu v náhľade. Údaje sa ukladajú so šablónou a fungujú
