@@ -24,14 +24,24 @@ namespace EanEtikety {
     separator.DropDownStyle=ComboBoxStyle.DropDownList;separator.Width=80;separator.Items.AddRange(new object[]{";",",","Tab"});
     encoding.DropDownStyle=ComboBoxStyle.DropDownList;encoding.Width=100;encoding.Items.AddRange(new object[]{"UTF-8","Windows-1250"});
     var preset=ActivePreset;
+    if(preset!=null)setup.TemplateRules=preset.TemplateRules.ConvertAll(rule=>rule.Copy());
     SetSourceControls(preset==null?setup.Header:preset.Header,preset==null?setup.Separator:preset.Separator,preset==null?setup.CodePage:preset.CodePage);
     generated.Minimum=1;generated.Maximum=10000;generated.Value=Math.Min(10000,Math.Max(1,setup.GeneratedCount));generated.Width=75;
     mapping.Dock=DockStyle.Fill;mapping.AllowUserToAddRows=mapping.AllowUserToDeleteRows=false;mapping.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;mapping.Columns.Add("target",Loc.T("Prvok"));mapping.Columns[0].ReadOnly=true;mapping.Columns.Add(new DataGridViewComboBoxColumn{Name="column",HeaderText=Loc.T("Stĺpec")});
     mapping.Columns.Add("schema",Loc.T("Kontrola hlavičky"));mapping.Columns["schema"].ReadOnly=true;mapping.Columns["schema"].Visible=false;
     foreach(DataGridViewColumn field in mapping.Columns)field.SortMode=DataGridViewColumnSortMode.NotSortable;
     records.Dock=DockStyle.Fill;records.VirtualMode=true;records.AllowUserToAddRows=records.AllowUserToDeleteRows=false;records.SelectionMode=DataGridViewSelectionMode.FullRowSelect;records.MultiSelect=false;records.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;
-    records.Columns.Add(new DataGridViewCheckBoxColumn{Name="include",HeaderText=Loc.T("Zahrnúť")});records.Columns.Add("row",Loc.T("Riadok"));records.Columns.Add("count",Loc.T("Počet etikiet"));records.Columns.Add("error",Loc.T("Chyba"));for(int i=1;i<4;i++)records.Columns[i].ReadOnly=true;
-    records.CellValueNeeded+=delegate(object sender,DataGridViewCellValueEventArgs e){if(e.RowIndex<0||e.RowIndex>=batch.Count)return;var record=batch[e.RowIndex];e.Value=e.ColumnIndex==0?(object)included[e.RowIndex]:e.ColumnIndex==1?(object)record.Row:e.ColumnIndex==2?(object)record.Count:record.Error??(record.Issues.Count>0?Loc.T("Upozornenie"):Loc.T("Pripravené"));};
+    records.Columns.Add(new DataGridViewCheckBoxColumn{Name="include",HeaderText=Loc.T("Zahrnúť")});records.Columns.Add("row",Loc.T("Riadok"));records.Columns.Add("count",Loc.T("Počet etikiet"));records.Columns.Add("error",Loc.T("Chyba"));
+    records.Columns.Add("template",Loc.T("Šablóna"));records.Columns["template"].DisplayIndex=2;
+    foreach(DataGridViewColumn column in records.Columns){column.ReadOnly=column.Index!=0;column.SortMode=DataGridViewColumnSortMode.NotSortable;}
+    records.CellValueNeeded+=delegate(object sender,DataGridViewCellValueEventArgs e){
+     if(e.RowIndex<0||e.RowIndex>=batch.Count)return;
+     var record=batch[e.RowIndex];
+     e.Value=e.ColumnIndex switch{
+      0=>included[e.RowIndex],1=>record.Row,2=>record.Count,
+      3=>record.Error??(record.Issues.Count>0?Loc.T("Upozornenie"):Loc.T("Pripravené")),4=>record.Template?.Name,_=>null
+     };
+    };
     records.CellValuePushed+=delegate(object sender,DataGridViewCellValueEventArgs e){if(e.ColumnIndex==0&&e.RowIndex>=0&&e.RowIndex<included.Count){included[e.RowIndex]=Convert.ToBoolean(e.Value);UpdateSelectionSummary();}};
     records.CurrentCellDirtyStateChanged+=delegate{if(records.IsCurrentCellDirty)records.CommitEdit(DataGridViewDataErrorContexts.Commit);};
     var previewPane=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};
@@ -54,7 +64,7 @@ namespace EanEtikety {
     ShowRecordPreview();
    }
    char Separator{get{return separator.SelectedIndex==2?'\t':separator.Text[0];}}int CodePage{get{return encoding.SelectedIndex==0?65001:1250;}}
-   void Clear(){records.RowCount=0;batch=new List<BatchRecord>();comparisonTable=null;included.Clear();preparedInfo.Text="";ShowRecordPreview();UpdateSelectionSummary();}
+   void Clear(){records.RowCount=0;batch=new List<BatchRecord>();comparisonTable=null;included.Clear();routedReview=false;reviewProfiles=null;records.Columns["template"].Visible=false;preparedInfo.Text="";ShowRecordPreview();UpdateSelectionSummary();}
    readonly HashSet<string> derivedTargets=new();
    void Map(){
     Clear();positionsConfirmed=false;updating=true;try{
@@ -66,17 +76,18 @@ namespace EanEtikety {
      schema=ResolveMapping(preset,table,columns);
      Action<string,string,int> add=(key,name,index)=>{
       int found;
-      bool catalog=key==ProductCatalog.BatchTarget;
-      if(preset!=null||catalog&&schema!=null)index=schema!=null&&schema.Columns.TryGetValue(key,out found)?found:-1;
-      bool unresolved=preset==null&&catalog&&schema?.Problems.ContainsKey(key)==true;
+      bool fixedHeading=SavedByHeader(key);
+      if(preset!=null||fixedHeading&&schema!=null)index=schema!=null&&schema.Columns.TryGetValue(key,out found)?found:-1;
+      bool unresolved=preset==null&&fixedHeading&&schema?.Problems.ContainsKey(key)==true;
       targets.Add(key);mapping.Rows.Add(name,unresolved?null:index>=0&&index<columns?choices[index+1]:choices[0]);
      };
      Action<string,string> bind=(key,name)=>{var saved=setup.Bindings.Find(b=>b.Target==key);add(key,name,saved==null?-1:saved.Column);};
      var model=owner.Read();
      catalogAvailable=model.Catalog!=null||model.CatalogLink!=null;
-     if(table!=null&&(catalogAvailable||setup.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0)||
-        preset?.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget)==true))
+     if(table!=null){
+      bind(BatchTemplateRule.Target,Loc.T("Stĺpec výberu šablóny"));
       bind(ProductCatalog.BatchTarget,Loc.T("Kód položky z katalógu"));
+     }
      var inputs=FieldCalculation.TextInputs(model);
      foreach(var named in model.Inputs)bind(TemplateInput.Target(named.Id),TemplateInputCaption(named));
      if(model.Languages!=null)bind(LabelLanguages.BatchTarget,Loc.T("Jazyk etikety"));
@@ -114,13 +125,28 @@ namespace EanEtikety {
     if(!CanPrepare())return;
     if(table!=null&&!candidate.Header&&!positionsConfirmed&&!ReviewSample(table,true))return;
     var model=owner.Read();model.Batch=candidate;DateTime instant=owner.currentTime();List<BatchRecord> prepared;
-    bool useShared=model.CatalogLink!=null&&candidate.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0);
-    if(useShared)Clear();
-    if(!owner.RunWork(window,"prepare-batch","Pripravujem dávku…",()=>BatchProcessing.Prepare(
-      useShared?owner.ResolveSharedCatalog(model):model,table,candidate.Header,candidate.Bindings,candidate.QuantityColumn,candidate.GeneratedCount,instant),out prepared))return;
+    bool routed=table!=null&&BatchTemplateRule.Column(candidate)>=0;
+    Dictionary<(string Printer,string Name),PrinterProfile> profiles=null;
+    if(routed){
+     Clear();
+     if(!owner.RunWork(window,"prepare-routed-batch","Pripravujem dávku…",()=>ReadRoutedBatch(table,candidate,instant),out var review))return;
+     prepared=review.Records;
+     profiles=review.Profiles;
+    }else{
+     bool useShared=model.CatalogLink!=null&&candidate.Bindings.Exists(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0);
+     if(useShared)Clear();
+     if(!owner.RunWork(window,"prepare-batch","Pripravujem dávku…",()=>BatchProcessing.Prepare(
+       useShared?owner.ResolveSharedCatalog(model):model,table,candidate.Header,candidate.Bindings,candidate.QuantityColumn,candidate.GeneratedCount,instant),out prepared))return;
+    }
     owner.ChangeDocument(s=>s.Batch=candidate);setup=candidate;Clear();batch=prepared;comparisonTable=table;
+    routedReview=routed;reviewProfiles=profiles;records.Columns["template"].Visible=routed;
     csvLineNumbers=table!=null&&table.HasCsvLineNumbers;records.Columns["row"].HeaderText=SourceRowHeading;
-    foreach(var item in batch)included.Add(true);records.RowCount=batch.Count;UpdateSelectionSummary();preparedInfo.Text=Loc.T("Údaje pripravené")+": "+instant.ToString("g");if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];ShowRecordPreview();records.Focus();}
+    foreach(var item in batch)included.Add(true);
+    records.RowCount=batch.Count;
+    UpdateSelectionSummary();
+    preparedInfo.Text=Loc.T("Údaje pripravené")+": "+instant.ToString("g");
+    if(routed)preparedInfo.Text+=Environment.NewLine+Loc.T(MixedComparisonExplanation);
+    if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];ShowRecordPreview();records.Focus();}
    }catch(Exception ex){owner.Error(ex);}}
    void SelectAll(bool selected){SetIncluded(record=>selected);}
    void SetIncluded(Predicate<BatchRecord> selected){
@@ -129,7 +155,8 @@ namespace EanEtikety {
     records.Invalidate();
     UpdateSelectionSummary();
    }
-   bool Plan(out OutputPlan result,out LabelSettings model){records.EndEdit();var selected=new List<BatchRecord>();for(int i=0;i<batch.Count;i++)if(included[i])selected.Add(batch[i]);var format=owner.Read();model=format;return owner.RunWork(window,"plan-batch","Pripravujem tlačovú úlohu…",()=>OutputPlan.Create(selected,format),out result);}
+   List<BatchRecord> SelectedRecords(){records.EndEdit();var selected=new List<BatchRecord>();for(int i=0;i<batch.Count;i++)if(included[i])selected.Add(batch[i]);return selected;}
+   bool Plan(out OutputPlan result,out LabelSettings model){var selected=SelectedRecords();var format=owner.Read();model=format;return owner.RunWork(window,"plan-batch","Pripravujem tlačovú úlohu…",()=>OutputPlan.Create(selected,format),out result);}
    string SourceRowHeading{get{return Loc.T(csvLineNumbers?"Riadok CSV":"Riadok");}}
    void NavigateIssue(LabelIssue issue){NavigateRecord(issue.Record);}
    void NavigateRecord(int sourceRow){
@@ -143,7 +170,8 @@ namespace EanEtikety {
     if(preview==null)return;
     int index=records.CurrentCell==null?-1:records.CurrentCell.RowIndex;
     var record=index>=0&&index<batch.Count?batch[index]:null;
-    string item=record?.CatalogCode==null?"":" · "+SampleText(record.CatalogCode);
+    string item=record?.Template==null?"":" · "+record.Template.Name;
+    if(record?.CatalogCode!=null)item+=" · "+SampleText(record.CatalogCode);
     previewCaption.Text=record==null?Loc.T("Pripravte dávku, aby sa zobrazil náhľad."):SourceRowHeading+" "+record.Row+item+(record.Error==null?"":
      Environment.NewLine+Loc.T(record.PreviewLabel==null?"Náhľad tohto riadka nie je dostupný.":"Náhľad použiteľných prvkov. Záznam má chyby."));
     preview.Request(record==null?null:record.PreviewLabel);
@@ -198,9 +226,9 @@ namespace EanEtikety {
     }
     NavigateRecord(targetRow);
    }
-   void UpdateSelectionSummary(){int selected=0,errors=0;long labels=0;for(int i=0;i<batch.Count;i++)if(included[i]){selected++;labels+=batch[i].Count;if(batch[i].Error!=null)errors++;}selectionInfo.Text=Loc.T("Vybrané záznamy")+": "+selected+"  •  "+Loc.T("Etikety spolu")+": "+labels+"  •  "+Loc.T("Chyby")+": "+errors;exportSelected.Enabled=printSelected.Enabled=selected>0&&errors==0;issuesButton.Enabled=batch.Exists(record=>record.Issues.Count>0);compareButton.Enabled=comparisonTable!=null;}
-   void Export(){try{OutputPlan plan;LabelSettings model;if(Plan(out plan,out model))owner.ExportJob(plan,model.Dpi,null,window,NavigateIssue);}catch(Exception ex){owner.Error(ex);}}
-   void Print(){try{OutputPlan plan;LabelSettings model;if(Plan(out plan,out model))using(var form=owner.CreateJobPrintWindow(model,plan,NavigateIssue))form.ShowDialog(window);}catch(Exception ex){owner.Error(ex);}}
+   void UpdateSelectionSummary(){int selected=0,errors=0;long labels=0;for(int i=0;i<batch.Count;i++)if(included[i]){selected++;labels+=batch[i].Count;if(batch[i].Error!=null)errors++;}selectionInfo.Text=Loc.T("Vybrané záznamy")+": "+selected+"  •  "+Loc.T("Etikety spolu")+": "+labels+"  •  "+Loc.T("Chyby")+": "+errors;exportSelected.Enabled=printSelected.Enabled=selected>0&&errors==0;issuesButton.Enabled=batch.Exists(record=>record.Issues.Count>0);compareButton.Enabled=comparisonTable!=null&&!routedReview;}
+   void Export(){try{if(routedReview){ShowMediaJobs(false);return;}if(Plan(out var plan,out var model))owner.ExportJob(plan,model.Dpi,null,window,NavigateIssue);}catch(Exception ex){owner.Error(ex);}}
+   void Print(){try{if(routedReview){ShowMediaJobs(true);return;}if(Plan(out var plan,out var model))using(var form=owner.CreateJobPrintWindow(model,plan,NavigateIssue))form.ShowDialog(window);}catch(Exception ex){owner.Error(ex);}}
    public void Show(){window.ShowDialog(owner);}
    public void Dispose(){preview.Dispose();window.Dispose();}
   }

@@ -1339,6 +1339,29 @@ Kód položky z katalógu	Catalog item code	Kód položky z katalogu	Katalógust
 Chýba kód položky.	The item code is missing.	Chybí kód položky.	Hiányzik a tételkód.
 Kód položky „{0}“ v katalógu chýba.	Item code “{0}” was not found in the catalog.	Kód položky „{0}“ v katalogu chybí.	A(z) „{0}” tételkód nem található a katalógusban.
 Knižnica katalógov…	Catalog library…	Knihovna katalogů…	Katalógustár…
+Stĺpec výberu šablóny	Template selection column	Sloupec výběru šablony	Sablonválasztó oszlop
+Pravidlá výberu šablóny…	Template selection rules…	Pravidla výběru šablony…	Sablonválasztási szabályok…
+Pridajte aspoň jedno pravidlo výberu šablóny.	Add at least one template selection rule.	Přidejte alespoň jedno pravidlo výběru šablony.	Adjon hozzá legalább egy sablonválasztási szabályt.
+Použije sa mapovanie cieľovej šablóny.	The destination template's mapping is used.	Použije se mapování cílové šablony.	A célsablon hozzárendelése lesz használatban.
+Priraďte hodnoty zo stĺpca k šablónam. Môžete priradiť aj uložený profil média.	Map column values to templates. You can also assign a saved media profile.	Přiřaďte hodnoty ze sloupce k šablonám. Můžete přiřadit také uložený profil média.	Rendelje az oszlop értékeit sablonokhoz. Mentett médiaprofilt is hozzárendelhet.
+Ak chcete zmeniť uloženú predvoľbu, uložte do nej aktuálne mapovanie.	Save the current mapping to the preset to update it.	Chcete-li změnit uloženou předvolbu, uložte do ní aktuální mapování.	A mentett készlet módosításához mentse az aktuális hozzárendelést a készletbe.
+Hodnota zo stĺpca	Column value	Hodnota ze sloupce	Oszlopérték
+Pridať pravidlo	Add rule	Přidat pravidlo	Szabály hozzáadása
+Chýba hodnota na výber šablóny.	The template selection value is missing.	Chybí hodnota pro výběr šablony.	Hiányzik a sablonválasztási érték.
+Pre hodnotu „{0}“ chýba pravidlo výberu šablóny.	No template selection rule matches “{0}”.	Pro hodnotu „{0}“ chybí pravidlo výběru šablony.	Nincs sablonválasztási szabály ehhez az értékhez: „{0}”.
+Hodnota „{0}“ má viac pravidiel výberu šablóny.	More than one template selection rule matches “{0}”.	Hodnota „{0}“ má více pravidel výběru šablony.	A(z) „{0}” értékhez több sablonválasztási szabály tartozik.
+Neplatné pravidlá výberu šablóny.	Invalid template selection rules.	Neplatná pravidla výběru šablony.	Érvénytelen sablonválasztási szabályok.
+Šablóna „{0}“: {1}	Template “{0}”: {1}	Šablona „{0}“: {1}	„{0}” sablon: {1}
+Šablóna chýba v knižnici.	The template is missing from the library.	Šablona chybí v knihovně.	A sablon hiányzik a könyvtárból.
+Hlavička dávky sa líši od mapovania cieľovej šablóny.	The batch header setting differs from the destination template mapping.	Nastavení hlavičky dávky se liší od mapování cílové šablony.	A köteg fejlécbeállítása eltér a célsablon hozzárendelésétől.
+Uložte mapovanie cieľovej šablóny ako predvoľbu so záhlaviami stĺpcov.	Save the destination template mapping as a preset with column headers.	Uložte mapování cílové šablony jako předvolbu se záhlavími sloupců.	Mentse a célsablon hozzárendelését oszlopfejléceket tartalmazó készletként.
+Profil média „{0}“ na tlačiarni „{1}“ chýba.	Media profile “{0}” is missing for printer “{1}”.	Profil média „{0}“ na tiskárně „{1}“ chybí.	A(z) „{0}” médiaprofil hiányzik a(z) „{1}” nyomtatónál.
+Úlohy podľa média	Jobs by media	Úlohy podle média	Feladatok médiatípus szerint
+Porovnanie referenčných dávok je dostupné pri tlači z jednej šablóny.	Reference batch comparison is available for single-template printing.	Porovnání referenčních dávek je dostupné při tisku z jedné šablony.	A referencia-kötegek összehasonlítása egyetlen sablonból történő nyomtatásnál érhető el.
+Otvorte náhľad vybranej úlohy a pred tlačou skontrolujte vložené médium.	Open the selected job preview and check the loaded media before printing.	Otevřete náhled vybrané úlohy a před tiskem zkontrolujte vložené médium.	Nyissa meg a kiválasztott feladat előnézetét, és nyomtatás előtt ellenőrizze a behelyezett médiát.
+Vyberte skupinu etikiet na export.	Select a group of labels to export.	Vyberte skupinu etiket k exportu.	Válassza ki az exportálandó címkecsoportot.
+Otvoriť náhľad tlače	Open print preview	Otevřít náhled tisku	Nyomtatási előnézet megnyitása
+Exportovať vybranú skupinu…	Export selected group…	Exportovat vybranou skupinu…	Kijelölt csoport exportálása…
 Vložený katalóg položiek…	Embedded item catalog…	Vložený katalog položek…	Beágyazott tételkatalógus…
 Šablóna nemá vložený katalóg položiek.	The template has no embedded item catalog.	Šablona nemá vložený katalog položek.	A sablon nem tartalmaz beágyazott tételkatalógust.
 Pri tlači sa používa pripojený zdieľaný katalóg.	Printing uses the linked shared catalog.	Při tisku se používá připojený sdílený katalog.	A nyomtatás a csatolt megosztott katalógust használja.

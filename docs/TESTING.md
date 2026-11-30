@@ -113,6 +113,11 @@ jobs prepared before and after confirmation. It exercises the CSV import and
 mapping dialogs, typed XLSX values after removing the source file, rendered
 quick and batch previews, and ZIP restore into a clean workspace.
 
+The same suite checks mixed-template batches from CSV and XLSX, saved routing
+rules, heading reorder, physical row diagnostics, per-template catalog mappings,
+and grouping by document dimensions and media. It opens the real batch review
+and media selection dialog without submitting a physical print job.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

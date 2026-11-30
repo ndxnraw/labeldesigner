@@ -79,6 +79,9 @@ namespace EanEtikety {
     actions.Controls.Add(owner.Btn(Loc.T("Späť na zdroj"),()=>batchSteps.SelectedIndex=SourceStep));
     sampleButton=owner.Btn(Loc.T("Náhľad prvých záznamov…"),ShowSample,HeaderIcon.Visibility);
     actions.Controls.Add(sampleButton);
+    templateRulesButton=owner.Btn(Loc.T("Pravidlá výberu šablóny…"),EditTemplateRules,HeaderIcon.Library);
+    templateRulesButton.Name="batchTemplateRules";
+    actions.Controls.Add(templateRulesButton);
     prepareButton=owner.Btn(Loc.T("Pripraviť dávku"),Prepare,HeaderIcon.Check);
     prepareButton.Name="batchPrepare";
     actions.Controls.Add(prepareButton);

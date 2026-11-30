@@ -24,9 +24,48 @@ class PrintPreviewTests {
   var geometry=new PrinterPageGeometry(new Rectangle(0,0,827,1169),new RectangleF(0,0,827,1169),0,0,false);Call(cache,"StoreGeometry","g",geometry,10.0);Check(ReferenceEquals(Call(cache,"GetGeometry","g",5009.0),geometry)&&Call(cache,"GetGeometry","g",5010.0)==null&&Call(cache,"GetGeometry","g",9.0)==null,"geometry expires after five seconds and rejects backwards time");
   using(var large=new Bitmap(3000,3000))Call(cache,"StoreImage","over-budget",large);Check(Call(cache,"GetImage","over-budget")==null,"oversized cache entry is declined before cloning");((IDisposable)cache).Dispose();using(var b=new Bitmap(20,20))Call(cache,"StoreImage","late",b);Check(Call(cache,"GetImage","late")==null&&(int)type.GetProperty("ImageCount").GetValue(cache,null)==0,"late worker result cannot repopulate disposed cache");
  }
+ static void RoutedMediaRefresh(){
+  const string printer="Microsoft Print to PDF";
+  var label=LabelSettings.Default();
+  using var entered=new System.Threading.ManualResetEvent(false);
+  using var resume=new System.Threading.ManualResetEvent(false);
+  using var panel=new PrintPanel(label,OutputPlan.Create(label));
+  using var form=new Form{Size=new Size(1050,760),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};
+  var profile=new PrinterProfile{Printer=printer,Name="Route roll",Paper="Route roll",Width=236,Height=177,X=.35};
+  Call(panel,"UseRoutedMedia",profile);
+  var original=F<Func<PageSettings,PrinterPageGeometry>>(panel,"geometryReader");
+  int reads=0;
+  Set(panel,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{
+   if(System.Threading.Interlocked.Increment(ref reads)==1){
+    entered.Set();
+    if(!resume.WaitOne(8000))throw new Exception("routed preview fixture release timeout");
+   }
+   return original(page);
+  }));
+  form.Controls.Add(panel);form.Show();
+  Pump(()=>entered.WaitOne(0));
+  try{Call(panel,"StartRequest",true,false,null);}finally{resume.Set();}
+  Pump(()=>panel.Ready);
+  Check(F<PrinterSettings>(panel,"selectedPrinter").PrinterName==printer&&F<TextBox>(panel,"profileName").Text=="Route roll"&&
+   F<NumericUpDown>(panel,"offsetX").Value==.35m,
+   "refresh before the first routed preview keeps the assigned printer, media and calibration");
+  form.Close();
+
+  using var documentMedia=new PrintPanel(label,OutputPlan.Create(label));
+  var path=Path.Combine(dir,"routed-media-profiles.xml");
+  new PrinterProfileStore(path).Save(new PrinterProfile{Printer=printer,Name="A4 from other job",Paper="A4",Width=827,Height=1169});
+  documentMedia.LoadProfiles(path);
+  Call(documentMedia,"UseRoutedMedia",(object)null);
+  using var documentForm=Host(documentMedia);
+  var paper=F<PageSettings>(documentMedia,"selectedPage").PaperSize;
+  Check(paper.Width==236&&paper.Height==177,"unassigned routed jobs initially use document dimensions, independent of other saved profiles");
+  var choices=F<ComboBox>(documentMedia,"mediaProfiles");
+  Check(choices.Items.Count==1&&choices.SelectedItem==null,"the operator can explicitly choose another profile for document media");
+  documentForm.Close();
+ }
  static void CacheFailures(){var cache=Activator.CreateInstance(typeof(PrintPanel).Assembly.GetType("EanEtikety.PreviewSessionCache",true),true);using(var source=new Bitmap(20,20)){Call(cache,"StoreImage","valid",source);Set(cache,"cloneImage",(Func<Image,Image>)(image=>{throw new OutOfMemoryException("simulated cache allocation failure");}));Check(Call(cache,"GetImage","valid")==null,"cache clone allocation failure falls back to fresh rendering");Call(cache,"StoreImage","uncached",source);Check(source.Width==20,"failed cache storage preserves successfully rendered source");}((IDisposable)cache).Dispose();}
  static void Responsiveness(){using(var entered=new System.Threading.ManualResetEvent(false))using(var release=new System.Threading.ManualResetEvent(false))using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){
   int uiThread=System.Threading.Thread.CurrentThread.ManagedThreadId,driverThread=uiThread;var reader=F<Func<PageSettings,PrinterPageGeometry>>(p,"geometryReader");Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{driverThread=System.Threading.Thread.CurrentThread.ManagedThreadId;entered.Set();if(!release.WaitOne(5000))throw new Exception("driver fixture release timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));Check(driverThread!=uiThread,"native geometry reader runs away from UI thread");int beats=0;using(var timer=new Timer{Interval=15}){timer.Tick+=delegate{beats++;};timer.Start();var s=Stopwatch.StartNew();F<NumericUpDown>(p,"offsetX").Value=1;while(beats<2&&s.ElapsedMilliseconds<1000){Application.DoEvents();System.Threading.Thread.Sleep(1);}Check(beats>=2,"UI heartbeat continues while driver is blocked");timer.Stop();}Set(p,"geometryReader",reader);int builds=p.PreviewBuilds;release.Set();Pump(()=>p.PreviewBuilds>builds);Check(F<NumericUpDown>(p,"offsetX").Value==1&&F<PrintDiagnostics>(p,"printDiagnostics").X==1,"obsolete result cannot overwrite newer correction");entered.Reset();release.Reset();Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{entered.Set();if(!release.WaitOne(5000))throw new Exception("close fixture timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));var cache=F<object>(p,"previewCache");int delivered=p.PreviewBuilds;f.Close();using(var finished=new System.Threading.ManualResetEvent(false)){var worker=typeof(PrintPanel).Assembly.GetType("EanEtikety.PrintWorker",true);worker.GetMethod("Queue",BindingFlags.Public|BindingFlags.Static).Invoke(null,new object[]{new object(),(Action)(()=>finished.Set())});release.Set();Pump(()=>finished.WaitOne(0));}Check(p.PreviewBuilds==delivered&&(int)cache.GetType().GetProperty("ImageCount").GetValue(cache,null)==0,"closing during driver work rejects late delivery and frees cached resources");
  }}
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview reuse, invalidation, fresh submit, exact raster, heartbeat and resource ownership checks; no physical print");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview reuse, invalidation, routed media, fresh submit, exact raster, heartbeat and resource ownership checks; no physical print");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

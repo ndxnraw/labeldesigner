@@ -7,10 +7,13 @@ public class BatchSetup {
  public char Separator=';';
  public string SheetName="",ActivePresetName;
  public List<BatchPreset> Presets=new List<BatchPreset>();
+ public List<BatchTemplateRule> TemplateRules=new();
+ public bool ShouldSerializeTemplateRules()=>TemplateRules?.Count>0;
  public BatchSetup Copy(){
   var copy=(BatchSetup)MemberwiseClone();
   copy.Bindings=Bindings==null?null:Bindings.ConvertAll(binding=>binding==null?null:binding.Copy());
   copy.Presets=Presets==null?null:Presets.ConvertAll(preset=>preset==null?null:preset.Copy());
+  copy.TemplateRules=BatchTemplateRule.Copy(TemplateRules);
   return copy;
  }
 }
@@ -39,6 +42,7 @@ public class BatchRecord {
  public int Row,Count=1;
  public LabelSettings Label;
  public string Error,VariableValues,CatalogCode;
+ public BatchTemplateFormat Template {get;internal set;}
  public DateTime? PreparedAt;
  public readonly List<BatchInputIssue> Issues=new List<BatchInputIssue>();
  internal LabelSettings PartialPreview;

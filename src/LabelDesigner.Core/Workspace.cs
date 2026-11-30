@@ -108,7 +108,7 @@ public static class Elements {
  static List<ColumnBinding> RemapBindings(List<ColumnBinding> bindings,Dictionary<int,int> mapping){
   var result=new List<ColumnBinding>();
   foreach(var binding in bindings){
-   if(binding.Target=="quantity"||binding.Target=="unique"||binding.Target==LabelLanguages.BatchTarget||binding.Target==ProductCatalog.BatchTarget||TemplateInput.TryTarget(binding.Target,out _)){result.Add(binding);continue;}
+   if(BatchTemplateRule.SharedTarget(binding.Target)||binding.Target==LabelLanguages.BatchTarget||TemplateInput.TryTarget(binding.Target,out _)){result.Add(binding);continue;}
    int key;
    if(binding.Target=="code")key=-1;
    else if(binding.Target.StartsWith("text:",StringComparison.Ordinal))key=int.Parse(binding.Target.Substring(5));

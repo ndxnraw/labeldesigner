@@ -60,14 +60,8 @@ namespace EanEtikety {
    BatchMappingResolution ResolveMapping(BatchPreset preset,DataTableSource table,int width){
     if(table==null)return null;
     if(preset!=null)return BatchPresets.Resolve(preset,table,width);
-    var saved=setup.Bindings.Find(binding=>binding.Target==ProductCatalog.BatchTarget&&binding.Column>=0);
-    if(saved==null)return null;
-    if(header.Checked&&string.IsNullOrWhiteSpace(saved.HeaderName)){
-     var unresolved=new BatchMappingResolution();
-     unresolved.Problems.Add(saved.Target,Loc.T("Pred prípravou skontrolujte mapovanie stĺpcov."));
-     return unresolved;
-    }
-    return BatchPresets.Resolve(new BatchPreset{Header=header.Checked,Bindings=new(){saved}},table,width);
+    var saved=setup.Bindings.FindAll(binding=>SavedByHeader(binding.Target)&&binding.Column>=0);
+    return saved.Count==0?null:BatchPresets.Resolve(new BatchPreset{Header=header.Checked,Bindings=saved},table,width);
    }
 
    BatchSetup ReadMapping() {
@@ -81,11 +75,10 @@ namespace EanEtikety {
      switch(targets[i]) {
       case "quantity":candidate.QuantityColumn=col;break;
       case "unique":candidate.UniqueColumn=col;break;
-      case ProductCatalog.BatchTarget:
+      default:
        string heading=col>=0&&candidate.Header&&CurrentTable?.Rows.Count>0?BatchData.Value(CurrentTable.Rows[0],col).Trim():null;
-       candidate.Bindings.Add(new ColumnBinding{Target=ProductCatalog.BatchTarget,Column=col,HeaderName=heading});
+       candidate.Bindings.Add(new ColumnBinding{Target=targets[i],Column=col,HeaderName=heading});
        break;
-      default:candidate.Bindings.Add(new ColumnBinding { Target=targets[i],Column=col });break;
      }
     }
     return candidate;
@@ -94,6 +87,7 @@ namespace EanEtikety {
    bool CanPrepare() {
     var preset=ActivePreset;
     if(CurrentTable==null)return preset==null&&tables.Count==0;
+    if(RoutingSelected&&setup.TemplateRules.Count==0)return false;
     if(MissingCatalog())return false;
     if(preset!=null&&preset.Bindings.Exists(binding=>!targets.Contains(binding.Target)&&!derivedTargets.Contains(binding.Target)))return false;
     for(int i=0;i<targets.Count;i++)
@@ -102,7 +96,7 @@ namespace EanEtikety {
    }
 
    bool MissingCatalog(){
-    if(catalogAvailable)return false;
+    if(catalogAvailable||RoutingSelected)return false;
     int row=targets.IndexOf(ProductCatalog.BatchTarget);
     return row>=0&&ColumnFor(row)>=0;
    }
@@ -115,12 +109,17 @@ namespace EanEtikety {
 
    void UpdateMappingState() {
     bool blocked=!CanPrepare(),showIssues=false;
+    int catalogRow=targets.IndexOf(ProductCatalog.BatchTarget);
+    if(catalogRow>=0)mapping.Rows[catalogRow].Visible=catalogAvailable||RoutingSelected||ColumnFor(catalogRow)>=0||
+     schema?.Problems.ContainsKey(ProductCatalog.BatchTarget)==true;
     for(int i=0;i<targets.Count;i++) {
      bool problem=MappingProblem(i,out string message);
      if(!problem)message="";
      mapping.Rows[i].Cells["schema"].Value=message;
      mapping.Rows[i].Cells["schema"].ToolTipText=message;
-     mapping.Rows[i].Cells["column"].ToolTipText=message;
+     bool destinationMapping=RoutingSelected&&!BatchTemplateRule.SharedTarget(targets[i]);
+     mapping.Rows[i].Cells["column"].ToolTipText=destinationMapping?Loc.T("Použije sa mapovanie cieľovej šablóny."):message;
+     mapping.Rows[i].Cells["column"].ReadOnly=destinationMapping;
      showIssues|=problem;
     }
     mapping.Columns["schema"].Visible=showIssues;
@@ -128,6 +127,7 @@ namespace EanEtikety {
     string selection=preset==null?"":string.Format(Loc.T("Predvoľba dávky: {0}"),preset.Name);
     string issue=CurrentTable==null&&preset!=null?(tables.Count==0?Loc.T("Najprv importujte tabuľku."):
      string.Format(Loc.T("Hárok „{0}“ chýba. Vyberte hárok."),preset.SheetName)):
+     RoutingSelected&&setup.TemplateRules.Count==0?Loc.T("Pridajte aspoň jedno pravidlo výberu šablóny."):
      MissingCatalog()?Loc.T("Šablóna nemá katalóg položiek."):
      blocked?Loc.T("Pred prípravou skontrolujte mapovanie stĺpcov."):
      CurrentTable!=null&&!header.Checked&&!positionsConfirmed?Loc.T("Skontrolujte poradie stĺpcov v náhľade."):
@@ -135,7 +135,8 @@ namespace EanEtikety {
     mappingInfo.Text=selection.Length>0&&issue.Length>0?selection+Environment.NewLine+issue:selection+issue;
     prepareButton.Enabled=!blocked;
     sampleButton.Enabled=!blocked&&CurrentTable!=null;
-    referenceButton.Enabled=preset!=null;
+    referenceButton.Enabled=preset!=null&&preset.TemplateRules.Count==0&&!RoutingSelected;
+    templateRulesButton.Enabled=CurrentTable!=null;
     RefreshSourceStep();
    }
 
@@ -143,6 +144,7 @@ namespace EanEtikety {
     bool needsImport=preset!=null&&csvPath!=null&&(preset.Separator!=loadedSeparator||preset.CodePage!=loadedCodePage);
     if(preset==null&&CurrentTable!=null)setup=ReadMapping();
     setup.ActivePresetName=preset==null?null:preset.Name;
+    if(preset!=null)setup.TemplateRules=preset.TemplateRules.ConvertAll(rule=>rule.Copy());
     updating=true;
     try {
      if(preset!=null)SetSourceControls(preset.Header,preset.Separator,preset.CodePage);
@@ -234,7 +236,7 @@ namespace EanEtikety {
     int languageColumn=-1;
     for(int i=0;i<targets.Count;i++) {
      int col=ColumnFor(i);
-     if(col<0)continue;
+     if(col<0||RoutingSelected&&!BatchTemplateRule.SharedTarget(targets[i]))continue;
      if(targets[i]==LabelLanguages.BatchTarget)languageColumn=col;
      columns.Add(col);
      formats.Add(LabelDataFormat.ForTarget(model,targets[i]));

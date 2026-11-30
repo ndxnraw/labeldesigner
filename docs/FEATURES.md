@@ -16,6 +16,17 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Výber šablóny pre riadok dávky** použije stĺpec z CSV/XLSX a pravidlá
+  v kroku **Mapovanie → Pravidlá výberu šablóny…**. Každá hodnota vyberie
+  uloženú šablónu a voliteľný profil média. Voľba **Uložiť aktuálne
+  mapovanie** zapíše stĺpec aj pravidlá do predvoľby. Množstvo a kód pre
+  spoločný katalóg môžete priradiť v dávke. Pre ďalšie vstupy pripravte
+  mapovanie priamo v cieľovej šablóne a uložte ju do knižnice. Staršie
+  mapovanie bez uložených názvov stĺpcov uložte ako aktívnu predvoľbu.
+  Náhľad uvádza použitú šablónu a chyby pri pôvodných riadkoch súboru.
+  Pri tlači aj exporte sa zobrazia skupiny s počtami podľa rozmerov dokumentu,
+  rozloženia a profilu média. Každá tlačová úloha sa potvrdzuje osobitne.
+  Porovnanie referenčných dávok je dostupné pri tlači z jednej šablóny.
 - **Zdieľaný lokálny katalóg** založíte cez **Projekt → Knižnica katalógov…**
   importom CSV/XLSX alebo skopírovaním katalógu z otvoreného projektu.
   Voľba **Zdieľaný katalóg…** v projekte alebo správe uloženej šablóny

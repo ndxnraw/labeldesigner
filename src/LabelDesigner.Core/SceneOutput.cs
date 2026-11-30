@@ -31,6 +31,7 @@ public class OutputPlan {
       settings.MarginY+settings.MarginBottom+settings.Height>settings.PageHeight+.001))
    throw new InvalidDataException(Loc.T("Na papier sa nezmestí ani jedna etiketa. Upravte rozmery alebo okraje."));
  }
+ internal static object MediaLayoutKey(LabelSettings format)=>(format.Width,format.Height,format.Dpi,format.PaperPreset,ReadLayout(format));
  static (double Width,double Height,int Columns,int Rows,int Slot,double Left,double Top,double GapX,double GapY) ReadLayout(LabelSettings format){
   var layout=format.Layout;
   bool sheet=layout.Enabled,usePaper=sheet||format.UsePaper||format.Sheet;

@@ -12,11 +12,14 @@ namespace EanEtikety {
   public int CodePage=65001;
   public List<ColumnBinding> Bindings=new List<ColumnBinding>();
   public BatchReference Reference;
+  public List<BatchTemplateRule> TemplateRules=new();
+  public bool ShouldSerializeTemplateRules()=>TemplateRules?.Count>0;
 
   internal BatchPreset Copy() {
    var copy=(BatchPreset)MemberwiseClone();
    copy.Bindings=Bindings==null?null:Bindings.ConvertAll(binding=>binding==null?null:binding.Copy());
    copy.Reference=Reference==null?null:Reference.Copy();
+   copy.TemplateRules=BatchTemplateRule.Copy(TemplateRules);
    return copy;
   }
  }
@@ -46,6 +49,10 @@ namespace EanEtikety {
     new ColumnBinding { Target="quantity",Column=setup.QuantityColumn },
     new ColumnBinding { Target="unique",Column=setup.UniqueColumn }
    };
+   if(BatchTemplateRule.Column(setup)>=0){
+    preset.TemplateRules=BatchTemplateRule.Copy(setup.TemplateRules);
+    bindings.RemoveAll(binding=>!BatchTemplateRule.SharedTarget(binding.Target));
+   }
    int width=0;
    foreach(var row in table.Rows)width=Math.Max(width,row.Length);
    foreach(var binding in bindings) {
@@ -99,6 +106,7 @@ namespace EanEtikety {
   }
 
   internal static void ValidateAll(BatchSetup setup) {
+   BatchTemplateRule.Validate(setup.TemplateRules);
    if(setup.Presets==null||setup.Presets.Count>MaxPresets)throw InvalidPreset();
    var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
    long referenceBytes=0;
@@ -128,10 +136,13 @@ namespace EanEtikety {
     if(preset.Header)CheckText(binding.HeaderName);
    }
    CheckText(preset.Name);
+   BatchTemplateRule.Validate(preset.TemplateRules);
+   bool routed=targets.Contains(BatchTemplateRule.Target);
+   if(routed!=(preset.TemplateRules.Count>0)||routed&&!targets.IsSubsetOf(BatchTemplateRule.SharedTargets))throw InvalidPreset();
   }
 
   internal static bool ValidTarget(string target) {
-   if(target=="code"||target=="quantity"||target=="unique"||target==LabelLanguages.BatchTarget||target==ProductCatalog.BatchTarget||
+   if(target=="code"||BatchTemplateRule.SharedTarget(target)||target==LabelLanguages.BatchTarget||
       TemplateInput.TryTarget(target,out _))return true;
    if(string.IsNullOrEmpty(target))return false;
    int index;

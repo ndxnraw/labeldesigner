@@ -1,5 +1,148 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void RoutedBatch(string dir){
+  var table=BatchData.CsvText("Kind;SKU;Qty;Note\r\nretail;000123;2;\"two\r\nlines\"\r\ncarton;000123;3;Pallet\r\nshelf;000123;1;Shelf\r\nother-roll;000123;1;Roll\r\nUNKNOWN;000123;1;Bad\r\n;000123;1;Blank",';');
+  var setup=new BatchSetup{QuantityColumn=2,TemplateRules=new(){
+   new(){Value="Retail",Template="Retail"},new(){Value="carton",Template="Carton"},
+   new(){Value="shelf",Template="Shelf"},new(){Value="other-roll",Template="Shelf",Printer="Zebra",MediaProfile="Blue stock"}
+  },Bindings=new(){new(){Target=BatchTemplateRule.Target,Column=0},new(){Target=ProductCatalog.BatchTarget,Column=1}}};
+  var models=new Dictionary<string,LabelSettings>(StringComparer.OrdinalIgnoreCase);
+  foreach(string name in new[]{"Retail","Carton","Shelf"}){
+   var model=LabelSettings.Default();
+   model.Width=name=="Carton"?90:60;model.Kind=128;
+   var input=new TemplateInput{Name="SKU",Required=true};model.Inputs.Add(input);
+   Elements.Meta(model,-1).InputBinding=new NamedInputBinding{InputId=input.Id};
+   model.Texts[0].Text=name;
+   var data=BatchData.CsvText("SKU;Code\r\n000123;000001",';');
+   model.Catalog=ProductCatalog.Import(data,true,0,-1,new Dictionary<string,int>{{input.Id,1}},model,"stock.csv").Catalog;
+   models.Add(name,model);
+  }
+  var carton=models["Carton"];
+  carton.Batch.Presets.Add(new BatchPreset{Name="Carton columns",Header=true,
+   Bindings=new(){new(){Target="text:0",Column=3,HeaderName="Note"}}});
+  carton.Batch.ActivePresetName="Carton columns";
+  var host=LabelSettings.Default();
+  host.Batch=setup.Copy();
+  host.Batch.Presets.Add(BatchPresets.Capture("Routed",setup,table,false));
+  string file=Path.Combine(dir,"batch-template-rules.ean.xml");
+  Engine.Save(file,host);
+  var stored=Engine.Load(file).Batch.Presets[0];
+  var reordered=BatchData.CsvText("SKU;Qty;Note;Kind\r\n000123;1;OK;RETAIL",';');
+  Check(stored.TemplateRules.Count==4&&BatchPresets.Resolve(stored,reordered,4).Columns[BatchTemplateRule.Target]==3&&
+   stored.TemplateRules[3].MediaProfile=="Blue stock", "routed preset preserves rules and resolves the template column by heading");
+  var now=new DateTime(2026,11,30);
+  var records=BatchProcessing.PrepareRouted(table,setup,rule=>models[rule.Template],now);
+  Check(records.Count==6&&records[0].Template.Name=="Retail"&&records[0].Row==2&&
+   records[1].Template.Name=="Carton"&&records[1].Row==4&&records[1].Count==3&&
+   Engine.Caption(records[1].Label)=="000001"&&records[1].Label.Texts[0].Text=="Pallet",
+   "row routing uses physical CSV lines, destination mappings and the exact catalog code");
+  Check(records[4].Row==7&&records[4].Issues.Exists(issue=>issue.Column==0&&issue.Blocking&&issue.Message.Contains("UNKNOWN"))&&
+   records[5].Row==8&&records[5].Label==null,"unknown and blank template values block only their own source rows");
+  var groups=BatchProcessing.PlanByMedia(records.GetRange(0,4));
+  Check(groups.Count==3&&groups[0].Templates.Count==2&&groups[0].Plan.Placements.Count==3&&
+   groups[0].Plan.Placements[2].Record==5&&groups[1].Plan.Width==90&&groups[1].Plan.Placements.Count==3&&
+   groups[2].Media.MediaProfile=="Blue stock"&&groups[2].Plan.Placements.Count==1,
+   "output groups combine compatible templates, split size and explicit media, and retain source rows and quantities");
+  var missing=BatchProcessing.PrepareRouted(reordered,new BatchSetup{TemplateRules=setup.TemplateRules,
+   Bindings=new(){new(){Target=BatchTemplateRule.Target,Column=3}}},rule=>throw new InvalidDataException("Missing local template"),now);
+  Check(missing.Count==1&&missing[0].Issues.Exists(issue=>issue.Row==2&&issue.Column==3&&issue.Message.Contains("Retail")),
+   "missing template is reported against the source row");
+  Elements.Remove(host,new List<int>{0});
+  Check(BatchTemplateRule.Column(host.Batch)==0&&host.Batch.Presets[0].TemplateRules.Count==4&&
+   BatchPresets.Resolve(host.Batch.Presets[0],reordered,4).Columns.ContainsKey(BatchTemplateRule.Target),
+   "editing label elements does not remove the template selection column or rules");
+  RoutedBatchUi(dir,setup,models);
+ }
+
+ static void RoutedBatchUi(string dir,BatchSetup setup,Dictionary<string,LabelSettings> models){
+  const System.Reflection.BindingFlags members=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  object Call(object control,string name,params object[] args)=>control.GetType().GetMethod(name,members).Invoke(control,args);
+  TField Field<TField>(object control,string name)=>(TField)control.GetType().GetField(name,members).GetValue(control);
+  string path=Path.Combine(dir,"routed.xlsx");
+  using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){
+   Entry(zip,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Orders' r:id='r1'/></sheets></workbook>");
+   Entry(zip,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry(zip,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf/><xf numFmtId='164'/></cellXfs></styleSheet>");
+   Entry(zip,"xl/worksheets/sheet1.xml","<worksheet><sheetData>"+
+    "<row r='1'><c r='A1' t='inlineStr'><is><t>Kind</t></is></c><c r='B1' t='inlineStr'><is><t>SKU</t></is></c><c r='C1' t='inlineStr'><is><t>Qty</t></is></c><c r='D1' t='inlineStr'><is><t>Note</t></is></c></row>"+
+    "<row r='4'><c r='A4' t='inlineStr'><is><t>RETAIL</t></is></c><c r='B4' s='1'><v>123</v></c><c r='C4'><v>2</v></c></row>"+
+    "<row r='7'><c r='A7' t='inlineStr'><is><t>carton</t></is></c><c r='B7' s='1'><v>123</v></c><c r='C7'><v>3</v></c><c r='D7' t='inlineStr'><is><t>Pallet</t></is></c></row>"+
+    "<row r='10'><c r='A10' t='inlineStr'><is><t>other-roll</t></is></c><c r='B10' s='1'><v>123</v></c><c r='C10'><v>1</v></c></row>"+
+    "<row r='15'><c r='A15' t='e'><v>#N/A</v></c><c r='B15' s='1'><v>123</v></c><c r='C15'><v>1</v></c></row>"+
+    "</sheetData></worksheet>");
+  }
+  var tables=BatchData.Xlsx(path);
+  using var main=new MainForm(Path.Combine(dir,"routed-ui.xml"));
+  main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();
+  var workspace=Field<WorkspaceStore>(main,"workspace");
+  var catalog=SharedCatalog.Import(BatchData.CsvText("SKU;Code;Other\r\n000123;000001;000002",';'),true,0,-1,"Stock","stock.csv").Catalog;
+  new SharedCatalogLibrary(workspace.DirectoryPath).Add(catalog);
+  foreach(var item in models){
+   var label=ProjectXml.Clone(item.Value);label.Catalog=null;
+   label.CatalogLink=new SharedCatalogLink{CatalogId=catalog.Id,Bindings=new(){
+    new(){InputId=label.Inputs[0].Id,Column=item.Key=="Carton"?"name:Other":"name:Code"}
+   }};
+   Engine.Save(Path.Combine(workspace.TemplatesPath,item.Key+".ean.xml"),label);
+  }
+  var profile=new PrinterProfile{Printer="Zebra",Paper="Blue",Name="Blue stock",Width=236,Height=177};
+  new PrinterProfileStore(Path.Combine(workspace.DirectoryPath,"printers.xml")).Save(profile);
+  var host=LabelSettings.Default();host.Batch=setup.Copy();
+  host.Batch.Presets.Add(BatchPresets.Capture("Routed",host.Batch,tables[0],true));
+  host.Batch.ActivePresetName="Routed";
+  Call(main,"Apply",host);
+  var type=typeof(MainForm).GetNestedType("BatchWindow",System.Reflection.BindingFlags.NonPublic);
+  using var window=(IDisposable)Activator.CreateInstance(type,main);
+  var dialog=Field<Form>(window,"window");
+  dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-20000,-20000);dialog.Show(main);
+  Call(window,"InstallTables",tables);
+  using var editorTimer=new Timer{Interval=80};
+  bool sawRules=false;
+  editorTimer.Tick+=delegate{
+   foreach(Form form in Application.OpenForms){
+    if(form.Controls.Find("batchTemplateRuleGrid",true) is not [DataGridView rules])continue;
+    editorTimer.Stop();
+    sawRules=rules.Rows.Count==4&&Equals(rules.Rows[0].Cells[1].Value,"Retail");
+    rules.Rows[0].Cells[1].Value="Shelf";
+    ((Button)form.Controls.Find("applyBatchTemplateRules",true)[0]).PerformClick();
+    break;
+   }
+  };
+  editorTimer.Start();Call(window,"EditTemplateRules");editorTimer.Stop();
+  Check(sawRules,"the rules dialog displays the active preset and accepts a template change");
+  Call(window,"Prepare");
+  var records=Field<List<BatchRecord>>(window,"batch");
+  var grid=Field<DataGridView>(window,"records");
+  var preview=Field<PictureBox>(window,"view");
+  var print=Field<Button>(window,"printSelected");
+  Check(records.Count==4&&records[0].Row==4&&records[0].Template.Name=="Shelf"&&records[0].CatalogCode=="000123"&&
+   records[1].Row==7&&Engine.Caption(records[1].Label)=="000002"&&records[3].Row==15&&
+   records[3].Issues.Exists(issue=>issue.Column==0&&issue.Message.Contains("#N/A"))&&grid.Columns["template"].Visible&&!print.Enabled,
+   "the batch window routes sparse XLSX rows, uses distinct mappings in a shared catalog, and blocks selected errors");
+  Check(!Field<Button>(window,"compareButton").Enabled,"mixed routing does not offer incomplete reference comparisons");
+  Call(window,"NavigateRecord",7);
+  var clock=System.Diagnostics.Stopwatch.StartNew();
+  while(preview.Image==null&&clock.ElapsedMilliseconds<15000){Application.DoEvents();System.Threading.Thread.Sleep(8);}
+  Check(preview.Image!=null&&Field<Label>(window,"previewCaption").Text.Contains("Carton"),
+   "the real review window navigates to the selected row's destination template preview");
+  Call(window,"SetIncluded",(Predicate<BatchRecord>)(record=>record.Error==null));
+  Check(print.Enabled,"valid rows can be printed after excluding the worksheet error");
+  using var timer=new Timer{Interval=80};
+  bool sawJobs=false;
+  timer.Tick+=delegate{
+   foreach(Form form in Application.OpenForms){
+    if(form.Controls.Find("batchMediaJobs",true) is not [DataGridView groups])continue;
+    timer.Stop();
+    sawJobs=groups.Rows.Count==3&&Equals(groups.Rows[0].Cells[4].Value,2)&&
+     Equals(groups.Rows[1].Cells[4].Value,3)&&Equals(groups.Rows[2].Cells[2].Value,"Blue stock");
+    form.DialogResult=DialogResult.Cancel;
+    break;
+   }
+  };
+  timer.Start();Call(window,"Print");timer.Stop();
+  Check(sawJobs,"the standard print action shows one independently selectable job per size or explicit media profile");
+  dialog.Close();Call(main,"Apply",host);main.Close();
+ }
+
  static void SharedCatalogJobs(string dir){
   var table=BatchData.CsvText("SKU;Name;Barcode;Notes\r\n000123;Red label;000042;Short\r\n123;Other label;000987;Long\r\n000999;Old label;000777;Old",';');
   var first=SharedCatalog.Import(table,true,0,1,"Stock","stock.csv").Catalog;
@@ -922,7 +1065,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{RoutedBatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");
