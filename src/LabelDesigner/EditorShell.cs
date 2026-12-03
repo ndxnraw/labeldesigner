@@ -79,10 +79,11 @@ namespace EanEtikety {
 
   Control BuildCanvasArea() {
    var area=new TableLayoutPanel {
-    Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty,AccessibleName=Loc.T("Plátno etikety")
+    Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty,AccessibleName=Loc.T("Plátno etikety")
    };
    area.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
    area.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+   area.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    area.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    preview.Dock=DockStyle.Fill;
    preview.Compact=true;
@@ -114,6 +115,7 @@ namespace EanEtikety {
    AddLayoutVariantControls(controls);
    AddScenarioControls(controls);
    area.Controls.Add(controls,0,1);
+   AddCanvasImageCropControls(area);
    preview.ZoomChanged+=delegate{RefreshCanvasZoom();PositionInlineText();};
    RefreshCanvasZoom();
    return area;

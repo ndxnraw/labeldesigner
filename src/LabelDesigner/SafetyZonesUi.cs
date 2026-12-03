@@ -15,6 +15,7 @@ namespace EanEtikety {
   PointF zoneEnd;
 
   internal void BeginSafetyZone(Action<RectangleF> completed,Action cancelled){
+   FinishImageCrop(false);
    StopDrag();newSafetyZone=completed;zoneStart=null;
    zoneCancelled=cancelled;
    Cursor=Cursors.Cross;Focus();

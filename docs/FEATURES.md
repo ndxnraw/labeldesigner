@@ -345,6 +345,10 @@ Názov produktu je naďalej Pre-release.
   Kontrolné rámčeky sa neexportujú.
 - **Obrázky:** PNG, JPEG a podporovaná vektorová podmnožina SVG, uloženie priamo
   v projekte, rotácia, presun, veľkosť, pomer strán a percentuálny výrez.
+  Obrázok zo schránky vložíte aj cez Ctrl+V na plátne. Dvojklik otvorí
+  úpravu výrezu s úchytmi a posunom v pevnom ráme. Výrez môžete obnoviť
+  na celý pôvodný obrázok. Náhrada obrázka zachová polohu, rozmery a
+  natočenie rámu. Náhľad, tlač a exporty používajú uložený výrez.
 - **Premenné:** číslovanie, prefix/suffix, nulovanie, pevný text a dátum,
   posuny dní/mesiacov. Zápis `{serial}` funguje v textoch a kódoch.
   Jedna úloha vyhodnotí údaje pri príprave a uchová ich pre náhľad aj výstup.

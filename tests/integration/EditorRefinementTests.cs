@@ -1118,6 +1118,141 @@ class EditorRefinementTests {
   Check(!((LabelSettings)Call(owner,"Read")).EditorReference.Hidden&&Pixel(21,19).G<117,"undo restores the reference display");
   Call(owner,"Apply",LabelSettings.Default());owner.Close();
  }
+ static void CanvasImages(string dir){
+  string source=Path.Combine(dir,"canvas-image.svg");
+  File.WriteAllText(source,"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'><rect width='45' height='50'/><rect x='90' width='10' height='50'/></svg>");
+  var template=LabelSettings.Default();
+  template.HideBarcode=true;template.Texts.Clear();template.Dpi=203.2;
+  template.Variables.Add(new VariableField{Name="review_date",Type="Date"});
+  var image=Assets.Import(source);
+  template.Symbols.Add(new SymbolItem{Image=image,X=18,Y=14,Width=24,Height=12,Rotation=90});
+  Elements.Meta(template,-3).Layer=123;
+  using var owner=new MainForm(Path.Combine(dir,"canvas-image-editor.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+  owner.Show();Application.DoEvents();
+  var now=new DateTime(2026,1,1);
+  typeof(MainForm).GetField("currentTime",BindingFlags.Instance|BindingFlags.NonPublic)
+   .SetValue(owner,(Func<DateTime>)(()=>now));
+  Call(owner,"Apply",template);Call(owner,"ResetHistory",true);
+  var preview=F<PreviewPanel>(owner,"preview");
+  const int index=-3;
+  SymbolItem ReadImage()=>((LabelSettings)Call(owner,"Read")).Symbols[0];
+  PointF World(double x,double y){
+   var frame=preview.Element(index);
+   return ElementTransform.Rotate(new PointF((float)(frame.X+frame.Width*x),(float)(frame.Y+frame.Height*y)),
+    ElementTransform.Center(frame),frame.Rotation);
+  }
+  MouseEventArgs At(double x,double y,int clicks=1){
+   var point=Point.Round(preview.ScreenPoint(World(x,y)));
+   return new MouseEventArgs(MouseButtons.Left,clicks,point.X,point.Y,0);
+  }
+  void Drag(double x,double y,double nextX,double nextY){
+   Call(preview,"OnMouseDown",At(x,y));
+   Call(preview,"OnMouseMove",At(nextX,nextY));
+   Call(preview,"OnMouseUp",At(nextX,nextY));
+  }
+  var action=owner.Controls.Find("imageCropApply",true);
+  Check(action.Length==1,"the canvas exposes a visual image crop mode");
+  var apply=(Button)action[0];
+  void OpenCrop(){
+   Call(preview,"OnMouseDoubleClick",At(.5,.5,2));
+   Application.DoEvents();
+   Check(apply.Visible,"double-clicking an editable image opens crop mode at the canvas");
+  }
+  OpenCrop();
+  now=now.AddDays(1);
+  Call(owner,"RefreshDatePreview");
+  Check(apply.Visible,"the background date refresh leaves the crop session intact");
+  Drag(0,.5,.35,.5);
+  Drag(.55,.55,.72,.55);
+  Check(ReadImage().Image.CropX==0&&!F<bool>(owner,"dirty"),"the canvas shows the pending gestures without changing the saved image");
+  using(var live=new Bitmap(preview.Width,preview.Height)){
+   preview.DrawToBitmap(live,preview.ClientRectangle);
+   var blank=Point.Round(preview.ScreenPoint(World(.10,.60)));
+   var ink=Point.Round(preview.ScreenPoint(World(.29,.50)));
+   Check(live.GetPixel(blank.X,blank.Y).R>230&&live.GetPixel(ink.X,ink.Y).R<32,
+    "the canvas paints the pending crop inside the original rotated frame");
+  }
+  Key(preview,Keys.Enter);
+  var edited=ReadImage();
+  Check(edited.Image.CropX is >.15 and <.22&&edited.Image.CropWidth is >.61 and <.69&&edited.Image.CropHeight==1&&
+   edited.Image.FitFrame&&edited.Image.Data==image.Data&&edited.Width==24&&edited.Height==12&&edited.X==18&&edited.Y==14&&edited.Rotation==90,
+   "crop and pan follow a rotated frame and preserve its position, size, rotation and original artwork");
+  var outside=World(.08,.5);var inside=World(.29,.5);
+  var editedLabel=(LabelSettings)Call(owner,"Read");
+  var sceneShape=preview.Scene.Shapes.First(shape=>shape.Element==index);
+  Check(sceneShape.Clip.X>edited.X+2&&Math.Abs(sceneShape.Clip.Height-edited.Height)<.01,
+   "the canvas preview uses the new crop fitted within the unchanged frame");
+  using(var printed=new Bitmap(480,360)){
+   printed.SetResolution(203.2f,203.2f);
+   using var g=Graphics.FromImage(printed);
+   using var document=new LabelPrintDocument(editedLabel);
+   g.Clear(Color.White);
+   var occupied=document.RenderPage(g,0);
+   Check(occupied==1&&printed.GetPixel((int)(outside.X*8),(int)(outside.Y*8)).R>230&&
+    printed.GetPixel((int)(inside.X*8),(int)(inside.Y*8)).R<32,"the Windows print renderer keeps the fitted crop and rotation");
+  }
+  var export=typeof(MainForm).GetField("showExportSave",BindingFlags.Instance|BindingFlags.NonPublic);
+  string ExportImage(string format){
+   string path=Path.Combine(dir,"canvas-cropped-image."+format);
+   export.SetValue(owner,(Func<SaveFileDialog,IWin32Window,DialogResult>)((dialog,parent)=>{
+    dialog.FileName=path;return DialogResult.OK;
+   }));
+   Call(owner,"Export",format);
+   Check(File.Exists(path),"the editor saved "+format);
+   return path;
+  }
+  var pdf=System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(ExportImage("pdf")));
+  var clip=sceneShape.Clip;
+  Check(pdf.Contains(ElementTransform.Pdf(sceneShape)+SceneOutput.F(clip.X)+" "+SceneOutput.F(clip.Y)+" "+
+   SceneOutput.F(clip.Width)+" "+SceneOutput.F(clip.Height)+" re W n"),"PDF contains the applied crop in the original rotated frame");
+  var zpl=File.ReadAllText(ExportImage("zpl"));
+  bool ZplInk(PointF point){
+   int x=(int)(point.X*8),y=(int)(point.Y*8);
+   foreach(System.Text.RegularExpressions.Match strip in System.Text.RegularExpressions.Regex.Matches(zpl,
+     @"\^FO0,(\d+)\^GFA,(\d+),\d+,(\d+),([0-9A-F]+)\^FS")){
+    int start=int.Parse(strip.Groups[1].Value),bytes=int.Parse(strip.Groups[2].Value),stride=int.Parse(strip.Groups[3].Value);
+    if(y<start||y>=start+bytes/stride)continue;
+    int offset=2*((y-start)*stride+x/8);
+    return (Convert.ToByte(strip.Groups[4].Value.Substring(offset,2),16)&(128>>(x%8)))!=0;
+   }
+   throw new InvalidDataException("Missing ZPL raster row");
+  }
+  Check(!ZplInk(outside)&&ZplInk(inside),"ZPL raster contains the corresponding crop and rotation");
+
+  OpenCrop();Drag(.55,.55,.62,.55);Key(preview,Keys.Escape);
+  Check(ReadImage().Image.CropX==edited.Image.CropX,"Escape discards the pending pan");
+  OpenCrop();
+  ((Button)owner.Controls.Find("imageCropReset",true).Single()).PerformClick();
+  apply.PerformClick();
+  Check(ReadImage().Image.CropX==0&&ReadImage().Image.CropWidth==1&&ReadImage().Image.Data==image.Data,
+   "reset restores the full original image without replacing its source");
+  Call(owner,"StepHistory",false);
+  Check(ReadImage().Image.CropX==edited.Image.CropX,"undo restores the previous crop in one step");
+  OpenCrop();
+  Call(preview,"BeginSafetyZone",(Action<RectangleF>)(_=>{}),(Action)(()=>{}));
+  Check(!apply.Visible,"starting safety-zone drawing ends crop mode");
+  Key(preview,Keys.Escape);
+
+  string replacement=Path.Combine(dir,"canvas-replacement.svg");
+  File.WriteAllText(replacement,"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 60'><rect width='20' height='60'/></svg>");
+  var newImage=Assets.Import(replacement);
+  Call(owner,"ReplaceImageContent",index,newImage);
+  var replaced=ReadImage();
+  Check(replaced.Image.Data==newImage.Data&&replaced.Image.CropX==0&&replaced.Image.CropWidth==1&&replaced.Image.FitFrame&&
+   replaced.Width==24&&replaced.Height==12&&replaced.X==18&&replaced.Y==14&&replaced.Rotation==90&&
+   Elements.Layer((LabelSettings)Call(owner,"Read"),index)==123,"replacement retains the frame and layer and fits the new artwork");
+  var legacy=ProjectXml.Clone(template);
+  legacy.Symbols[0].Width=20;
+  legacy.Symbols[0].Image.KeepAspect=false;
+  Call(owner,"Apply",legacy);Call(owner,"ResetHistory",true);
+  OpenCrop();
+  ((Button)owner.Controls.Find("imageCropReset",true).Single()).PerformClick();
+  apply.PerformClick();
+  Check(!ReadImage().Image.FitFrame&&ReadImage().Width==20&&!F<bool>(owner,"dirty"),
+   "resetting a complete legacy crop preserves intentional stretching and creates no edit");
+  Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
  static LabelSettings LayoutVariantFixture(){
   var template=LabelSettings.Default();
   template.HideBarcode=true;template.Dpi=203.2;
@@ -2396,7 +2531,7 @@ class EditorRefinementTests {
   var list=F<ListBox>(form,"elementList");Check(list.ContextMenuStrip!=null,"layer operations are available in context");
   Call(form,"BuildInsertMenu");
   var insert=F<ContextMenuStrip>(form,"insertMenu");
-  Check(insert.Items.Count==8&&insert.Items[1].Text==Loc.T("Knižnica blokov…")&&
+  Check(insert.Items.Count==9&&insert.Items[1].Text==Loc.T("Knižnica blokov…")&&
    insert.Items[3].Text==Loc.T("Obrázok podľa údajov…")&&insert.Items[4].Text==Loc.T("Pridať kód…"),
    "block library and mapped image appear next to the general code chooser");
   var input=F<TextBox>(form,"inspectText");
@@ -2433,5 +2568,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

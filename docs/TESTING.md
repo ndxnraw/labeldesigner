@@ -191,6 +191,12 @@ shared content and barcode dimensions, selecting a variant and checking
 scenario overflow at the canvas, passing the selected format and media to
 quick and batch print windows, and PDF page and ZPL raster dimensions.
 
+`SymbolTests` covers image paste from Windows clipboard data and preserving
+alpha, existing element paste priority and undo. `EditorRefinementTests`
+uses canvas mouse gestures on a rotated image and verifies the live preview,
+frame-preserving reset and replacement, Windows print rendering and the crop
+in the exported PDF and ZPL.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

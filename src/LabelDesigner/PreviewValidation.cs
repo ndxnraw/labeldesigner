@@ -21,7 +21,7 @@ public partial class MainForm {
    preview.ProjectedElements[original]=item;
   }
  }
- void UpdatePreview(){if(IsDisposed||Disposing)return;TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var template=Read();var raw=ProjectEditorLayout(template);LabelSettings s=raw;VectorScene scene=null;
+ void UpdatePreview(){if(IsDisposed||Disposing)return;preview.FinishImageCrop(false);TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var template=Read();var raw=ProjectEditorLayout(template);LabelSettings s=raw;VectorScene scene=null;
   preview.SetGeometryReadOnly(LayoutVariantPreviewActive);
   var scenario=raw.Scenarios.Find(item=>item.Id==activeScenarioId);
   preview.HiddenElements.Clear();

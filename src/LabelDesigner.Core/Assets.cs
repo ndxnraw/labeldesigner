@@ -2,7 +2,37 @@ using System;using System.IO;using System.Xml;using System.Text;using System.Tex
 namespace EanEtikety {
 public static class Assets {
  public const int MaxBytes=8000000,MaxPixels=16000000;
- public static ImageContent Import(string file){var info=new FileInfo(file);if(info.Length>MaxBytes)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));byte[] data=File.ReadAllBytes(file);var image=new ImageContent{Mime=Path.GetExtension(file).ToLowerInvariant()==".svg"?"image/svg+xml":"image/png",Data=Convert.ToBase64String(data)};if(image.Mime=="image/svg+xml"){using(var scene=SafeSvg.Read(Encoding.UTF8.GetString(data))){image.PixelWidth=(int)Math.Ceiling(scene.Width);image.PixelHeight=(int)Math.Ceiling(scene.Height);}}else{using(var stream=new MemoryStream(data))using(var source=Image.FromStream(stream,true,true)){if((long)source.Width*source.Height>MaxPixels)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));image.PixelWidth=source.Width;image.PixelHeight=source.Height;using(var png=new MemoryStream()){source.Save(png,ImageFormat.Png);image.Data=Convert.ToBase64String(png.ToArray());}}}Validate(image);return image;}
+ public static ImageContent Import(string file){
+  if(!string.Equals(Path.GetExtension(file),".svg",StringComparison.OrdinalIgnoreCase)){
+   using var stream=File.OpenRead(file);
+   return ImportRaster(stream);
+  }
+  if(new FileInfo(file).Length>MaxBytes)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));
+  byte[] data=File.ReadAllBytes(file);
+  using var scene=SafeSvg.Read(Encoding.UTF8.GetString(data));
+  var image=new ImageContent{
+   Mime="image/svg+xml",Data=Convert.ToBase64String(data),
+   PixelWidth=(int)Math.Ceiling(scene.Width),PixelHeight=(int)Math.Ceiling(scene.Height)
+  };
+  Validate(image);
+  return image;
+ }
+ public static ImageContent ImportRaster(Stream encoded){
+  if(encoded.Length>MaxBytes)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));
+  using var source=Image.FromStream(encoded,true,true);
+  return ImportRaster(source);
+ }
+ public static ImageContent ImportRaster(Image source){
+  if((long)source.Width*source.Height>MaxPixels)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));
+  using var png=new MemoryStream();
+  source.Save(png,ImageFormat.Png);
+  if(png.Length>MaxBytes)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));
+  var image=new ImageContent{
+   Mime="image/png",Data=Convert.ToBase64String(png.ToArray()),PixelWidth=source.Width,PixelHeight=source.Height
+  };
+  Validate(image);
+  return image;
+ }
  public static void Validate(ImageContent image){if(image.Data==null||image.Data.Length>MaxBytes*4/3+8)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));if(image.CropWidth<=0||image.CropHeight<=0||image.CropX<0||image.CropY<0||image.CropX+image.CropWidth>1.00001||image.CropY+image.CropHeight>1.00001||double.IsNaN(image.CropX+image.CropY+image.CropWidth+image.CropHeight))throw new InvalidDataException(Loc.T("Neplatný výrez"));byte[] bytes=Convert.FromBase64String(image.Data);if(image.Mime=="image/svg+xml"){using(var s=SafeSvg.Read(Encoding.UTF8.GetString(bytes))){}return;}if(image.Mime!="image/png"&&image.Mime!="image/jpeg")throw new InvalidDataException(Loc.T("Nepodporovaný obrázok"));using(var stream=new MemoryStream(bytes))using(var b=Image.FromStream(stream,true,true))if((long)b.Width*b.Height>MaxPixels)throw new InvalidDataException(Loc.T("Obrázok je príliš veľký"));}
  public static BitMatrix Matrix(MatrixContent code){if(code==null||code.Data==null||code.Data.Length==0||code.Data.Length>2000)throw new InvalidDataException(Loc.T("Neplatné údaje kódu"));if(!BarcodeCatalog.MatrixSupported(code.Type))throw new InvalidDataException(Loc.T("Nepodporovaný typ kódu"));bool gs1=code.Type.StartsWith("GS1 ",StringComparison.Ordinal);string type=gs1?code.Type.Substring(4):code.Type,data=gs1?Gs1.Payload(Gs1.Parse(code.Data),2000):code.Data;if(gs1&&type=="QR"&&ZXing.QrCode.Internal.Encoder.chooseMode(data)==ZXing.QrCode.Internal.Mode.ALPHANUMERIC)data=data.Replace("%","%%");var hints=new Dictionary<EncodeHintType,object>{{EncodeHintType.CHARACTER_SET,gs1?"ISO-8859-1":"UTF-8"},{EncodeHintType.MARGIN,type=="QR"?4:type=="Aztec"||type=="PDF417"?2:1}};if(gs1){hints[EncodeHintType.GS1_FORMAT]=true;hints[EncodeHintType.DISABLE_ECI]=true;}if(type=="Data Matrix"){hints[EncodeHintType.DATA_MATRIX_SHAPE]=ZXing.Datamatrix.Encoder.SymbolShapeHint.FORCE_SQUARE;hints[EncodeHintType.DATA_MATRIX_COMPACT]=true;}BarcodeFormat format=type=="QR"?BarcodeFormat.QR_CODE:type=="Data Matrix"?BarcodeFormat.DATA_MATRIX:type=="Aztec"?BarcodeFormat.AZTEC:BarcodeFormat.PDF_417;return new MultiFormatWriter().encode(data,format,0,0,hints);}
  public static void Add(VectorScene scene,SymbolItem symbol,int index,double dpi){Add(scene,symbol,index,dpi,false);}
@@ -43,7 +73,7 @@ public static class Assets {
    }
   }
  }
- static (RectangleF Clip,RectangleF Full) ImagePlacement(SymbolItem symbol,RectangleF frame,ImageContent image,double pixelsWide,double pixelsHigh){
+ public static (RectangleF Clip,RectangleF Full) ImagePlacement(SymbolItem symbol,RectangleF frame,ImageContent image,double pixelsWide,double pixelsHigh){
   double width=symbol.Width,height=symbol.Height,x=symbol.X,y=symbol.Y;
   if(image.FitFrame){
    double cropWidth=pixelsWide*image.CropWidth,cropHeight=pixelsHigh*image.CropHeight;

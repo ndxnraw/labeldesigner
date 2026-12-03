@@ -12,7 +12,34 @@ public class ArtShape:IDisposable {internal BarcodeMark Barcode;public GraphicsP
 public class VectorScene:IDisposable {
  public double Width,Height;public List<ArtShape> Shapes=new List<ArtShape>();
  public void Draw(Graphics g,RectangleF destination,bool monochrome){Draw(g,destination,monochrome,null);}
- internal void Draw(Graphics g,RectangleF destination,bool monochrome,RectangleF? sourceCrop){var saved=g.Save();g.SetClip(destination,CombineMode.Intersect);g.TranslateTransform(destination.X,destination.Y);g.ScaleTransform(destination.Width/(float)Width,destination.Height/(float)Height);foreach(var item in Shapes){WorkContext.Check();if(sourceCrop.HasValue&&item.CanvasClip.HasValue&&!sourceCrop.Value.IntersectsWith(item.CanvasClip.Value))continue;var clip=g.Save();if(item.CanvasClip.HasValue)g.SetClip(item.CanvasClip.Value,CombineMode.Intersect);using(var transform=ElementTransform.Matrix(item.Rotation,item.Pivot))g.MultiplyTransform(transform);g.SetClip(item.Clip,CombineMode.Intersect);g.SmoothingMode=monochrome||(item.Bars&&Math.Abs(item.Rotation%90)<.00001)?SmoothingMode.None:SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.Default;if(item.Bitmap!=null){g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(item.Bitmap,item.ImageBounds);}else using(var brush=new SolidBrush(item.Fill))g.FillPath(brush,item.Path);g.Restore(clip);}g.Restore(saved);}
+ public void DrawReplacingElement(Graphics g,RectangleF destination,int element,Action<Graphics> replacement)=>
+  Draw(g,destination,false,null,element,replacement);
+ internal void Draw(Graphics g,RectangleF destination,bool monochrome,RectangleF? sourceCrop)=>
+  Draw(g,destination,monochrome,sourceCrop,null,null);
+ void Draw(Graphics g,RectangleF destination,bool monochrome,RectangleF? sourceCrop,int? replacedElement,Action<Graphics> replace){
+  var saved=g.Save();
+  try{
+   g.SetClip(destination,CombineMode.Intersect);
+   g.TranslateTransform(destination.X,destination.Y);
+   g.ScaleTransform(destination.Width/(float)Width,destination.Height/(float)Height);
+   foreach(var item in Shapes){
+    WorkContext.Check();
+    if(item.Element==replacedElement){replace?.Invoke(g);replace=null;continue;}
+    if(sourceCrop.HasValue&&item.CanvasClip.HasValue&&!sourceCrop.Value.IntersectsWith(item.CanvasClip.Value))continue;
+    var clip=g.Save();
+    if(item.CanvasClip.HasValue)g.SetClip(item.CanvasClip.Value,CombineMode.Intersect);
+    using(var transform=ElementTransform.Matrix(item.Rotation,item.Pivot))g.MultiplyTransform(transform);
+    g.SetClip(item.Clip,CombineMode.Intersect);
+    g.SmoothingMode=monochrome||(item.Bars&&Math.Abs(item.Rotation%90)<.00001)?SmoothingMode.None:SmoothingMode.AntiAlias;
+    g.PixelOffsetMode=PixelOffsetMode.Default;
+    if(item.Bitmap!=null){
+     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+     g.DrawImage(item.Bitmap,item.ImageBounds);
+    }else using(var brush=new SolidBrush(item.Fill))g.FillPath(brush,item.Path);
+    g.Restore(clip);
+   }
+  }finally{g.Restore(saved);}
+ }
  public void TranslateElement(int index,float dx,float dy){using(var matrix=new Matrix()){matrix.Translate(dx,dy);foreach(var shape in Shapes)if(shape.Element==index){shape.Path.Transform(matrix);var image=shape.ImageBounds;image.Offset(dx,dy);shape.ImageBounds=image;shape.Pivot=new PointF(shape.Pivot.X+dx,shape.Pivot.Y+dy);{var clip=shape.Clip;clip.Offset(dx,dy);shape.Clip=clip;}}}}
  public void SetRotation(ElementEdit e){foreach(var shape in Shapes)if(shape.Element==e.Index){shape.Rotation=e.Rotation;shape.Pivot=ElementTransform.Center(e);}}
  public void Dispose(){foreach(var item in Shapes)item.Dispose();Shapes.Clear();}

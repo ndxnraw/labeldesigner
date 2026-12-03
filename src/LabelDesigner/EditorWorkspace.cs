@@ -39,9 +39,11 @@ namespace EanEtikety {
    edit.ShortcutKeyDisplayString="F2";
    var visibility=FeatureItem(VisibilityTitle,HeaderIcon.Visibility,EditVisibility);
    var stack=FeatureItem(StackTitle,HeaderIcon.Panels,ConfigureStack);
+   var crop=FeatureItem(ImageCropTitle,HeaderIcon.Image,()=>BeginImageCrop(layerContextTarget));
+   var replaceImage=FeatureItem(ReplaceCanvasImageTitle,HeaderIcon.Image,()=>ReplaceImage(layerContextTarget));
    var inputBinding=FeatureItem(InputBindingTitle,HeaderIcon.Data,()=>EditNamedInputBindingFor(layerContextTarget));
    var textStyle=FeatureItem(ConditionalTextStylesTitle,HeaderIcon.Visibility,()=>EditConditionalStyleFor(layerContextTarget));
-   layerMenu.Items.AddRange(new ToolStripItem[]{edit,inputBinding,textStyle,visibility,stack,
+   layerMenu.Items.AddRange(new ToolStripItem[]{edit,crop,replaceImage,inputBinding,textStyle,visibility,stack,
     FeatureItem("Do popredia",HeaderIcon.Panels,()=>Arrange("front")),
     FeatureItem("Do pozadia",HeaderIcon.Panels,()=>Arrange("back")),
     FeatureItem("Zamknúť / odomknúť",HeaderIcon.Settings,ToggleSelectionLock),
@@ -54,6 +56,9 @@ namespace EanEtikety {
     visibility.Enabled=CanEditVisibility();
     stack.Enabled=CanConfigureStack();
     edit.Enabled=selection.Count==1&&(!LayoutVariantPreviewActive||selection[0]>=-1)&&!elementMetadata.Exists(m=>m.Index==selection[0]&&m.Locked);
+    crop.Visible=replaceImage.Visible=IsAuthoredImage(layerContextTarget);
+    replaceImage.Enabled=CanReplaceImage(layerContextTarget);
+    crop.Enabled=replaceImage.Enabled&&!preview.HiddenElements.Contains(layerContextTarget);
     inputBinding.Visible=OffersInputBinding(layerContextTarget);
     inputBinding.Enabled=!elementMetadata.Exists(m=>m.Index==layerContextTarget&&m.Locked);
     textStyle.Visible=layerContextTarget>=0&&layerContextTarget<grid.Rows.Count;

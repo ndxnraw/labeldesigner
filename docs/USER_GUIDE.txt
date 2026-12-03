@@ -232,6 +232,16 @@ riadok a stĺpec s jazykom. Ak v nastavení šablóny vyberiete náhradný
 jazyk, použije sa jeho preklad pre dané pole. Preklady a výber jazyka
 fungujú offline.
 
+ÚPRAVA OBRÁZKOV NA PLÁTNE
+
+Obrázok zo schránky vložíte cez Ctrl+V na plátne alebo cez ponuku
+Vložiť → Vložiť obrázok zo schránky. Dvojklik na obrázok otvorí úpravu
+výrezu. Ťahajte úchyty na hranách a v rohoch, prípadne posuňte obrázok
+potiahnutím v ráme. Rám si zachová polohu, rozmery a natočenie.
+Obnoviť výrez zobrazí celý pôvodný obrázok. Enter alebo Použiť výrez
+zmenu uloží. Esc ju zruší. V paneli vlastností alebo v ponuke prvku
+použite Nahradiť obrázok… a vyberte nový súbor pre ten istý rám.
+
 OBRÁZKY PODĽA ÚDAJOV
 
 V ponuke Vložiť zvoľte Obrázok podľa údajov. Vyberte textové pole, kód

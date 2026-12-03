@@ -46,6 +46,8 @@ public partial class MainForm {
  }
  void BuildInsertMenu() {
   PrepareFeatureMenu(insertMenu);
+  var pasteImage=FeatureItem("Vložiť obrázok zo schránky",HeaderIcon.Image,PasteImage);
+  pasteImage.ShortcutKeyDisplayString="Ctrl+V";
   insertMenu.Items.AddRange(new ToolStripItem[]{
    FeatureItem("Pridať text",HeaderIcon.AddText,AddText),
    FeatureItem("Knižnica blokov…",HeaderIcon.Library,ShowBlockLibrary),
@@ -54,7 +56,7 @@ public partial class MainForm {
    FeatureItem("Pridať kód…",HeaderIcon.Barcode,()=>ChooseBarcode(false)),
    FeatureItem("Pridať čiaru…",HeaderIcon.Image,()=>EditShape(-2,true)),
    FeatureItem("Pridať obdĺžnik…",HeaderIcon.Image,()=>EditShape(-2,false)),
-   FeatureItem("Symbol Zálohované",HeaderIcon.Deposit,()=>EditSymbol(-2))});
+   FeatureItem("Symbol Zálohované",HeaderIcon.Deposit,()=>EditSymbol(-2)),pasteImage});
   if(hideBarcode)insertMenu.Items.Insert(5,FeatureItem("Obnoviť hlavný kód",HeaderIcon.Barcode,AddBarcodeObject));
  }
  void GroupedFeatureMenu() {

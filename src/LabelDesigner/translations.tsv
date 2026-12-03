@@ -1455,6 +1455,13 @@ Variant rozloženia už nie je dostupný.	The layout variant is no longer availa
 Rozloženie a médium určujú pravidlá výberu šablóny.	The template selection rules determine layout and media.	Rozložení a médium určují pravidla výběru šablony.	Az elrendezést és a médiát a sablonválasztási szabályok határozzák meg.
 Spravovať varianty…	Manage variants…	Spravovat varianty…	Változatok kezelése…
 Varianty	Variants	Varianty	Változatok
+Vložiť obrázok zo schránky	Paste image from clipboard	Vložit obrázek ze schránky	Kép beillesztése a vágólapról
+V schránke nie je obrázok.	The clipboard does not contain an image.	Ve schránce není obrázek.	A vágólapon nincs kép.
+Upraviť výrez…	Edit crop…	Upravit výřez…	Kivágás szerkesztése…
+Použiť výrez	Apply crop	Použít výřez	Kivágás alkalmazása
+Obnoviť výrez	Reset crop	Obnovit výřez	Kivágás visszaállítása
+Nahradiť obrázok…	Replace image…	Nahradit obrázek…	Kép cseréje…
+Výrez zmeníte ťahaním úchytov. Obrázok posuniete potiahnutím v ráme. Enter potvrdí, Esc zruší.	Drag the handles to crop. Drag the image to move it inside the frame. Enter applies, Esc cancels.	Výřez změníte tažením úchytů. Obrázek posunete tažením v rámečku. Enter potvrdí, Esc zruší.	A fogantyúkkal módosíthatja a kivágást. A képet húzással mozgathatja a keretben. Enter alkalmazza, Esc megszakítja.
 Ukážka položky	Sample item	Ukázka položky	Mintatétel
 Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
 Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete

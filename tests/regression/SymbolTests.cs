@@ -106,6 +106,49 @@ class SymbolTests {
   Check(opened,"insert or edit dialog opens for "+title);
  }
  static Control ShapeField(Form form,string name){return form.Controls.Find(name,true)[0];}
+ static void ClipboardImages(MainForm form,PreviewPanel preview){
+  var label=LabelSettings.Default();label.HideBarcode=true;label.Texts.Clear();
+  Call(form,"Apply",label);Call(form,"ResetHistory",true);
+  using(var png=new MemoryStream())
+  using(var transparent=new Bitmap(4,2,PixelFormat.Format32bppArgb))
+  using(var bitmap=new Bitmap(3,3,PixelFormat.Format32bppArgb)){
+   transparent.SetPixel(0,0,Color.FromArgb(120,12,56,200));
+   transparent.Save(png,ImageFormat.Png);
+   png.Position=0;
+   var clipboard=new DataObject();
+   clipboard.SetData("PNG",false,png);
+   clipboard.SetData(DataFormats.Bitmap,false,bitmap);
+   Call(form,"PasteClipboardData",clipboard,false);
+   var pasted=((LabelSettings)Call(form,"Read")).Symbols.Single();
+   Check(pasted.Width==30&&pasted.Height==15&&preview.SelectedIndex==-3,"clipboard PNG uses the same sized, selected image frame as file import");
+   using(var encoded=new MemoryStream(Convert.FromBase64String(pasted.Image.Data)))
+   using(var result=new Bitmap(encoded))
+    Check(result.Width==4&&result.Height==2&&result.GetPixel(0,0).A==120&&result.GetPixel(3,1).A==0,
+     "clipboard prefers PNG and keeps translucent and transparent pixels");
+   Call(form,"StepHistory",false);
+   Check(((LabelSettings)Call(form,"Read")).Symbols.Count==0,"one undo removes the pasted image");
+
+   clipboard=new DataObject();
+   bitmap.SetPixel(2,2,Color.FromArgb(80,40,45,65));
+   clipboard.SetData(DataFormats.Bitmap,false,bitmap);
+   Call(form,"PasteClipboardData",clipboard,true);
+   pasted=((LabelSettings)Call(form,"Read")).Symbols.Single();
+   using(var encoded=new MemoryStream(Convert.FromBase64String(pasted.Image.Data)))
+   using(var result=new Bitmap(encoded))
+    Check(result.Width==3&&result.Height==3&&result.GetPixel(2,2).A==80,"explicit image paste imports bitmap pixels and their alpha");
+
+   clipboard.SetData("PNG",false,new byte[]{1,2,3});
+   Call(form,"PasteClipboardData",clipboard,true);
+   Check(((LabelSettings)Call(form,"Read")).Symbols.Count==2,"an unreadable clipboard PNG falls back to the available bitmap");
+   Call(form,"StepHistory",false);
+
+   string transfer=ElementTransfer.Encode(new ElementTransfer{Text=new TextItem{Text="Existing element",X=4,Y=4,Width=20,Height=5}});
+   clipboard.SetData("ND.LabelDesigner.Element.v1",false,transfer);
+   Call(form,"PasteClipboardData",clipboard,false);
+   label=(LabelSettings)Call(form,"Read");
+   Check(label.Symbols.Count==1&&label.Texts.Single().Text=="Existing element","Ctrl+V prefers an existing LabelDesigner transfer when both formats are available");
+  }
+ }
  static void ShapeEditor(MainForm form,PreviewPanel preview){
   var baseline=LabelSettings.Default();
   baseline.Unit="cm";
@@ -151,7 +194,7 @@ class SymbolTests {
   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var f=new MainForm(Path.Combine(dir,"preferences.xml"))){f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();Application.DoEvents();Call(f,"Apply",s);var p=(PreviewPanel)Get(f,"preview");p.SelectElement(-3);var r=p.ElementRectangle(-3);var old=p.Scene;Mouse(p,"OnMouseDown",new PointF(r.Left+r.Width/2,r.Top+r.Height/2));Mouse(p,"OnMouseMove",new PointF(r.Left+r.Width/2+10,r.Top+r.Height/2+10));Check(object.ReferenceEquals(old,p.Scene),"symbol move cache");var moved=(LabelSettings)Call(f,"Read");Check(moved.Symbols[0].X>s.Symbols[0].X,"symbol moved");Call(p,"ProcessCmdKey",new Message(),Keys.Escape);var back=(LabelSettings)Call(f,"Read");Check(Math.Abs(back.Symbols[0].X-s.Symbols[0].X)<.02,"Escape symbol");
    for(int i=0;i<8;i++){Call(f,"Apply",s);p.SelectElement(-3);Drag(p,p.Handles()[i],i==0||i==6||i==7?-12:12,i<=2?-10:10);var changed=(LabelSettings)Call(f,"Read");Check(p.Scene!=null&&changed.Symbols[0].Width>=1&&changed.Symbols[0].Height>=1,"resize symbol "+i);if(i%2==0)Check(Math.Abs(changed.Symbols[0].Height/changed.Symbols[0].Width-DepositArt.Aspect)<.01,"corner aspect");}
    Call(f,"Apply",s);((ComboBox)Get(f,"units")).SelectedItem="cm";Call(f,"EditElement",new ElementEdit{Index=-3,X=60,Y=15,Width=20,Height=20*DepositArt.Aspect,Font=10});var cm=(LabelSettings)Call(f,"Read");Check(cm.Symbols[0].X==60&&cm.Symbols[0].Width==20,"cm symbol units");Call(f,"UpdatePreview");p.SelectElement(-3);using(var b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(Point.Empty,b.Size));b.Save(Path.Combine(dir,"app.png"));}Call(f,"RemoveText");Check(((LabelSettings)Call(f,"Read")).Symbols.Count==0&&((LabelSettings)Call(f,"Read")).Texts.Count==1,"remove symbol only");
-   ShapeEditor(f,p);Call(f,"Apply",LabelSettings.Default());f.Close();
+   ShapeEditor(f,p);ClipboardImages(f,p);Call(f,"Apply",LabelSettings.Default());f.Close();
   }
  }
 }

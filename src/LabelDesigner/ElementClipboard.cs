@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Xml;
 using System.Xml.Serialization;
@@ -11,7 +12,41 @@ public partial class MainForm {
  bool EditingText(){Control c=ActiveControl;while(c is ContainerControl&&((ContainerControl)c).ActiveControl!=null)c=((ContainerControl)c).ActiveControl;return c is TextBoxBase||c is ComboBox||c is UpDownBase||(c!=null&&(c.Parent is UpDownBase||c.Parent is ComboBox))||((c==grid||grid.ContainsFocus)&&grid.IsCurrentCellInEditMode);}
  string CopyElementData(){if(SelectedElements().Count>1||SelectedVisibilityGroup()!=null)return CopyGroupData();var s=Read();int i=preview.SelectedIndex;var meta=s.Metadata.Find(m=>m.Index==i);var e=new ElementTransfer{SourceIndex=i,Visibility=meta?.Visibility,Translations=meta?.Translations,DataFormat=meta?.DataFormat,Calculation=meta?.Calculation,InputBinding=meta?.InputBinding,Inputs=s.Inputs.FindAll(input=>input.IsReferencedBy(meta))};if(i>=0&&i<s.Texts.Count)e.Text=s.Texts[i];else if(i<=-3&&-3-i<s.Symbols.Count)e.Symbol=s.Symbols[-3-i];else if(i==-1)e.Symbol=new SymbolItem{X=s.BarX,Y=s.BarY,Width=s.BarWidth,Height=ElementTransform.Get(s,-1).Height,Code=BarcodeContent.From(s),Rotation=s.BarRotation};else return null;return ElementTransfer.Encode(e);}
  void CopyElement(){try{var xml=CopyElementData();if(xml==null)return;var data=new DataObject();data.SetData(ElementClipboardFormat,false,xml);Clipboard.SetDataObject(data,true,3,30);lastPaste=null;pasteCount=0;}catch(System.Runtime.InteropServices.ExternalException){Error(new Exception(Loc.T("Schránka je dočasne nedostupná. Skúste to znova.")));}catch(Exception ex){Error(ex);}}
- void PasteElement(){try{var data=Clipboard.GetDataObject();if(data==null||!data.GetDataPresent(ElementClipboardFormat,false))return;PasteElementData(data.GetData(ElementClipboardFormat,false) as string);}catch(System.Runtime.InteropServices.ExternalException){Error(new Exception(Loc.T("Schránka je dočasne nedostupná. Skúste to znova.")));}catch(Exception ex){Error(ex);}}
+ void PasteElement()=>PasteClipboard(false);
+ void PasteImage()=>PasteClipboard(true);
+ void PasteClipboard(bool imageOnly){
+  try{PasteClipboardData(Clipboard.GetDataObject(),imageOnly);}
+  catch(System.Runtime.InteropServices.ExternalException){Error(new Exception(Loc.T("Schránka je dočasne nedostupná. Skúste to znova.")));}
+  catch(Exception ex){Error(ex);}
+ }
+ void PasteClipboardData(IDataObject data,bool imageOnly){
+  if(!imageOnly&&data?.GetDataPresent(ElementClipboardFormat,false)==true){
+   PasteElementData(data.GetData(ElementClipboardFormat,false) as string);
+   return;
+  }
+  var image=ReadClipboardImage(data);
+  if(image!=null)AddImageContent(image);
+  else if(imageOnly)throw new InvalidDataException(Loc.T("V schránke nie je obrázok."));
+ }
+ static ImageContent ReadClipboardImage(IDataObject data){
+  if(data==null)return null;
+  // The registered PNG format can retain alpha lost in the Windows bitmap conversion.
+  try{
+   var png=data.GetData("PNG",false);
+   if(png is byte[] bytes){
+    using var buffer=new MemoryStream(bytes,false);
+    return Assets.ImportRaster(buffer);
+   }
+   if(png is Stream stream)return Assets.ImportRaster(stream);
+  }catch(Exception ex) when(ex is ArgumentException or InvalidDataException or NotSupportedException or System.Runtime.InteropServices.ExternalException){
+   var alternative=ReadBitmap();
+   if(alternative==null)throw;
+   return alternative;
+  }
+  return ReadBitmap();
+
+  ImageContent ReadBitmap()=>data.GetData(DataFormats.Bitmap) is Image bitmap?Assets.ImportRaster(bitmap):null;
+ }
  static VisibilityRule RemapPastedVisibility(VisibilityRule rule,Dictionary<int,int> indices){
   if(rule==null)return null;
   var copy=rule.Copy();
