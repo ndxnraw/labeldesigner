@@ -150,6 +150,17 @@ Názov produktu je naďalej Pre-release.
   Štýly sa ukladajú v projekte alebo šablóne a fungujú offline. Pri
   odpojení štýlu, kopírovaní poľa a uložení do bloku sa použije jeho
   aktuálne formátovanie priamo v poli.
+- **Podmienené textové štýly** nastavíte pri vybranom texte cez
+  **Vlastnosti → Štýl podľa údajov…**. Vyberte základný štýl alebo vlastné
+  formátovanie, pridajte podmienky pre pomenované vstupy, polia alebo premenné
+  a nastavte ich poradie. Použije sa štýl prvého vyhovujúceho pravidla.
+  Ak žiadne nevyhovuje, použije sa základné formátovanie.
+  V scenári panel zobrazuje použitý štýl. Kontrola scenárov označí text,
+  ktorý sa nezmestí do rámu, a umožní prejsť na jeho pole. Rovnaké pravidlá
+  sa vyhodnocujú pri rýchlej tlači, dávkach a exportoch PDF a ZPL.
+  Odstránením pomenovaného štýlu sa odstránia aj pravidlá, ktoré ho používajú.
+  Pri kopírovaní poľa alebo uložení do bloku sa prenesie jeho základné
+  formátovanie.
 - **Uvoľnenie miesta po aktualizáciách** odstráni overené staršie spravované
   zostavy. Aktívna verzia a možnosť návratu zostávajú dostupné.
 - **Prispôsobenie textu pevnému poľu** zalomí text a podľa potreby zmenší

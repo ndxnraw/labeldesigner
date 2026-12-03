@@ -314,6 +314,17 @@ Skontrolovať všetky scenáre vyhodnotí rozpracované zmeny štýlov. Z výsle
 možno zmeny použiť a prejsť na dotknuté pole v editore. Štýly sa ukladajú
 v projekte alebo šablóne a sú dostupné offline.
 
+PODMIENENÉ TEXTOVÉ ŠTÝLY
+Označte text a vo Vlastnostiach otvorte Štýl podľa údajov…. Vyberte
+základný štýl a potom pridajte pravidlá pre vyplnený údaj alebo porovnanie
+hodnoty. Ako zdroj možno použiť pomenovaný vstup, iné pole alebo premennú.
+Tlačidlami Vyššie a Nižšie zoraďte pravidlá podľa priority.
+
+Použije sa štýl prvého vyhovujúceho pravidla. Ak žiadne nevyhovuje,
+program použije základné formátovanie. Pri prepnutí scenára panel
+ukáže použitý štýl. Kontrola scenárov označí texty, ktoré sa nezmestia
+do rámu, a umožní prejsť na dotknuté pole.
+
 PRISPÔSOBENIE TEXTU PEVNÉMU POĽU
 Označte text a vo Vlastnostiach zapnite Prispôsobiť text pevnému poľu.
 Nastavte šírku, výšku, požadovanú veľkosť písma a Minimálne písmo (pt).

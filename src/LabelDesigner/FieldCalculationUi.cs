@@ -8,7 +8,7 @@ namespace EanEtikety {
   const string CalculationTitle="Výpočet poľa…";
 
   ElementEdit AuthoredCalculatedEdit(ElementEdit edit){
-   if(edit.Index<0||!preview.ProjectedElements.TryGetValue(edit.Index,out var visible)||
+   if(preview.Restoring||edit.Index<0||!preview.ProjectedElements.TryGetValue(edit.Index,out var visible)||
       Math.Abs(visible.Width-edit.Width)>.001||Math.Abs(visible.Height-edit.Height)>.001)
     return edit;
    var authored=ElementTransform.Get(preview.Settings,edit.Index);

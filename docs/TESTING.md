@@ -180,6 +180,12 @@ review and navigation before saving, undo, retained bold and italic spans,
 quick print and batch preparation, a matching outline in PDF, and matching
 raster dots in ZPL.
 
+Conditional style coverage checks ordered matches, the base style,
+rule sources from named inputs, remapping after element removal, input
+references, XML round trips, scenario overflow and navigation in the editor.
+Quick print and batch tests compare the selected style in PDF outlines and ZPL
+raster output.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

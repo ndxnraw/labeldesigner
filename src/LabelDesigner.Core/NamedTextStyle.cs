@@ -33,9 +33,12 @@ namespace EanEtikety {
     if(!ids.Add(style.Id)||!names.Add(style.Name.Trim()))throw Invalid();
    }
    var used=new HashSet<int>();
-   foreach(var meta in label.Metadata)
-    if(meta?.TextStyleId!=null&&(!ids.Contains(meta.TextStyleId)||meta.Index<0||
-       meta.Index>=(label.Texts?.Count??0)||!used.Add(meta.Index)))throw Invalid();
+   foreach(var meta in label.Metadata){
+    if(meta==null||meta.TextStyleId==null&&!(meta.TextStyleRules?.Count>0))continue;
+    if(meta.Index<0||meta.Index>=(label.Texts?.Count??0)||!used.Add(meta.Index)||
+       meta.TextStyleId!=null&&!ids.Contains(meta.TextStyleId))throw Invalid();
+    if(meta.TextStyleRules!=null)TextStyleRule.Validate(meta.TextStyleRules,ids);
+   }
   }
 
   public static NamedTextStyle ForField(LabelSettings label,int index){
@@ -86,6 +89,7 @@ namespace EanEtikety {
   public static void Remove(LabelSettings label,NamedTextStyle style){
    if(!label.NamedTextStyles.Remove(style))return;
    foreach(var meta in label.Metadata){
+    meta.TextStyleRules?.RemoveAll(rule=>rule.StyleId==style.Id);
     if(meta.TextStyleId!=style.Id)continue;
     style.ApplyTo(label.Texts[meta.Index]);
     meta.TextStyleId=null;

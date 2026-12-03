@@ -123,6 +123,10 @@ namespace EanEtikety {
     string chosen=string.Format(Loc.T("Vybrané odomknuté texty · {0}"),fields.Count);
     selectionInfo.Text=style==null?chosen:chosen+"   ·   "+string.Format(
      Loc.T("Texty s týmto štýlom · {0}"),template.Metadata.Count(meta=>meta.TextStyleId==style.Id));
+    if(style!=null){
+     int ruleCount=template.Metadata.Sum(meta=>meta.TextStyleRules?.Count(rule=>rule.StyleId==style.Id)??0);
+     if(ruleCount>0)selectionInfo.Text+=Environment.NewLine+string.Format(Loc.T("Pravidlá s týmto štýlom · {0}"),ruleCount);
+    }
    }
    void SaveStyle(NamedTextStyle previous){
     var edited=EditNamedTextStyle(dialog,template,previous,fields.Count>0?fields[0]:-1);

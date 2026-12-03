@@ -135,7 +135,8 @@ namespace EanEtikety {
    var outputCulture=LabelDataFormat.HasFields(label)?LabelDataFormat.CultureFor(template,language):null;
    LabelLanguages.Resolve(label,language,(field,message)=>issues.Add(new LabelIssue{Element=field,Blocking=true,Message=message}));
    if(!editor)for(int index=0;index<label.Texts.Count;index++)
-    if(FieldCalculation.ForField(label,index)==null&&NamedInputBinding.ForField(label,index)==null)label.Texts[index].AutoWidth=false;
+    if(FieldCalculation.ForField(label,index)==null&&NamedInputBinding.ForField(label,index)==null&&!TextStyleRule.HasRules(label,index))
+     label.Texts[index].AutoWidth=false;
    foreach(int index in Available(label)){
     WorkContext.Check();
     if(FieldCalculation.ForField(label,index)!=null)continue;

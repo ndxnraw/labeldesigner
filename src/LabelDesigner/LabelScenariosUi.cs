@@ -158,6 +158,14 @@ namespace EanEtikety {
        issue.Element<=-3&&template.Symbols[-3-issue.Element].Code==null&&template.Symbols[-3-issue.Element].Matrix==null
         ?template.Symbols[-3-issue.Element].Name+" "+(-2-issue.Element)
         :QuickPrint.Name(template,issue.Element);
+      if(issue.Element>=0&&TextStyleRule.HasRules(template,issue.Element)){
+       for(int field=0;field<draft.Label.Texts.Count;field++){
+        if(Elements.SourceIndex(draft.Label,field)!=issue.Element)continue;
+        string style=NamedTextStyle.ForField(draft.Label,field)?.Name??Loc.T("Vlastné formátovanie");
+        element+=" · "+string.Format(Loc.T("Použitý štýl · {0}"),style);
+        break;
+       }
+      }
       results.Add(new ScenarioFinding(scenario,issue,element));
      }
     }catch(OperationCanceledException){throw;}

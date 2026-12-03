@@ -1705,6 +1705,175 @@ class EditorRefinementTests {
    "detaching keeps effective typography and inline emphasis");
  }
 
+ static void ConditionalTextStyles(string dir){
+  var template=LabelSettings.Default();
+  template.HideBarcode=true;
+  template.Texts.Clear();
+  var text=new TextItem{Text="Storage notice",X=3,Y=3,Width=27,Height=6,Size=8};
+  template.Texts.Add(text);
+  StyledText.Toggle(text,0,7,TextEmphasis.Bold|TextEmphasis.Italic);
+  var category=new TemplateInput{Name="Storage"};
+  template.Inputs.Add(category);
+  var basic=new NamedTextStyle{Name="Basic",Size=8};
+  var marked=new NamedTextStyle{Name="Marked",Size=10,Center=true};
+  var cold=new NamedTextStyle{Name="Cold storage",Size=26,MinimumFitSize=22,Center=true};
+  template.NamedTextStyles.AddRange(new[]{basic,marked,cold});
+  NamedTextStyle.Assign(template,new[]{0},basic.Id);
+  Elements.Meta(template,0).TextStyleRules=new(){
+   new TextStyleRule{StyleId=cold.Id,Condition=new VisibilityRule{InputId=category.Id,Mode=VisibilityMode.EqualsValue,Value="cold"}},
+   new TextStyleRule{StyleId=marked.Id,Condition=new VisibilityRule{InputId=category.Id,Mode=VisibilityMode.Filled}}
+  };
+  var file=Path.Combine(dir,"conditional-style.ean.xml");
+  Engine.Save(file,template);
+  template=Engine.Load(file);
+  var rules=Elements.Meta(template,0).TextStyleRules;
+  Check(rules[0].StyleId==cold.Id&&rules[1].StyleId==marked.Id&&NamedTextStyle.ForField(template,0).Id==basic.Id,
+   "XML preserves the ordered conditions and the independent base style");
+  var day=new DateTime(2026,12,3);
+  QuickPrintDraft Sample(string value)=>QuickPrint.PrepareScenario(template,new LabelScenario{Name="Storage",Values=new(){
+   new(){InputId=category.Id,Element=-2,Value=value}
+  }},day);
+  var first=Sample("cold");
+  Check(first.Label.Texts[0].Size==26&&first.SourceIssues().Exists(issue=>issue.Element==0&&
+   issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),
+   "the first matching rule applies and scenario preflight identifies the overflowing element");
+  Check(Sample("").Label.Texts[0].Size==8&&Sample("ambient").Label.Texts[0].Size==10,
+   "an empty source keeps the base and another filled source chooses the second style");
+  rules.Reverse();
+  Check(Sample("cold").Label.Texts[0].Size==10&&!Sample("cold").SourceIssues().Exists(issue=>
+   issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),"reordering changes the winning style and the fit outcome");
+  rules.Reverse();
+  var quick=QuickPrint.Prepare(template,null,day,null,new System.Collections.Generic.Dictionary<string,TemplateInputValue>{
+   [category.Id]=new("ambient")
+  });
+  var batch=BatchData.Record(template,new[]{"ambient"},new(){
+   new ColumnBinding{Target=TemplateInput.Target(category.Id),Column=0}
+  },-1,0,4,day);
+  Check(quick.CanPrint&&batch.Error==null&&quick.Label.Texts[0].Size==10&&batch.Label.Texts[0].Size==10&&
+   StyledText.At(batch.Label.Texts[0],0)==(TextEmphasis.Bold|TextEmphasis.Italic)&&
+   !(Elements.Meta(batch.Label,0).TextStyleRules?.Count>0)&&rules.Count==2,
+   "quick and batch print freeze the matched typography and preserve emphasis and the editable rule list");
+  var auto=ProjectXml.Clone(template);
+  auto.Texts[0].X=10;auto.Texts[0].AutoWidth=true;
+  TextAutoLayout.Apply(auto);
+  var autoValues=new System.Collections.Generic.Dictionary<string,TemplateInputValue>{{category.Id,new("ambient")}};
+  var autoQuick=QuickPrint.Prepare(auto,null,day,null,autoValues);
+  var autoBatch=BatchData.Record(auto,new[]{"ambient"},new(){
+   new ColumnBinding{Target=TemplateInput.Target(category.Id),Column=0}
+  },-1,0,4,day);
+  Check(autoQuick.Label.Texts[0].Width>auto.Texts[0].Width&&
+   Math.Abs(autoQuick.Label.Texts[0].Width-autoBatch.Label.Texts[0].Width)<.001,
+   "auto-width text uses the same style-dependent bounds in quick and batch printing");
+  using var scene=VectorArt.Build(batch.Label);
+  var plan=quick.CreatePlan(1);
+  var pdf=Path.Combine(dir,"conditional-style.pdf");
+  var zpl=Path.Combine(dir,"conditional-style.zpl");
+  JobOutput.Export(pdf,"pdf",plan,203.2);
+  JobOutput.Export(zpl,"zpl",plan,203.2);
+  Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(pdf)).Contains(VectorArt.PathData(scene.Shapes[0].Path,false)),
+   "PDF and batch artwork use the same selected text style");
+  using var raster=JobOutput.Raster(scene,203.2);
+  using var zebra=ZplImport.Render(File.ReadAllText(zpl),203.2,template.Width,template.Height,out _);
+  Check(Engine.Packed(raster,true).SequenceEqual(Engine.Packed(zebra,true)),"ZPL uses the same resolved style and inline emphasis");
+  NamedTextStyle.Remove(template,template.NamedTextStyles.Single(item=>item.Id==cold.Id));
+  Check(rules.Count==1&&Sample("cold").Label.Texts[0].Size==10,"removing a style clears its rule and retains the next match");
+  Check(category.IsReferenced(template),"an input used only by a style rule remains referenced");
+  var remap=ProjectXml.Clone(template);
+  remap.Texts.Add(new TextItem{Text="Source"});
+  remap.Texts.Add(new TextItem{Text="Target"});
+  Elements.Meta(remap,2).TextStyleRules=new(){new TextStyleRule{
+   StyleId=marked.Id,Condition=new VisibilityRule{Field=1,Mode=VisibilityMode.Filled}
+  }};
+  Elements.Remove(remap,new(){0});
+  Check(Elements.Meta(remap,1).TextStyleRules[0].Condition.Field==0&&
+   QuickPrint.PrepareEditor(remap,day).Label.Texts[1].Size==10,"removing a preceding field remaps the rule source and target");
+  Elements.Remove(remap,new(){0});
+  var broken=QuickPrint.PrepareScenario(remap,new LabelScenario{Name="Missing source"},day);
+  Check(broken.SourceIssues().Exists(issue=>issue.Element==0&&issue.Blocking&&
+   issue.Message==Loc.T("Zdroj pravidla textového štýlu už nie je dostupný.")),
+   "removing a rule source reports the affected text in scenario review");
+ }
+
+ static void ConditionalStyleEditor(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"conditional-style-studio.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);owner.Show();
+  var template=LabelSettings.Default();template.HideBarcode=true;template.Texts.Clear();
+  template.Texts.Add(new TextItem{Text="Storage notice",X=3,Y=3,Width=27,Height=6,Size=8});
+  var category=new TemplateInput{Name="Storage"};
+  template.Inputs.Add(category);
+  template.NamedTextStyles.Add(new NamedTextStyle{Name="Basic",Size=8});
+  template.NamedTextStyles.Add(new NamedTextStyle{Name="Marked",Size=10});
+  template.NamedTextStyles.Add(new NamedTextStyle{Name="Cold storage",Size=26,MinimumFitSize=22});
+  template.Scenarios.Add(new LabelScenario{Name="Cold item",Values=new(){new(){Element=-2,InputId=category.Id,Value="cold"}}});
+  Call(owner,"Apply",template);Call(owner,"ResetHistory",true);
+  var preview=F<PreviewPanel>(owner,"preview");
+  preview.SelectElement(0);
+  Control Find(Form dialog,string name)=>dialog.Controls.Find(name,true)[0];
+  Drive(owner,"conditionalStyleRules",manager=>{
+   var basic=(ComboBox)Find(manager,"conditionalBaseStyle");
+   basic.SelectedItem=basic.Items.Cast<object>().OfType<NamedTextStyle>().Single(item=>item.Name=="Basic");
+   void AddRule(string style,string equals){
+    Drive(owner,"conditionalRuleSource",edit=>{
+     var source=(ComboBox)Find(edit,"conditionalRuleSource");
+     source.SelectedItem=source.Items.Cast<object>().Single(item=>item.ToString().Contains("Storage"));
+     var choice=(ComboBox)Find(edit,"conditionalRuleStyle");
+     choice.SelectedItem=choice.Items.Cast<NamedTextStyle>().Single(item=>item.Name==style);
+     if(equals!=null){
+      ((ComboBox)Find(edit,"conditionalRuleMode")).SelectedIndex=1;
+      Find(edit,"conditionalRuleValue").Text=equals;
+     }
+     edit.AcceptButton.PerformClick();
+    },()=>{((Button)Find(manager,"addConditionalStyleRule")).PerformClick();return null;});
+   }
+   AddRule("Marked",null);
+   AddRule("Cold storage","cold");
+   ((Button)Find(manager,"moveConditionalStyleUp")).PerformClick();
+   Drive(owner,"scenarioFindings",report=>{
+    var findings=(ListBox)Find(report,"scenarioFindings");
+    int warning=Enumerable.Range(0,findings.Items.Count).First(position=>
+     findings.Items[position].ToString().Contains(Loc.T("Text sa nezmestí do poľa")));
+    Check(findings.Items[warning].ToString().Contains("Cold storage"),"scenario review names the matched style beside the overflow");
+    findings.SelectedIndex=warning;
+    report.AcceptButton.PerformClick();
+   },()=>{((Button)Find(manager,"checkConditionalStyles")).PerformClick();return null;});
+  },()=>{((Button)Find(owner,"editConditionalTextStyles")).PerformClick();return null;});
+  var current=(LabelSettings)Call(owner,"Read");
+  var rules=Elements.Meta(current,0).TextStyleRules;
+  Check(rules.Count==2&&rules[0].Condition.Mode==VisibilityMode.EqualsValue&&
+   NamedTextStyle.ForField(current,0).Name=="Basic"&&preview.SelectedIndex==0&&preview.ProblemElements.Contains(0)&&
+   Find(owner,"projectedTextStyle").Text.Contains("Cold storage"),
+   "the editor saves the reordered rules, projects the active style and focuses the overflowing field");
+  ((ComboBox)Find(owner,"canvasScenario")).SelectedIndex=0;
+  Check(Find(owner,"projectedTextStyle").Text.Contains("Basic")&&!preview.ProblemElements.Contains(0),
+   "returning to ordinary data shows the base style and clears the scenario warning");
+  Call(owner,"StepHistory",false);
+  Check(!TextStyleRule.HasRules((LabelSettings)Call(owner,"Read"),0),"undo restores the original field without rules");
+
+  var auto=ProjectXml.Clone(current);
+  auto.Texts[0].AutoWidth=true;
+  auto.Texts[0].X=12;
+  var larger=auto.NamedTextStyles.Single(item=>item.Name=="Cold storage");
+  larger.Size=17;
+  larger.MinimumFitSize=0;
+  larger.Center=true;
+  Call(owner,"Apply",auto);
+  ((ComboBox)Find(owner,"canvasScenario")).SelectedIndex=1;
+  preview.SelectElement(0);
+  Call(owner,"ResetHistory",true);
+  var authored=(LabelSettings)Call(owner,"Read");
+  Check(preview.Element(0).Width>authored.Texts[0].Width,"scenario projects the auto-width field with the selected style");
+  var handle=Point.Round(preview.Handles()[4]);
+  Call(preview,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,handle.X,handle.Y,0));
+  Check(preview.IsDragging,"the projected frame can be resized");
+  Call(preview,"OnMouseMove",new MouseEventArgs(MouseButtons.Left,1,handle.X+18,handle.Y+18,0));
+  Call(preview,"FlushDragMove");
+  Check(!((LabelSettings)Call(owner,"Read")).Texts[0].AutoWidth,"resizing temporarily opts out of automatic width");
+  Key(preview,Keys.Escape);
+  Check(ProjectXml.Encode((LabelSettings)Call(owner,"Read"))==ProjectXml.Encode(authored)&&!F<bool>(owner,"dirty"),
+   "Escape restores the authored frame, base style and automatic width from the start of the drag");
+  Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
+
  static void NamedStyleEditor(string dir){
   using var owner=new MainForm(Path.Combine(dir,"named-style-studio.xml"));
   owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);owner.Show();
@@ -2023,5 +2192,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

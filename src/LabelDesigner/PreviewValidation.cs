@@ -6,17 +6,22 @@ public static class PreviewValidation {
 }
 public partial class MainForm {
  void UsePreparedGeometry(LabelSettings source,LabelSettings placed){
-  if(source.VerticalStacks.Count==0&&!source.Metadata.Exists(meta=>meta.Calculation!=null||meta.InputBinding!=null))return;
+  if(source.VerticalStacks.Count==0&&!source.Metadata.Exists(meta=>
+     meta.Calculation!=null||meta.InputBinding!=null||meta.TextStyleRules?.Count>0))return;
   foreach(int index in Elements.Indices(placed)){
    int original=Elements.SourceIndex(placed,index);
+   bool conditional=original>=0&&TextStyleRule.HasRules(source,original);
+   if(conditional)projectedTextStyles[original]=NamedTextStyle.ForField(placed,index)?.Name??Loc.T("Vlastné formátovanie");
    if(VerticalStack.ForElement(source,original)==null&&
-      !(original>=0&&source.Texts[original].AutoWidth&&(FieldCalculation.ForField(source,original)!=null||NamedInputBinding.ForField(source,original)!=null)))continue;
+      !(original>=0&&source.Texts[original].AutoWidth&&(conditional||
+        FieldCalculation.ForField(source,original)!=null||NamedInputBinding.ForField(source,original)!=null)))continue;
    var item=ElementTransform.Get(placed,index);
    item.Index=original;
+   if(conditional)item.Font=source.Texts[original].Size;
    preview.ProjectedElements[original]=item;
   }
  }
- void UpdatePreview(){if(IsDisposed||Disposing)return;TrackHistory();scenarioPreviewIssues=null;try{var raw=Read();LabelSettings s=raw;VectorScene scene=null;
+ void UpdatePreview(){if(IsDisposed||Disposing)return;TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var raw=Read();LabelSettings s=raw;VectorScene scene=null;
   var scenario=raw.Scenarios.Find(item=>item.Id==activeScenarioId);
   preview.HiddenElements.Clear();
   preview.ProjectedElements.Clear();

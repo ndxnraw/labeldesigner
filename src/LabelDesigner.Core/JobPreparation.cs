@@ -20,7 +20,7 @@ namespace EanEtikety {
  }
  public static class JobPreparation {
   public static bool HasDynamicArtwork(LabelSettings label)=>label.Languages!=null||ConditionalVisibility.HasRules(label)||
-   HasImageMappings(label)||LabelDataFormat.HasFields(label)||FieldCalculation.HasFields(label)||NamedInputBinding.HasFields(label)||
+   TextStyleRule.HasRules(label)||HasImageMappings(label)||LabelDataFormat.HasFields(label)||FieldCalculation.HasFields(label)||NamedInputBinding.HasFields(label)||
    label.VerticalStacks.Count>0||label.Inputs.Count>0;
   static bool HasImageMappings(LabelSettings label)=>label.Symbols?.Exists(symbol=>symbol?.ImageMapping!=null)==true;
 
@@ -40,7 +40,10 @@ namespace EanEtikety {
   internal static HashSet<int> ProjectArtwork(LabelSettings label,Dictionary<string,string> values,
       IReadOnlyDictionary<string,ResolvedInput> inputs,Func<int,bool> invalidSource,
       Action<int,string> report,bool reportImageTarget=false){
-   var hidden=ConditionalVisibility.FindHidden(label,values,inputs,invalidSource,message=>report(-2,message));
+   bool styles=TextStyleRule.HasRules(label);
+   var conditions=styles||ConditionalVisibility.HasRules(label)?new ArtworkConditionValues(label,values,inputs,invalidSource):null;
+   var hidden=ConditionalVisibility.FindHidden(label,conditions,message=>report(-2,message));
+   if(styles)TextStyleRule.Apply(label,conditions,hidden,report);
    if(HasImageMappings(label)){
     var fields=new HashSet<int>(QuickPrint.Available(label));
     for(int i=0;i<label.Symbols.Count;i++){

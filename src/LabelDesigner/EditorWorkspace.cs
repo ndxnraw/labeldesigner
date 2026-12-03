@@ -40,7 +40,8 @@ namespace EanEtikety {
    var visibility=FeatureItem(VisibilityTitle,HeaderIcon.Visibility,EditVisibility);
    var stack=FeatureItem(StackTitle,HeaderIcon.Panels,ConfigureStack);
    var inputBinding=FeatureItem(InputBindingTitle,HeaderIcon.Data,()=>EditNamedInputBindingFor(layerContextTarget));
-   layerMenu.Items.AddRange(new ToolStripItem[]{edit,inputBinding,visibility,stack,
+   var textStyle=FeatureItem(ConditionalTextStylesTitle,HeaderIcon.Visibility,()=>EditConditionalStyleFor(layerContextTarget));
+   layerMenu.Items.AddRange(new ToolStripItem[]{edit,inputBinding,textStyle,visibility,stack,
     FeatureItem("Do popredia",HeaderIcon.Panels,()=>Arrange("front")),
     FeatureItem("Do pozadia",HeaderIcon.Panels,()=>Arrange("back")),
     FeatureItem("Zamknúť / odomknúť",HeaderIcon.Settings,ToggleSelectionLock),
@@ -55,6 +56,8 @@ namespace EanEtikety {
     edit.Enabled=selection.Count==1&&!elementMetadata.Exists(m=>m.Index==selection[0]&&m.Locked);
     inputBinding.Visible=OffersInputBinding(layerContextTarget);
     inputBinding.Enabled=!elementMetadata.Exists(m=>m.Index==layerContextTarget&&m.Locked);
+    textStyle.Visible=layerContextTarget>=0&&layerContextTarget<grid.Rows.Count;
+    textStyle.Enabled=inputBinding.Enabled;
    };
    elementList.ContextMenuStrip=layerMenu;
    elementList.MouseDown+=delegate(object sender,MouseEventArgs args){

@@ -80,6 +80,8 @@ public class ElementMeta {
  public FieldCalculation Calculation;
  public NamedInputBinding InputBinding;
  public string TextStyleId;
+ public List<TextStyleRule> TextStyleRules;
+ public bool ShouldSerializeTextStyleRules()=>TextStyleRules?.Count>0;
  public bool ShouldSerializeTranslations()=>Translations?.Count>0;
  [XmlIgnore]public int? SourceIndex;
 }
@@ -101,7 +103,7 @@ public static class Elements {
   if(target.StartsWith("symbol:",StringComparison.Ordinal)&&int.TryParse(target.AsSpan(7),out int symbol)&&symbol>=0){index=-3-symbol;return true;}
   return false;
  }
- static void RemapVisibility(VisibilityRule rule,Dictionary<int,int> mapping){
+ static void RemapCondition(VisibilityRule rule,Dictionary<int,int> mapping){
   if(rule!=null&&rule.InputId==null&&string.IsNullOrEmpty(rule.Variable))rule.Field=mapping.TryGetValue(rule.Field,out int mapped)?mapped:-2;
  }
  public static bool Locked(LabelSettings s,int index){var m=s.Metadata.Find(x=>x.Index==index);return m!=null&&m.Locked;}
@@ -122,6 +124,6 @@ public static class Elements {
   }
   return result;
  }
- public static void Remove(LabelSettings s,List<int> selection){var old=new List<ElementMeta>();foreach(var m in s.Metadata)old.Add(m);var indices=Indices(s);var mapping=new Dictionary<int,int>();int text=0,symbol=0;foreach(int i in indices){if(selection.Contains(i)){if(i==-1)s.HideBarcode=true;continue;}mapping[i]=i>=0?text++:i<=-3?-3-symbol++:-1;}if(s.Batch!=null&&s.Batch.Bindings!=null){s.Batch.Bindings=RemapBindings(s.Batch.Bindings,mapping);foreach(var preset in s.Batch.Presets)preset.Bindings=RemapBindings(preset.Bindings,mapping);}s.QuickPrintFields=(s.QuickPrintFields??new List<int>()).FindAll(mapping.ContainsKey).ConvertAll(index=>mapping[index]);foreach(var scenario in s.Scenarios){scenario.Values.RemoveAll(value=>value.InputId==null&&!mapping.ContainsKey(value.Element));foreach(var value in scenario.Values)if(value.InputId==null)value.Element=mapping[value.Element];}VerticalStack.Remap(s,mapping);s.Metadata.Clear();foreach(var m in old)if(mapping.ContainsKey(m.Index)){m.Index=mapping[m.Index];m.Calculation=m.Calculation?.Remap(mapping);RemapVisibility(m.Visibility,mapping);RemapVisibility(m.GroupVisibility,mapping);s.Metadata.Add(m);}for(int i=s.Texts.Count-1;i>=0;i--)if(selection.Contains(i))s.Texts.RemoveAt(i);for(int i=s.Symbols.Count-1;i>=0;i--){if(selection.Contains(-3-i)){s.Symbols.RemoveAt(i);continue;}var image=s.Symbols[i].ImageMapping;if(image!=null&&string.IsNullOrEmpty(image.Variable))image.Field=mapping.TryGetValue(image.Field,out int next)?next:-2;}}
+ public static void Remove(LabelSettings s,List<int> selection){var old=new List<ElementMeta>();foreach(var m in s.Metadata)old.Add(m);var indices=Indices(s);var mapping=new Dictionary<int,int>();int text=0,symbol=0;foreach(int i in indices){if(selection.Contains(i)){if(i==-1)s.HideBarcode=true;continue;}mapping[i]=i>=0?text++:i<=-3?-3-symbol++:-1;}if(s.Batch!=null&&s.Batch.Bindings!=null){s.Batch.Bindings=RemapBindings(s.Batch.Bindings,mapping);foreach(var preset in s.Batch.Presets)preset.Bindings=RemapBindings(preset.Bindings,mapping);}s.QuickPrintFields=(s.QuickPrintFields??new List<int>()).FindAll(mapping.ContainsKey).ConvertAll(index=>mapping[index]);foreach(var scenario in s.Scenarios){scenario.Values.RemoveAll(value=>value.InputId==null&&!mapping.ContainsKey(value.Element));foreach(var value in scenario.Values)if(value.InputId==null)value.Element=mapping[value.Element];}VerticalStack.Remap(s,mapping);s.Metadata.Clear();foreach(var m in old)if(mapping.ContainsKey(m.Index)){m.Index=mapping[m.Index];m.Calculation=m.Calculation?.Remap(mapping);RemapCondition(m.Visibility,mapping);RemapCondition(m.GroupVisibility,mapping);if(m.TextStyleRules!=null)foreach(var rule in m.TextStyleRules)RemapCondition(rule.Condition,mapping);s.Metadata.Add(m);}for(int i=s.Texts.Count-1;i>=0;i--)if(selection.Contains(i))s.Texts.RemoveAt(i);for(int i=s.Symbols.Count-1;i>=0;i--){if(selection.Contains(-3-i)){s.Symbols.RemoveAt(i);continue;}var image=s.Symbols[i].ImageMapping;if(image!=null&&string.IsNullOrEmpty(image.Variable))image.Field=mapping.TryGetValue(image.Field,out int next)?next:-2;}}
 }
 }
