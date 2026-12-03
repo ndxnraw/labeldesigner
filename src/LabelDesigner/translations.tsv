@@ -1404,6 +1404,14 @@ Názov katalógu	Catalog name	Název katalogu	Katalógus neve
 Zadajte názov katalógu.	Enter a catalog name.	Zadejte název katalogu.	Adja meg a katalógus nevét.
 Zdroj zdieľaného katalógu	Shared catalog source	Zdroj sdíleného katalogu	A megosztott katalógus forrása
 Zobraziť náhľad zmien…	Preview changes…	Zobrazit náhled změn…	Módosítások előnézete…
+Čiastková aktualizácia…	Partial update…	Částečná aktualizace…	Részleges frissítés…
+Čiastková aktualizácia katalógu	Partial catalog update	Částečná aktualizace katalogu	Részleges katalógusfrissítés
+Stĺpec katalógu	Catalog column	Sloupec katalogu	Katalógusoszlop
+Stĺpec v súbore	File column	Sloupec v souboru	Oszlop a fájlban
+Prázdne bunky sa preskočia.	Blank cells are skipped.	Prázdné buňky se přeskočí.	Az üres cellák kimaradnak.
+Kód „{0}“ v katalógu chýba.	Code “{0}” is missing from the catalog.	Kód „{0}“ v katalogu chybí.	A(z) „{0}” kód hiányzik a katalógusból.
+Vo vybraných stĺpcoch nie sú žiadne zmeny.	There are no changes in the selected columns.	Ve vybraných sloupcích nejsou žádné změny.	A kiválasztott oszlopokban nincs változás.
+Zmenené položky: {0}	Changed items: {0}	Změněné položky: {0}	Módosított tételek: {0}
 Ukážka položky	Sample item	Ukázka položky	Mintatétel
 Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
 Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete

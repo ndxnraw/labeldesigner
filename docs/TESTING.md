@@ -113,6 +113,11 @@ jobs prepared before and after confirmation. It exercises the CSV import and
 mapping dialogs, typed XLSX values after removing the source file, rendered
 quick and batch previews, and ZIP restore into a clean workspace.
 
+Partial catalog update coverage checks selected fields, skipped blanks,
+unchanged items, padded CSV and XLSX codes, physical source rows in errors,
+and reuse of saved values by linked templates. It opens the mapping and
+change preview dialogs and checks cancellation and the empty preview.
+
 The same suite checks mixed-template batches from CSV and XLSX, saved routing
 rules, heading reorder, physical row diagnostics, per-template catalog mappings,
 and grouping by document dimensions and media. It opens the real batch review

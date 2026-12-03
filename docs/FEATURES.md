@@ -54,6 +54,14 @@ Názov produktu je naďalej Pre-release.
   tlače. Náhľad a výstup danej úlohy používajú rovnaké načítané údaje.
   Zdieľaný katalóg sa ukladá v lokálnom pracovnom priestore. Pri prenose na
   iný počítač použite v prenosnej zálohe voľbu **Šablóny a zdieľané katalógy**.
+  Ak súbor obsahuje iba vybrané položky alebo údaje, v knižnici použite
+  **Čiastková aktualizácia…**. Vyberte stĺpec s kódom položky a priraďte
+  stĺpce súboru iba k údajom, ktoré chcete zmeniť. Páruje sa celý kód vrátane
+  úvodných núl. Prázdne bunky, nepriradené stĺpce aj položky mimo súboru
+  si ponechajú pôvodné hodnoty. Chýbajúci, neznámy alebo duplicitný kód
+  a chyby vo vybraných bunkách sa zobrazia s pôvodným číslom riadka.
+  Pred uložením náhľad zobrazí pôvodné a nové hodnoty. Priradenia šablón
+  a pravidlá tlače zostanú prepojené s tým istým katalógom.
 - **Dávková tlač z katalógu** páruje celý kód položky zo stĺpca CSV/XLSX.
   V kroku **Mapovanie** vyberte **Kód položky z katalógu**. Kód si zachová
   úvodné nuly. Predvoľba dávky uloží výber stĺpca.

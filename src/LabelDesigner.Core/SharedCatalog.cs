@@ -91,9 +91,17 @@ namespace EanEtikety {
    return column;
   }
 
-  public static List<string> ReadColumns(DataTableSource table,bool header){
+  static int SourceWidth(DataTableSource table){
    int width=table.Rows.Count==0?0:table.Rows.Max(row=>row.Length);
    if(width>256)throw Invalid();
+   return width;
+  }
+
+  public static List<string> PatchSourceColumns(DataTableSource table,bool header)=>
+   Enumerable.Range(0,SourceWidth(table)).Select(column=>header?BatchPresets.Heading(BatchData.Value(table.Rows[0],column)):"").ToList();
+
+  public static List<string> ReadColumns(DataTableSource table,bool header){
+   int width=SourceWidth(table);
    var result=new List<string>(width);
    var seen=new HashSet<string>(ColumnComparer);
    for(int column=0;column<width;column++){
@@ -143,6 +151,75 @@ namespace EanEtikety {
     catalog.Validate();
     result.Catalog=catalog;
    }
+   return result;
+  }
+
+  public SharedCatalogImport Patch(DataTableSource table,bool header,int codeColumn,IReadOnlyDictionary<int,int> mapping){
+   int width=SourceWidth(table);
+   if(codeColumn<0||codeColumn>=width||mapping.Count==0||
+      mapping.Any(pair=>pair.Key<0||pair.Key>=Columns.Count||pair.Key==CodeColumn||pair.Value<0||pair.Value>=width))
+    throw Invalid();
+   var result=new SharedCatalogImport();
+   var positions=Entries.Select((entry,index)=>(entry.Code,index))
+    .ToDictionary(item=>item.Code,item=>item.index,ProductCatalog.Codes);
+   var seen=new Dictionary<string,int>(ProductCatalog.Codes);
+   var duplicateFirstRows=new HashSet<int>();
+   var replacements=new List<ProductCatalogEntry>(Entries);
+   bool changed=false;
+   for(int index=header?1:0;index<table.Rows.Count;index++){
+    WorkContext.Report("Kontrolujem položky katalógu…",index,table.Rows.Count);
+    var code=ProductCatalog.Cell(table,index,codeColumn);
+    if(BatchData.IsBlankRow(table.Rows[index])&&code.Error==null){
+     var errors=table.ErrorsFor(index);
+     if(errors==null||!mapping.Values.Any(errors.ContainsKey))continue;
+    }
+    int number=table.SourceRow(index);
+    void Report(int row,int column,string message)=>result.Issues.Add(new BatchInputIssue{
+     Row=row,Column=column,Message=message,Blocking=true
+    });
+    string key=code.Value.Trim();
+    ProductCatalogEntry original=null;
+    int position=-1;
+    if(code.Error!=null||key.Length==0)
+     Report(number,codeColumn,code.Error??Loc.T("Chýbajúci alebo neplatný identifikátor."));
+    else if(!ProductCatalog.ValidText(key))Report(number,codeColumn,Loc.T("Neplatná hodnota katalógu."));
+    else if(!seen.TryAdd(key,number)){
+     int first=seen[key];
+     string format=Loc.T("Rovnaká hodnota je aj v riadku {0}.");
+     if(duplicateFirstRows.Add(first))Report(first,codeColumn,key+" · "+string.Format(format,number));
+     Report(number,codeColumn,key+" · "+string.Format(format,first));
+    }else if(!positions.TryGetValue(key,out position))
+     Report(number,codeColumn,string.Format(Loc.T("Kód „{0}“ v katalógu chýba."),key));
+    else original=Entries[position];
+    ProductCatalogEntry replacement=null;
+    foreach(var (target,source) in mapping){
+     var value=ProductCatalog.Cell(table,index,source);
+     if(value.Error!=null){Report(number,source,value.Error);continue;}
+     if(string.IsNullOrWhiteSpace(value.Value))continue;
+     if(!ProductCatalog.ValidText(value.Value)){Report(number,source,Loc.T("Neplatná hodnota katalógu."));continue;}
+     // The XML catalog reads CRLF and CR as LF.
+     value=value with {Value=value.Value.Replace("\r\n","\n",StringComparison.Ordinal).Replace('\r','\n')};
+     if(original==null||original.ValueAt(target)==value)continue;
+     replacement??=new ProductCatalogEntry{
+      Code=original.Code,Name=original.Name,Row=original.Row,Values=(string[])original.Values.Clone(),
+      Kinds=(TextInputKind[])original.Kinds?.Clone(),SourceErrors=(string[])original.SourceErrors?.Clone()
+     };
+     replacement.Values[target]=value.Value;
+     if(replacement.Kinds!=null||value.Kind!=TextInputKind.Text)
+      (replacement.Kinds??=new TextInputKind[Columns.Count])[target]=value.Kind;
+     if(replacement.SourceErrors!=null)replacement.SourceErrors[target]=null;
+     if(target==NameColumn)replacement.Name=value.Value.Trim();
+    }
+    if(replacement!=null){replacements[position]=replacement;changed=true;}
+   }
+   result.Issues.Sort((a,b)=>a.Row!=b.Row?a.Row.CompareTo(b.Row):a.Column.CompareTo(b.Column));
+   if(result.Issues.Count>0)return result;
+   if(!changed){result.Catalog=this;return result;}
+   var candidate=(SharedCatalog)MemberwiseClone();
+   candidate.Revision=Guid.NewGuid().ToString("N");
+   candidate.Entries=replacements;
+   candidate.Validate();
+   result.Catalog=candidate;
    return result;
   }
 

@@ -36,18 +36,19 @@ namespace EanEtikety {
    ManagementLayout.AddRow(root,list,SizeType.Percent);
    var status=Description("");
    ManagementLayout.AddRow(root,status);
-   Button refresh=null,printRules=null;
+   Button refresh=null,partialUpdate=null,printRules=null;
    void AddItem(SharedCatalog catalog){
     list.Items.Add(catalog);
     list.SelectedItem=catalog;
    }
-   void Import(SharedCatalog listed){
+   void Import(SharedCatalog listed,bool partial=false){
     try{
      var previous=listed;
      if(listed!=null&&!RunWork(dialog,"reload-shared-catalog","Načítavam zdieľaný katalóg…",()=>library.Load(listed.Id),out previous))return;
      if(!TryReadTemplateTable(dialog,template,"shared-catalog-import",out var path,out var tables,out bool csv))return;
-     var candidate=ReadSharedCatalog(dialog,tables,csv,Path.GetFileName(path),previous);
-     if(candidate==null||!ConfirmSharedCatalogUpdate(dialog,previous,candidate,template))return;
+     var candidate=partial?ReadSharedCatalogPatch(dialog,previous,tables,csv):
+      ReadSharedCatalog(dialog,tables,csv,Path.GetFileName(path),previous);
+     if(candidate==null||!ConfirmSharedCatalogUpdate(dialog,previous,candidate,template,partial))return;
      if(!RunWork(dialog,"save-shared-catalog","Ukladám katalóg…",()=>{
       if(previous==null)library.Add(candidate);else library.Replace(previous,candidate);
       return candidate;
@@ -63,6 +64,10 @@ namespace EanEtikety {
    }
    var import=Btn(Loc.T("Importovať katalóg z CSV/XLSX…"),()=>Import(null),HeaderIcon.Open);
    refresh=Btn(Loc.T("Aktualizovať katalóg…"),()=>{if(list.SelectedItem is SharedCatalog selected)Import(selected);},HeaderIcon.Data);
+   partialUpdate=Btn(Loc.T("Čiastková aktualizácia…"),()=>{
+    if(list.SelectedItem is SharedCatalog selected)Import(selected,true);
+   },HeaderIcon.Data);
+   partialUpdate.Name="patchSharedCatalog";
    printRules=Btn(Loc.T(CatalogPrintRulesTitle),delegate{
     if(list.SelectedItem is not SharedCatalog listed)return;
     try{
@@ -94,12 +99,13 @@ namespace EanEtikety {
    copy.Enabled=template.Catalog!=null;
    var close=Btn(Loc.T("Zavrieť"),dialog.Close);
    var actions=new UiMessageBox.ActionRow();
-   foreach(var button in new[]{import,refresh,printRules,copy,close})actions.AddAction(button);
+   foreach(var button in new[]{import,refresh,partialUpdate,printRules,copy,close})actions.AddAction(button);
    ManagementLayout.AddRow(root,actions);
    dialog.CancelButton=close;
    void UpdateSelection(){
     var item=list.SelectedItem as SharedCatalog;
     printRules.Enabled=refresh.Enabled=item!=null;
+    partialUpdate.Enabled=item?.Columns.Count>1;
     status.Text=item==null?"":string.Format(Loc.T("{0} · {1} položiek"),item.SourceName,item.Entries.Count);
     if(item?.PrintRules is CatalogPrintRules rules)status.Text+=Environment.NewLine+
      Loc.T("Predvoľba dávky")+" · "+rules.SourceTemplate+" · "+rules.PresetName;
@@ -193,15 +199,18 @@ namespace EanEtikety {
    return dialog.ShowDialog(owner)==DialogResult.OK?selected:null;
   }
 
-  bool ConfirmSharedCatalogUpdate(Form owner,SharedCatalog previous,SharedCatalog candidate,LabelSettings active){
+  bool ConfirmSharedCatalogUpdate(Form owner,SharedCatalog previous,SharedCatalog candidate,LabelSettings active,bool partial=false){
    if(!RunWork(owner,"compare-shared-catalog","Kontrolujem položky katalógu…",
-      ()=> (Changes:SharedCatalog.Compare(previous,candidate),Warnings:previous==null?new List<string>():SharedCatalogWarnings(candidate,active)),out var preview))return false;
+      ()=> (Changes:SharedCatalog.Compare(previous,candidate),
+       Warnings:partial||previous==null?new List<string>():SharedCatalogWarnings(candidate,active)),out var preview))return false;
    using var dialog=FeatureForm("Náhľad zmien katalógu",900,585);
    var root=Rows();
    dialog.Controls.Add(root);
    var changes=preview.Changes;
-   ManagementLayout.AddRow(root,Description(string.Format(Loc.T("Pridané {0} · Zmenené {1} · Chýbajúce {2}"),
-    changes.Added,changes.Changed,changes.Removed)));
+   string summary=partial?string.Format(Loc.T("Zmenené položky: {0}"),changes.Changed):
+    string.Format(Loc.T("Pridané {0} · Zmenené {1} · Chýbajúce {2}"),changes.Added,changes.Changed,changes.Removed);
+   if(partial&&changes.Changed==0)summary=Loc.T("Vo vybraných stĺpcoch nie sú žiadne zmeny.");
+   ManagementLayout.AddRow(root,Description(summary));
    var notes=new List<string>();
    if(changes.AddedColumns.Count>0)notes.Add(Loc.T("Pridané stĺpce")+" · "+string.Join(", ",changes.AddedColumns));
    if(changes.RemovedColumns.Count>0)notes.Add(Loc.T("Chýbajúce stĺpce")+" · "+string.Join(", ",changes.RemovedColumns));
@@ -224,14 +233,25 @@ namespace EanEtikety {
    var grid=new DataGridView{ReadOnly=true,VirtualMode=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
     RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,
     AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,Name="sharedCatalogChanges",AccessibleName=dialog.Text};
-   grid.Columns.Add("change",Loc.T("Stav"));grid.Columns.Add("code",Loc.T("Kód položky"));
-   grid.Columns.Add("before",Loc.T("Pôvodná hodnota"));grid.Columns.Add("after",Loc.T("Nová hodnota"));
+   if(!partial)grid.Columns.Add("change",Loc.T("Stav"));
+   grid.Columns.Add("code",Loc.T("Kód položky"));
+   if(partial){
+    grid.Columns.Add("name",Loc.T("Názov položky"));
+    grid.Columns.Add("fields",Loc.T("Zmeny stĺpcov"));
+   }else{
+    grid.Columns.Add("before",Loc.T("Pôvodná hodnota"));
+    grid.Columns.Add("after",Loc.T("Nová hodnota"));
+   }
    foreach(DataGridViewColumn column in grid.Columns)column.SortMode=DataGridViewColumnSortMode.NotSortable;
    grid.CellValueNeeded+=delegate(object sender,DataGridViewCellValueEventArgs args){
     var item=changes.Items[args.RowIndex];
-    args.Value=args.ColumnIndex switch{
-     0=>Loc.T(item.Before==null?"Pridaná položka":item.After==null?"Odstránená položka":"Zmenená položka"),
-     1=>(item.After??item.Before).Code,2=>item.Before?.Name,3=>item.After?.Name,_=>null
+    args.Value=grid.Columns[args.ColumnIndex].Name switch{
+     "change"=>Loc.T(item.Before==null?"Pridaná položka":item.After==null?"Odstránená položka":"Zmenená položka"),
+     "code"=>(item.After??item.Before).Code,
+     "before"=>item.Before?.Name,
+     "after" or "name"=>item.After?.Name,
+     "fields"=>string.Join(", ",item.Columns.Select(SharedCatalog.ColumnCaption)),
+     _=>null
     };
    };
    grid.RowCount=changes.Items.Count;
@@ -259,6 +279,7 @@ namespace EanEtikety {
    ShowDetail();
    var apply=Btn(Loc.T(previous==null?"Uložiť katalóg":"Potvrdiť aktualizáciu katalógu"),()=>dialog.DialogResult=DialogResult.OK,HeaderIcon.Save);
    apply.Name="confirmSharedCatalogUpdate";
+   apply.Enabled=!partial||changes.Changed>0;
    var cancel=Btn(Loc.T("Zrušiť"),dialog.Close);
    var actions=new UiMessageBox.ActionRow();
    actions.AddAction(apply);actions.AddAction(cancel);ManagementLayout.AddRow(root,actions);
