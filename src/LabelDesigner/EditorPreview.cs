@@ -105,7 +105,14 @@ public partial class PreviewPanel:Panel {
   else {
    bool aspect=a.Index<=-3&&(Settings.Symbols[-3-a.Index].Matrix!=null||Settings.Symbols[-3-a.Index].Image!=null&&Settings.Symbols[-3-a.Index].Image.KeepAspect&&!Settings.Symbols[-3-a.Index].Image.FitFrame);bool corner=handle%2==0;double minW=original.Index==-1?Math.Max(1,Math.Ceiling(Engine.Modules(Settings)*25.4/Settings.Dpi*100)/100):1;
    double minH=a.Index<=-3&&Settings.Symbols[-3-a.Index].Shape!=null&&Settings.Symbols[-3-a.Index].Shape.IsLine?ShapeContent.MinimumLineThickness:1;
-   if(corner){double factor=1+((west?-dx:dx)*a.Width+(north?-dy:dy)*a.Height)/(a.Width*a.Width+a.Height*a.Height);double min=Math.Max(Math.Max(minW/a.Width,minH/a.Height),a.Index<=-3?0:4/a.Font);double max=Math.Min(Math.Min(500/a.Width,500/a.Height),a.Index<=-3?double.MaxValue:(a.Index==-1?72:144)/a.Font);factor=Clamp(factor,min,max);a.Width*=factor;a.Height*=factor;if(a.Index>-3)a.Font*=factor;}
+   if(corner){
+    bool scaleFont=a.Index==-1||a.Index>=0&&NamedTextStyle.ForField(Settings,a.Index)==null;
+    double factor=1+((west?-dx:dx)*a.Width+(north?-dy:dy)*a.Height)/(a.Width*a.Width+a.Height*a.Height);
+    double min=Math.Max(minW/a.Width,minH/a.Height),max=Math.Min(500/a.Width,500/a.Height);
+    if(scaleFont){min=Math.Max(min,4/a.Font);max=Math.Min(max,(a.Index==-1?72:144)/a.Font);}
+    factor=Clamp(factor,min,max);a.Width*=factor;a.Height*=factor;
+    if(scaleFont)a.Font*=factor;
+   }
    else if(handle==3||handle==7)a.Width=Clamp(a.Width+(west?-dx:dx),minW,500);
    else a.Height=Clamp(a.Height+(north?-dy:dy),minH,500);
    if(aspect&&!corner){if(handle==3||handle==7)a.Height=a.Width*original.Height/original.Width;else a.Width=a.Height*original.Width/original.Height;}if(a.Index==-1){double extra=Engine.ExtraHeight(Settings,a.Width,a.Font);a.Height=Clamp(a.Height,extra+1,extra+500);}

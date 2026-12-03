@@ -34,6 +34,7 @@ public partial class MainForm {
   projectMenu.Items.AddRange(new ToolStripItem[]{open,save,saveAs,new ToolStripSeparator(),
    FeatureItem("Šablóny a nedávne projekty",HeaderIcon.Library,ShowLibrary),
    FeatureItem("Upraviteľné polia šablóny…",HeaderIcon.AddText,ConfigureQuickPrintFields),
+   FeatureItem(TextStylesTitle,HeaderIcon.AddText,ManageNamedTextStyles),
    FeatureItem(TemplateInputsTitle,HeaderIcon.Data,()=>EditTemplateInputs()),
    FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),
    FeatureItem(SharedCatalogLibraryTitle,HeaderIcon.Library,ShowSharedCatalogLibrary),

@@ -95,7 +95,7 @@ namespace EanEtikety {
    foreach(int index in indices.OrderBy(index=>Elements.Layer(source,index))){
     int next;
     if(index>=0){
-     var text=source.Texts[index];
+     var text=NamedTextStyle.EffectiveText(source,index);
      text.X+=x;text.Y+=y;
      next=target.Texts.Count;target.Texts.Add(text);
     }else{

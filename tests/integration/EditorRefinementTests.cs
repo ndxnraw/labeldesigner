@@ -859,8 +859,8 @@ class EditorRefinementTests {
    F<Button>(owner,"printPrimary").Enabled&&!F<bool>(owner,"dirty"),"canvas switches samples without dirtying the document or disabling print");
   picker.SelectedIndex=0;
   Check(!preview.HiddenElements.Contains(0),"ordinary canvas preview restores template values");
-  Drive("templateScenarios",manager=>{
-   Drive("scenarioFindings",report=>{
+  Drive(owner,"templateScenarios",manager=>{
+   Drive(owner,"scenarioFindings",report=>{
     var list=(ListBox)report.Controls.Find("scenarioFindings",true)[0];
     for(int i=0;i<list.Items.Count;i++)if(list.Items[i].ToString().Contains(Loc.T("Text sa nezmestí do poľa"))){
      list.SelectedIndex=i;break;
@@ -871,7 +871,7 @@ class EditorRefinementTests {
   Check(picker.SelectedIndex==1&&preview.SelectedIndex==1,"combined review opens the selected scenario and original element");
   picker.SelectedIndex=0;
 
-  var manual=(LabelScenario)Drive("scenarioName",dialog=>{
+  var manual=(LabelScenario)Drive(owner,"scenarioName",dialog=>{
    ((TextBox)dialog.Controls.Find("scenarioName",true)[0]).Text="Manual";
    var grid=(DataGridView)dialog.Controls.Find("scenarioValues",true)[0];
    grid.Rows[0].Cells[0].Value=true;
@@ -880,7 +880,7 @@ class EditorRefinementTests {
   },()=>Call(owner,"EditScenario",owner,template,new LabelScenario()));
   Check(manual.Name=="Manual"&&manual.Values[0].Value=="Manual data","scenario editor accepts manually entered values");
 
-  var csv=(LabelScenario)Drive("scenarioMapping",dialog=>{
+  var csv=(LabelScenario)Drive(owner,"scenarioMapping",dialog=>{
    var grid=(DataGridView)dialog.Controls.Find("scenarioMapping",true)[0];
    grid.Rows[1].Cells[1].Value=((DataGridViewComboBoxColumn)grid.Columns[1]).Items[1];
    Check(Convert.ToString(grid.Rows[1].Cells[2].Value)==source.Rows[1][0],"CSV mapping previews the selected data row");
@@ -898,7 +898,7 @@ class EditorRefinementTests {
    Entry("xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Language</t></is></c></row>"+
     "<row r='2'><c r='A2' t='inlineStr'><is><t>CZ</t></is></c></row></sheetData></worksheet>");
   }
-  var xlsx=(LabelScenario)Drive("scenarioMapping",dialog=>{
+  var xlsx=(LabelScenario)Drive(owner,"scenarioMapping",dialog=>{
    var grid=(DataGridView)dialog.Controls.Find("scenarioMapping",true)[0];
    grid.Rows[grid.Rows.Count-1].Cells[1].Value=((DataGridViewComboBoxColumn)grid.Columns[1]).Items[1];
    dialog.AcceptButton.PerformClick();
@@ -907,26 +907,36 @@ class EditorRefinementTests {
    "XLSX scenario language reports missing translations on the original element");
 
   owner.Close();
+ }
 
-  object Drive(string control,Action<Form> work,Func<object> show){
-   Exception failure=null;bool handled=false;
-   using var clock=new Timer{Interval=60};
-   clock.Tick+=delegate{
-    foreach(Form dialog in Application.OpenForms){
-     if(dialog==owner||dialog.Controls.Find(control,true).Length==0)continue;
-     clock.Stop();handled=true;
-     try{work(dialog);}
-     catch(Exception ex){failure=ex;}
-     if(dialog.DialogResult==DialogResult.None)dialog.DialogResult=DialogResult.Cancel;
-     break;
+ static object Drive(Form owner,string control,Action<Form> work,Func<object> show){
+  Exception failure=null;bool handled=false;
+  var expires=DateTime.UtcNow.AddSeconds(40);
+  using var clock=new Timer{Interval=60};
+  clock.Tick+=delegate{
+   var dialogs=Application.OpenForms.Cast<Form>().Where(form=>form!=owner).ToArray();
+   if(DateTime.UtcNow>=expires){
+    failure??=new TimeoutException(control);
+    clock.Stop();
+    foreach(var dialog in dialogs.Reverse())dialog.DialogResult=DialogResult.Cancel;
+    return;
+   }
+   if(handled)return;
+   foreach(var dialog in dialogs){
+    if(dialog.Controls.Find(control,true).Length==0)continue;
+    handled=true;
+    try{work(dialog);}
+    catch(Exception ex){failure=ex;}
+    if(dialog.DialogResult==DialogResult.None)dialog.DialogResult=DialogResult.Cancel;
+    break;
     }
-   };
-   clock.Start();
-   var result=show();
-   if(failure!=null)throw failure;
-   Check(handled,"scenario dialog opened for "+control);
-   return result;
-  }
+  };
+  clock.Start();
+  var result=show();
+  clock.Stop();
+  if(failure!=null)throw failure;
+  Check(handled,"dialog opened for "+control);
+  return result;
  }
  static void SafetyZones(string dir){
   var label=LabelSettings.Default();label.HideBarcode=true;
@@ -1645,6 +1655,123 @@ class EditorRefinementTests {
  static object Call(object target,string name,params object[] args){return target.GetType().GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(target,args);}
  static void Sizing(){Check(LabelSettings.Default().DigitSize==12,"new caption 12pt");Check(LabelSettings.Default().Texts[0].AutoWidth,"startup text opts in");var old=ProjectXml.Decode<TextItem>("<TextItem><Text>Legacy</Text><Width>54</Width></TextItem>");Check(!old.AutoWidth&&old.Width==54,"legacy manual dimensions");var t=new TextItem{Text="Short",AutoWidth=true,X=3,Y=3};TextAutoLayout.Fit(t,60,45);double shortWidth=t.Width;Check(shortWidth<40,"short text content width");t.Text="Longer product name";TextAutoLayout.Fit(t,60,45);Check(t.Width>shortWidth&&t.Width<=54,"typing grows width");t.Text="A";TextAutoLayout.Fit(t,60,45);Check(t.Width<shortWidth,"deleting shrinks width");Check(ProjectXml.Clone(LabelSettings.Default()).Texts[0].AutoWidth,"auto width XML");}
  static void MoreSizing(){var offCenter=new TextItem{AutoWidth=true,Center=true,X=3,Y=3,Width=10,Text="Long off-center product title"};TextAutoLayout.Fit(offCenter,60,45);Check(offCenter.X>=2.999&&offCenter.Width<=10.001,"off-center text grows within available width");var s=LabelSettings.Default();double center=s.Texts[0].X+s.Texts[0].Width/2;s.Texts[0].Text="A";TextAutoLayout.Apply(s);Check(Math.Abs(center-s.Texts[0].X-s.Texts[0].Width/2)<.001,"center anchor retained");s.Texts[0].Text="Žltý čaj\r\nNový riadok";TextAutoLayout.Apply(s);Check(s.Texts[0].Height>6&&s.Texts[0].Width<54,"Unicode multiline fit");double first=s.Texts[0].Width;TextAutoLayout.Apply(s);Check(Math.Abs(first-s.Texts[0].Width)<.0001,"auto layout idempotent");s.Texts[0].Text="{serial}";s.Variables.Add(new VariableField{Name="serial",Type="Fixed",FixedValue="Long batch product name"});var row=BatchData.Record(s,new string[0],new System.Collections.Generic.List<ColumnBinding>(),-1,0,1,DateTime.Today);Check(row.Error==null&&row.Label.Texts[0].Text=="Long batch product name","batch expands automatic text");var expected=ProjectXml.Decode<TextItem>(ProjectXml.Encode(s.Texts[0]));expected.Text="Long batch product name";TextAutoLayout.Fit(expected,60,45);Check(Math.Abs(row.Label.Texts[0].Width-expected.Width)<.001,"batch geometry fits expanded content");var manual=new TextItem{Text="Fixed",X=3,Y=3,Width=40,Height=8};TextAutoLayout.Fit(manual,60,45);Check(manual.Width==40&&manual.Height==8,"manual fields remain untouched");foreach(double width in new[]{10d,20,30,40,60}){var startup=StartupLayout.Create(new StartupProfile{Width=width,Height=45});Check(startup.DigitSize>=10,"small label caption floor "+width);Engine.Validate(startup);}var old=ProjectXml.Decode<LabelSettings>("<LabelSettings><DigitSize>5.5</DigitSize></LabelSettings>");Check(old.DigitSize==5.5,"saved caption size preserved");Check(ProjectXml.Decode<LabelSettings>("<LabelSettings/>").DigitSize==8,"legacy absent caption unchanged");}
+ static void NamedTextStyles(string dir){
+  var template=LabelSettings.Default();
+  template.HideBarcode=true;
+  template.Texts.Clear();
+  template.Texts.Add(new TextItem{Text="Item {lot}",X=3,Y=3,Width=35,Height=9,Size=9});
+  template.Texts.Add(new TextItem{Text="Short",X=3,Y=15,Width=35,Height=7,Size=9,Bold=true});
+  template.Texts.Add(new TextItem{Text="Plain",X=3,Y=25,Width=35,Height=7,Size=9});
+  StyledText.Toggle(template.Texts[0],0,4,TextEmphasis.Bold);
+  StyledText.Toggle(template.Texts[0],5,5,TextEmphasis.Italic);
+  template.Variables.Add(new VariableField{Name="lot",Type="Fixed",FixedValue="AB123"});
+  var style=new NamedTextStyle{Name="Product",FontName="Arial",Size=14,MinimumFitSize=8,Center=true};
+  template.NamedTextStyles.Add(style);
+  NamedTextStyle.Assign(template,new[]{0,1,-1},style.Id);
+  template.QuickPrintFields.Add(1);
+  var file=Path.Combine(dir,"named-style.ean.xml");
+  Engine.Save(file,template);
+  template=Engine.Load(file);
+  Check(template.NamedTextStyles.Single().Id==style.Id&&template.Texts[0].Size==14&&template.Texts[0].Center&&
+   template.Texts[0].MinimumFitSize==8&&template.Texts[1].Bold&&template.Texts[2].Size==9,
+   "named styles persist and apply to multiple text fields while preserving local emphasis");
+  template.NamedTextStyles[0].Size=16;
+  var day=new DateTime(2026,12,3);
+  var quick=QuickPrint.Prepare(template,null,day);
+  var batch=BatchData.Record(template,Array.Empty<string>(),new(),-1,0,3,day);
+  Check(quick.CanPrint&&batch.Error==null&&quick.Label.Texts[0].Size==16&&batch.Label.Texts[1].Size==16&&
+   quick.Label.Texts[0].Text=="Item AB123"&&StyledText.At(quick.Label.Texts[0],0)==TextEmphasis.Bold&&
+   StyledText.At(batch.Label.Texts[0],5)==TextEmphasis.Italic,
+   "quick and batch print apply changed typography to resolved text with bold and italic spans");
+  var longSample=new LabelScenario{Name="Long text",Values=new(){new(){Element=1,Value=string.Concat(Enumerable.Repeat("Very long product name ",12))}}};
+  template.Scenarios.Add(longSample);
+  var scenario=QuickPrint.PrepareScenario(template,longSample,day);
+  Check(scenario.SourceIssues().Exists(issue=>issue.Element==1&&issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),
+   "a scenario identifies the field that still overflows after applying the named style");
+  using var scene=VectorArt.Build(quick.Label);
+  var plan=quick.CreatePlan(1);
+  var pdf=Path.Combine(dir,"named-style.pdf");
+  var zpl=Path.Combine(dir,"named-style.zpl");
+  JobOutput.Export(pdf,"pdf",plan,203.2);
+  JobOutput.Export(zpl,"zpl",plan,203.2);
+  var path=VectorArt.PathData(scene.Shapes.First(item=>item.Element==0).Path,false);
+  Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(pdf)).Contains(path),
+   "PDF exports the same named-style outline as the preview");
+  using var raster=JobOutput.Raster(scene,203.2);
+  using var zebra=ZplImport.Render(File.ReadAllText(zpl),203.2,template.Width,template.Height,out _);
+  Check(Engine.Packed(raster,true).SequenceEqual(Engine.Packed(zebra,true)),"ZPL renders the same styled artwork dots");
+  NamedTextStyle.Assign(template,new[]{0},null);
+  Check(template.Texts[0].Size==16&&StyledText.At(template.Texts[0],5)==TextEmphasis.Italic,
+   "detaching keeps effective typography and inline emphasis");
+ }
+
+ static void NamedStyleEditor(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"named-style-studio.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);owner.Show();
+  var template=LabelSettings.Default();template.HideBarcode=true;template.Texts.Clear();
+  template.Texts.Add(new TextItem{Text="Heading",X=3,Y=3,Width=36,Height=9,Size=10,AutoWidth=true});
+  template.Texts.Add(new TextItem{Text="Description",X=3,Y=15,Width=27,Height=7,Size=10});
+  template.Texts.Add(new TextItem{Text="Locked",X=3,Y=27,Width=25,Height=8,Size=10});
+  Elements.Meta(template,2).Locked=true;
+  StyledText.Toggle(template.Texts[0],0,4,TextEmphasis.Bold|TextEmphasis.Italic);
+  template.QuickPrintFields.Add(1);
+  template.Scenarios.Add(new LabelScenario{Name="Long input",Values=new(){new(){Element=1,
+   Value=string.Concat(Enumerable.Repeat("Long description ",15))}}});
+  Call(owner,"Apply",template);Call(owner,"ResetHistory",true);
+  var preview=F<PreviewPanel>(owner,"preview");
+  preview.SelectMany(new[]{0,1,2},true);
+  Control Find(Form dialog,string name)=>dialog.Controls.Find(name,true)[0];
+  Drive(owner,"namedTextStyles",manager=>{
+   Drive(owner,"namedTextStyleName",edit=>{
+    Find(edit,"namedTextStyleName").Text="Product style";
+    ((NumericUpDown)Find(edit,"namedTextStyleSize")).Value=18;
+    ((CheckBox)Find(edit,"namedTextStyleFit")).Checked=true;
+    ((NumericUpDown)Find(edit,"namedTextStyleMinimum")).Value=9;
+    edit.AcceptButton.PerformClick();
+   },()=>{((Button)Find(manager,"addNamedTextStyle")).PerformClick();return null;});
+   ((Button)Find(manager,"assignNamedTextStyle")).PerformClick();
+   manager.AcceptButton.PerformClick();
+  },()=>{((Button)Find(owner,"multiTextStyles")).PerformClick();return null;});
+  var current=(LabelSettings)Call(owner,"Read");
+  Check(current.NamedTextStyles.Count==1&&current.Texts[0].Size==18&&current.Texts[1].Size==18&&current.Texts[2].Size==10&&
+   NamedTextStyle.ForField(current,2)==null&&preview.Selection.Count==3&&current.Texts[0].AutoWidth&&
+   StyledText.At(current.Texts[0],0)==(TextEmphasis.Bold|TextEmphasis.Italic),
+   "actual editor assigns a created style to selected unlocked texts and keeps mixed formatting");
+  preview.SelectElement(0);
+  Check(!F<ComboBox>(owner,"inspectFont").Enabled&&!F<CheckBox>(owner,"inspectFixedFit").Enabled,
+   "the inspector prevents accidental local overrides of inherited typography");
+  var transformFields=BindingFlags.Instance|BindingFlags.NonPublic;
+  var original=typeof(PreviewPanel).GetField("original",transformFields);
+  var handle=typeof(PreviewPanel).GetField("handle",transformFields);
+  var corner=preview.Element(0);
+  original.SetValue(preview,corner);
+  handle.SetValue(preview,4);
+  var resized=(ElementEdit)Call(preview,"Transform",10d,10d);
+  original.SetValue(preview,null);
+  handle.SetValue(preview,-1);
+  Check(resized.Width>corner.Width&&resized.Font==corner.Font,"corner sizing changes the linked field frame independently of font size");
+  Drive(owner,"namedTextStyles",manager=>{
+   Drive(owner,"namedTextStyleName",edit=>{
+    ((NumericUpDown)Find(edit,"namedTextStyleSize")).Value=20;
+    edit.AcceptButton.PerformClick();
+   },()=>{((Button)Find(manager,"editNamedTextStyle")).PerformClick();return null;});
+   Drive(owner,"scenarioFindings",report=>{
+    var findings=(ListBox)Find(report,"scenarioFindings");
+    int warning=Enumerable.Range(0,findings.Items.Count).First(index=>
+     findings.Items[index].ToString().Contains(Loc.T("Text sa nezmestí do poľa")));
+    findings.SelectedIndex=warning;
+    report.AcceptButton.PerformClick();
+   },()=>{((Button)Find(manager,"checkNamedStyleScenarios")).PerformClick();return null;});
+  },()=>{((Button)Find(owner,"editTextStyles")).PerformClick();return null;});
+  current=(LabelSettings)Call(owner,"Read");
+  Check(current.NamedTextStyles[0].Size==20&&current.Texts[0].Size==20&&current.Texts[1].Size==20&&
+   ((ComboBox)Find(owner,"canvasScenario")).SelectedIndex==1&&preview.SelectedIndex==1&&preview.ProblemElements.Contains(1),
+   "checking the draft style on scenarios applies on confirmation and navigates to the original overflowing text");
+  Call(owner,"StepHistory",false);
+  Check(((LabelSettings)Call(owner,"Read")).NamedTextStyles[0].Size==18,"undo restores the definition and both linked fields");
+  Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
+
  static void StyledField(string dir){
   var label=LabelSettings.Default();label.HideBarcode=true;label.Texts.Clear();
   var field=new TextItem{Text="Šarža: {lot} / {lot}",X=3,Y=5,Width=24,Height=9,Size=16,MinimumFitSize=6};
@@ -1896,5 +2023,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

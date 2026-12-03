@@ -87,7 +87,13 @@ namespace EanEtikety {
   public static LabelSettings Resolve(LabelSettings template,DateTime instant){
    template=template?.WithoutEditorReference();
    Engine.ValidateDraft(template);
-   if(template.Variables.Count==0&&!HasDynamicArtwork(template)){var copy=CloneForPreparation(template);BatchReferences.Strip(copy);Engine.Validate(copy);return copy;}
+   if(template.Variables.Count==0&&!HasDynamicArtwork(template)){
+    var copy=CloneForPreparation(template);
+    BatchReferences.Strip(copy);
+    if(copy.NamedTextStyles.Count>0)TextAutoLayout.Apply(copy);
+    Engine.Validate(copy);
+    return copy;
+   }
    var record=BatchData.Record(template,new string[0],new List<ColumnBinding>(),-1,0,1,instant);
    if(record.Error!=null)throw new InvalidOperationException(record.Error);
    BatchReferences.Strip(record.Label);

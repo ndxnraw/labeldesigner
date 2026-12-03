@@ -1412,6 +1412,18 @@ Prázdne bunky sa preskočia.	Blank cells are skipped.	Prázdné buňky se přes
 Kód „{0}“ v katalógu chýba.	Code “{0}” is missing from the catalog.	Kód „{0}“ v katalogu chybí.	A(z) „{0}” kód hiányzik a katalógusból.
 Vo vybraných stĺpcoch nie sú žiadne zmeny.	There are no changes in the selected columns.	Ve vybraných sloupcích nejsou žádné změny.	A kiválasztott oszlopokban nincs változás.
 Zmenené položky: {0}	Changed items: {0}	Změněné položky: {0}	Módosított tételek: {0}
+Textové štýly…	Text styles…	Textové styly…	Szövegstílusok…
+Textový štýl	Text style	Textový styl	Szövegstílus
+Vlastné formátovanie	Direct formatting	Vlastní formátování	Közvetlen formázás
+Názov štýlu	Style name	Název stylu	Stílus neve
+Zarovnanie	Alignment	Zarovnání	Igazítás
+Priradiť k výberu	Assign to selection	Přiřadit k výběru	Hozzárendelés a kijelöléshez
+Odpojiť štýl	Detach style	Odpojit styl	Stílus leválasztása
+Vybrané odomknuté texty · {0}	Selected unlocked text fields · {0}	Vybrané odemčené texty · {0}	Kijelölt feloldott szövegmezők · {0}
+Texty s týmto štýlom · {0}	Text fields using this style · {0}	Texty s tímto stylem · {0}	Ezt a stílust használó szövegmezők · {0}
+Použiť štýly a prejsť v editore	Apply styles and go to editor	Použít styly a přejít v editoru	Stílusok alkalmazása és ugrás a szerkesztőbe
+Neplatný textový štýl alebo jeho priradenie.	Invalid text style or style assignment.	Neplatný textový styl nebo jeho přiřazení.	Érvénytelen szövegstílus vagy hozzárendelés.
+Textový štýl s týmto názvom už existuje.	A text style with this name already exists.	Textový styl s tímto názvem již existuje.	Már létezik ilyen nevű szövegstílus.
 Ukážka položky	Sample item	Ukázka položky	Mintatétel
 Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
 Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete

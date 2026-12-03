@@ -302,6 +302,18 @@ Dosadená hodnota použije štýl na začiatku zástupného textu. Pri mapovaní
 stĺpca na celé textové pole hodnota preberie štýl jeho prvého znaku.
 Zalamovanie a prispôsobenie písma počítajú s oboma štýlmi spoločne.
 
+POMENOVANÉ TEXTOVÉ ŠTÝLY
+Označte jeden alebo viac textov a vo Vlastnostiach otvorte Textové štýly….
+Štýly môžete spravovať aj cez Projekt → Textové štýly…. Pridajte pomenovaný
+štýl s písmom, veľkosťou, zarovnaním a prípadným minimom pri zmenšovaní.
+Priradiť k výberu pripojí štýl k označeným odomknutým textom. Úpravou
+definície sa upravia všetky priradené texty. Tučné písmo a kurzívu možno
+ďalej upravovať v jednotlivých poliach.
+
+Skontrolovať všetky scenáre vyhodnotí rozpracované zmeny štýlov. Z výsledku
+možno zmeny použiť a prejsť na dotknuté pole v editore. Štýly sa ukladajú
+v projekte alebo šablóne a sú dostupné offline.
+
 PRISPÔSOBENIE TEXTU PEVNÉMU POĽU
 Označte text a vo Vlastnostiach zapnite Prispôsobiť text pevnému poľu.
 Nastavte šírku, výšku, požadovanú veľkosť písma a Minimálne písmo (pt).

@@ -139,6 +139,17 @@ Názov produktu je naďalej Pre-release.
 - **Formátovanie častí textu** umožňuje použiť tučné písmo a kurzívu v jednom
   poli. Hodnoty premenných preberajú štýl zástupného textu a všetky štýly sa
   spoločne zalamujú aj prispôsobujú pevnej ploche.
+- **Pomenované textové štýly** otvoríte v ponuke **Projekt → Textové štýly…**
+  alebo v paneli vlastností výberu. Štýl určuje písmo, veľkosť, zarovnanie
+  vľavo alebo na stred a voliteľné minimum písma pri prispôsobení poľu.
+  Príkaz **Priradiť k výberu** ho použije na označené odomknuté textové
+  polia. Zmena štýlu sa použije vo všetkých priradených poliach. Tučné
+  písmo a kurzíva v častiach textu sa použijú spolu so štýlom.
+  Ovládanie **Skontrolovať všetky scenáre** vyhodnotí aj rozpracované
+  zmeny štýlov. Z výsledku môžete zmeny potvrdiť a prejsť na dotknuté pole.
+  Štýly sa ukladajú v projekte alebo šablóne a fungujú offline. Pri
+  odpojení štýlu, kopírovaní poľa a uložení do bloku sa použije jeho
+  aktuálne formátovanie priamo v poli.
 - **Uvoľnenie miesta po aktualizáciách** odstráni overené staršie spravované
   zostavy. Aktívna verzia a možnosť návratu zostávajú dostupné.
 - **Prispôsobenie textu pevnému poľu** zalomí text a podľa potreby zmenší

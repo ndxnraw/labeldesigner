@@ -79,6 +79,7 @@ public class ElementMeta {
  public LabelDataFormat DataFormat;
  public FieldCalculation Calculation;
  public NamedInputBinding InputBinding;
+ public string TextStyleId;
  public bool ShouldSerializeTranslations()=>Translations?.Count>0;
  [XmlIgnore]public int? SourceIndex;
 }

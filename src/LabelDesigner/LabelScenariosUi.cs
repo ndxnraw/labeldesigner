@@ -166,7 +166,7 @@ namespace EanEtikety {
    return results;
   }
 
-  ScenarioFinding ShowScenarioFindings(Form owner,LabelSettings template,List<ScenarioFinding> findings){
+  ScenarioFinding ShowScenarioFindings(Form owner,LabelSettings template,List<ScenarioFinding> findings,string navigateLabel="Prejsť v editore"){
    using var window=FeatureForm("Kontrola testovacích scenárov",840,480);
    var root=Rows();window.Controls.Add(root);
    int problems=findings.FindAll(item=>item.Issue!=null).Count;
@@ -176,7 +176,7 @@ namespace EanEtikety {
    list.Items.AddRange(findings.ToArray());
    ManagementLayout.AddRow(root,list,SizeType.Percent);
    ScenarioFinding selected=null;
-   var go=Btn(Loc.T("Prejsť v editore"),delegate{
+   var go=Btn(Loc.T(navigateLabel),delegate{
     if(list.SelectedItem is not ScenarioFinding item||item.Issue==null)return;
     selected=item;window.DialogResult=DialogResult.OK;
    });

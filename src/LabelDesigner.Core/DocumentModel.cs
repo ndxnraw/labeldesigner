@@ -12,6 +12,7 @@ public class TextItem {
  public double X {get;set;} public double Y {get;set;}
  public double Width {get;set;} public double Height {get;set;}
  public double Size {get;set;} public bool Bold {get;set;} public bool Center {get;set;}
+ internal TextItem Copy()=>(TextItem)MemberwiseClone();
  public TextItem(){FontName="Arial";Text="";Width=54;Height=6;Size=11;}
 }
 public class LabelSettings {
@@ -23,6 +24,8 @@ public class LabelSettings {
  public bool ShouldSerializeVerticalStacks()=>VerticalStacks?.Count>0;
  internal List<LabelIssue> StackIssues;
  public List<LabelScenario> Scenarios=new();
+ public List<NamedTextStyle> NamedTextStyles=new();
+ public bool ShouldSerializeNamedTextStyles()=>NamedTextStyles?.Count>0;
  public List<TemplateInput> Inputs=new();
  public ProductCatalog Catalog;
  public SharedCatalogLink CatalogLink;

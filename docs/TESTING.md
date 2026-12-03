@@ -174,6 +174,12 @@ group copying, missing data sources, fixed geometry, conditional artwork in
 the editor, quick print, batches, preflight and PDF/SVG/Word/ZPL output. It
 also verifies that toolbar icons preserve accessible command names.
 
+`EditorRefinementTests` checks that named text styles survive project reload
+and apply to selected unlocked fields in the editor. It exercises scenario
+review and navigation before saving, undo, retained bold and italic spans,
+quick print and batch preparation, a matching outline in PDF, and matching
+raster dots in ZPL.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

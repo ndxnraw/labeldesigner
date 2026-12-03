@@ -41,6 +41,7 @@ public static class Engine {
   if(s==null||s.Layout==null||s.Variables==null||s.Metadata==null||s.Batch==null||s.Batch.Bindings==null||s.ApplicationIdentifiers==null)throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));
   s.EditorReference?.ValidateSettings();
   s.Safety?.Validate();
+  NamedTextStyle.Validate(s);
   if(draft){LabelScenario.Validate(s.Scenarios);TemplateInput.ValidateAll(s.Inputs);s.CatalogLink?.Validate(s.Inputs);}
   if((s.Unit!="mm"&&s.Unit!="cm")||Array.IndexOf(MoreBarcodes.Kinds,s.Kind)<0||!DraftText(s.Ean,4000))throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));
   if(s.Variables.Count>256||s.Metadata.Count>1000||s.Batch.Bindings.Count>256||s.ApplicationIdentifiers.Count>100)throw new InvalidDataException(Loc.T("Príliš veľa údajov"));
@@ -117,7 +118,7 @@ public static class Engine {
   using(var bmp=new Bitmap(1,1))using(var g=Graphics.FromImage(bmp)){
    double k=s.Dpi/25.4;g.TextRenderingHint=TextRenderingHint.SingleBitPerPixelGridFit;
    if(!s.HideBarcode&&s.Digits&&!CaptionFits(g,s))w.Add(Loc.T("Popis kódu je príliš široký a bude orezaný. Zmenšite jeho písmo alebo zväčšite kód."));
-   foreach(var t in s.Texts){if(t.Text.Length==0)continue;using(var ff=VectorArt.Family(t.FontName))if(!string.Equals(ff.Name,t.FontName,StringComparison.OrdinalIgnoreCase))w.Add("Font "+t.FontName+Loc.T(" nie je dostupný. Použije sa Arial."));
+   for(int index=0;index<s.Texts.Count;index++){var t=NamedTextStyle.EffectiveText(s,index);if(t.Text.Length==0)continue;using(var ff=VectorArt.Family(t.FontName))if(!string.Equals(ff.Name,t.FontName,StringComparison.OrdinalIgnoreCase))w.Add("Font "+t.FontName+Loc.T(" nie je dostupný. Použije sa Arial."));
     if(bar.IntersectsWith(new RectangleF((float)t.X,(float)t.Y,(float)t.Width,(float)t.Height)))w.Add(Loc.T("Textové pole zasahuje do oblasti kódu: ")+t.Text);
     using(var family=VectorArt.Family(t.FontName))using(var f=new Font(family,(float)(t.Size*s.Dpi/72),VectorArt.Style(family,t.Bold),GraphicsUnit.Pixel))using(var fmt=TextFormat(t)){
      var z=g.MeasureString(t.Text,f,(int)Math.Max(1,t.Width*k),fmt);if(z.Height>t.Height*k+1)w.Add(Loc.T("Text sa nezmestí do výšky poľa: ")+t.Text);
@@ -155,6 +156,6 @@ public static class Engine {
  }
  public static void Save(string file,LabelSettings s){ValidateDraft(s);s.EditorReference?.ValidateImage();s.Catalog?.Validate();string backup=null;if(File.Exists(file)){try{Load(file);backup=file+".bak";}catch(IOException){throw;}catch(UnauthorizedAccessException){throw;}catch{ /* Keep an existing backup when the overwritten file is damaged. */ }}ProjectXml.Save(file,s,backup);}
  public static LabelSettings Load(string file){using(var stream=File.OpenRead(file))return Load(stream);}
- public static LabelSettings Load(Stream stream){using(var r=XmlReader.Create(stream,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=64000000})){var s=(LabelSettings)new XmlSerializer(typeof(LabelSettings)).Deserialize(r);ValidateDraft(s);s.EditorReference?.ValidateImage();s.Catalog?.Validate();return s;}}
+ public static LabelSettings Load(Stream stream){using(var r=XmlReader.Create(stream,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=64000000})){var s=(LabelSettings)new XmlSerializer(typeof(LabelSettings)).Deserialize(r);ValidateDraft(s);s.EditorReference?.ValidateImage();s.Catalog?.Validate();NamedTextStyle.Apply(s);return s;}}
 }
 }
