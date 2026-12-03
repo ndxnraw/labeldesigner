@@ -122,6 +122,11 @@ Catalog-first quick print tests save settings from the catalog library, search
 by padded code and name, verify preset routing and manual fallback, and check
 prefilled inputs, required values, quantities and the real print panel handoff.
 
+Multi-item catalog print tests verify independent values and quantities for the
+same code, incomplete input review with row preview, profile snapshot grouping,
+and the grouped print dialog. A simulated submission verifies closing guards and
+keeps sent rows out of the remaining jobs without a physical printer.
+
 `EditorRefinementTests` verifies named inputs, their type and required
 validation, stable identity in presets and formulas, scenario overrides,
 typed XLSX dates, CSV/XLSX source diagnostics, and reusable blocks.

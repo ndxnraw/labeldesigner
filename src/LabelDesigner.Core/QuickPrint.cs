@@ -19,9 +19,13 @@ namespace EanEtikety {
   });
 
   public OutputPlan CreatePlan(int quantity) {
+   return OutputPlan.Create(new List<BatchRecord>{CreateRecord(quantity,0,null)},Label,instant);
+  }
+
+  public BatchRecord CreateRecord(int quantity,int row,BatchTemplateFormat media) {
    if (!CanPrint) throw new InvalidOperationException(Loc.T("Opravte údaje pred tlačou."));
    if (quantity < 1 || quantity > OutputPlan.MaxLabels) throw new ArgumentOutOfRangeException("quantity");
-   return OutputPlan.Create(new List<BatchRecord> { new BatchRecord { Label = Label, Count = quantity, PreparedAt = instant } },Label,instant);
+   return new BatchRecord{Row=row,Label=Label,Count=quantity,PreparedAt=instant,Template=media};
   }
  }
 

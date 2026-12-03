@@ -16,6 +16,14 @@ Názov produktu je naďalej Pre-release.
 
 ## Nové možnosti
 
+- **Tlač viacerých položiek** v ponuke **Projekt → Tlač viacerých položiek…**
+  pripraví dočasný zoznam zo zdieľaného katalógu. Každý riadok má vlastné
+  údaje a počet etikiet. Rovnaký kód môžete pridať pre odlišné šarže.
+  Kliknutím na riadok sa zobrazí jeho etiketa a výsledok kontroly.
+  Tlačidlo **Náhľad a úprava…** otvorí údaje vybraného riadka.
+  **Tlačiť podľa média…** rozdelí pripravené položky na úlohy s vlastným
+  potvrdením. Po prijatí úlohy tlačovým systémom sa jej riadky označia
+  ako odoslané. Zoznam platí, kým je jeho okno otvorené.
 - **Tlač z katalógu** v ponuke **Projekt → Tlač z katalógu…** vyhľadá
   položku podľa celého alebo čiastočného kódu a podľa názvu. V **Knižnici
   katalógov → Pravidlá tlače z katalógu…** priraďte stĺpec katalógu k

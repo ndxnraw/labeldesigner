@@ -70,7 +70,7 @@ namespace EanEtikety {
      var root=Rows();dialog.Controls.Add(root);
      ManagementLayout.AddRow(root,Description("Priraďte hodnoty zo stĺpca k šablónam. Môžete priradiť aj uložený profil média."));
      if(ActivePreset!=null)ManagementLayout.AddRow(root,Description("Ak chcete zmeniť uloženú predvoľbu, uložte do nej aktuálne mapovanie."));
-     var grid=RouteGrid("batchTemplateRuleGrid",false);
+     var grid=RouteGrid("batchTemplateRuleGrid");
      var value=new DataGridViewTextBoxColumn{Name="value",HeaderText=Loc.T("Hodnota zo stĺpca"),MaxInputLength=160};
      var template=new DataGridViewComboBoxColumn{Name="template",HeaderText=Loc.T("Šablóna")};
      template.Items.AddRange(templates.ToArray());
@@ -120,44 +120,20 @@ namespace EanEtikety {
    void ShowMediaJobs(bool printing){
     var records=SelectedRecords();
     if(!owner.RunWork(window,"plan-media-jobs","Pripravujem tlačovú úlohu…",()=>BatchProcessing.PlanByMedia(records),out var jobs))return;
-    using var dialog=owner.FeatureForm("Úlohy podľa média",960,535);
-    var root=Rows();dialog.Controls.Add(root);
-    ManagementLayout.AddRow(root,Description(printing?"Otvorte náhľad vybranej úlohy a pred tlačou skontrolujte vložené médium.":
-     "Vyberte skupinu etikiet na export."));
-    var list=RouteGrid("batchMediaJobs",true);
-    foreach(string name in new[]{"Šablóny","Rozmery dokumentu","Profil média","Tlačiareň","Počet etikiet"})
-     list.Columns[list.Columns.Add(name,Loc.T(name))].SortMode=DataGridViewColumnSortMode.NotSortable;
-    foreach(var job in jobs){
-     list.Rows.Add(string.Join(", ",job.Templates),$"{job.Plan.Width:0.##} × {job.Plan.Height:0.##} mm",
-      job.Media.MediaProfile??Loc.T("Rozmery dokumentu"),job.Media.Printer??"–",job.Plan.Placements.Count);
-    }
-    ManagementLayout.AddRow(root,list,SizeType.Percent);
-    void Open(){
-     if(list.CurrentRow==null)return;
-     var job=jobs[list.CurrentRow.Index];
-     try{
-      if(printing){
-       reviewProfiles.TryGetValue(MediaKey(job.Media.Printer,job.Media.MediaProfile),out var profile);
-       using var preview=owner.CreateJobPrintWindow(job.Media.Format,job.Plan,NavigateMediaIssue,routedMedia:true,mediaProfile:profile);
-       preview.ShowDialog(dialog);
-      }else owner.ExportJob(job.Plan,job.Media.Format.Dpi,null,dialog,NavigateMediaIssue);
-     }catch(Exception error){owner.Error(error);}
-    }
-    void NavigateMediaIssue(LabelIssue issue){dialog.Close();NavigateIssue(issue);}
-    var actions=new UiMessageBox.ActionRow();
-    var open=owner.Btn(Loc.T(printing?"Otvoriť náhľad tlače":"Exportovať vybranú skupinu…"),Open,printing?HeaderIcon.Print:HeaderIcon.Export);
-    open.Name="openBatchMediaJob";
-    var close=owner.Btn(Loc.T("Zavrieť"),dialog.Close);
-    actions.AddAction(open);actions.AddAction(close);ManagementLayout.AddRow(root,actions);
-    list.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs args){if(args.RowIndex>=0)Open();};
-    dialog.AcceptButton=open;dialog.CancelButton=close;
-    owner.ApplyColors(dialog);dialog.ShowDialog(window);
+    owner.ShowMediaJobList(window,jobs,printing,(dialog,job,repair)=>{
+     if(printing){
+      reviewProfiles.TryGetValue(MediaKey(job.Media.Printer,job.Media.MediaProfile),out var profile);
+      using var preview=owner.CreateJobPrintWindow(job.Media.Format,job.Plan,repair,routedMedia:true,mediaProfile:profile);
+      preview.ShowDialog(dialog);
+     }else owner.ExportJob(job.Plan,job.Media.Format.Dpi,null,dialog,repair);
+     return false;
+    },NavigateIssue);
    }
 
-   static DataGridView RouteGrid(string name,bool readOnly)=>new(){
-    Name=name,AccessibleName=Loc.T(readOnly?"Úlohy podľa média":"Pravidlá výberu šablóny…"),ReadOnly=readOnly,
+   static DataGridView RouteGrid(string name)=>new(){
+    Name=name,AccessibleName=Loc.T("Pravidlá výberu šablóny…"),
     AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToOrderColumns=false,MultiSelect=false,
-    RowHeadersVisible=false,SelectionMode=readOnly?DataGridViewSelectionMode.FullRowSelect:DataGridViewSelectionMode.CellSelect,
+    RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.CellSelect,
     AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill
    };
   }

@@ -1,5 +1,28 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void CatalogSessionPlans(){
+  var template=LabelSettings.Default();template.Kind=128;
+  var lot=new TemplateInput{Name="Lot",Required=true};
+  template.Inputs.Add(lot);
+  Elements.Meta(template,0).InputBinding=new NamedInputBinding{InputId=lot.Id};
+  var instant=new DateTime(2026,12,1,11,45,0);
+  QuickPrintDraft Draft(string value)=>QuickPrint.Prepare(template,null,instant,null,
+   new Dictionary<string,TemplateInputValue>{{lot.Id,new TemplateInputValue(value)}});
+  BatchRecord Row(int id,int count,string value,string mediaSnapshot){
+   var draft=Draft(value);
+   var media=new BatchTemplateFormat("Carton","Zebra","Blue",draft.Label){MediaSnapshot=mediaSnapshot};
+   return draft.CreateRecord(count,id,media);
+  }
+  var jobs=BatchProcessing.PlanByMedia(new(){Row(4,2,"A","v1"),Row(7,3,"B","v1"),Row(8,1,"C","v2")});
+  Check(jobs.Count==2&&jobs[0].Plan.Placements.Count==5&&jobs[1].Plan.Placements.Count==1&&
+   jobs[0].Plan.Placements[0].Record==4&&jobs[0].Plan.Placements[2].Record==7&&
+   jobs[0].Plan.Placements[0].Label.Texts[0].Text=="A"&&jobs[0].Plan.Placements[2].Label.Texts[0].Text=="B"&&
+   jobs[0].Plan.PreparedAt==instant,"manual entries keep per-item quantities and data, and different snapshots of one media profile are separated");
+  bool invalid=false;
+  try{Row(10,1,"","v1");}catch(InvalidOperationException){invalid=true;}
+  Check(invalid,"incomplete catalog entries cannot enter output planning");
+ }
+
  static void CatalogFirstQuickPrint(string dir){
   var source=BatchData.CsvText("SKU;Name;Kind;Barcode\r\n000123;Červená etiketa;kartón;000007\r\n123;Iná etiketa;neznámy;000099",';');
   var catalog=SharedCatalog.Import(source,true,0,1,"Product stock","stock.csv").Catalog;
@@ -146,7 +169,135 @@ class BatchImportTests {
   }
   RunPicker(false);
   RunPicker(true);
+  CatalogSessionUi(main,lot);
   main.Close();
+ }
+
+ static void CatalogSessionUi(MainForm main,string lot){
+  const System.Reflection.BindingFlags members=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  object Call(object owner,string name,params object[] args)=>owner.GetType().GetMethod(name,members).Invoke(owner,args);
+  T Field<T>(object owner,string name)=>(T)owner.GetType().GetField(name,members).GetValue(owner);
+  T Control<T>(Form form,string name) where T:System.Windows.Forms.Control=>(T)form.Controls.Find(name,true)[0];
+  Form Find(string name){foreach(Form form in Application.OpenForms)if(form.Controls.Find(name,true).Length==1)return form;return null;}
+  int step=0;
+  bool repaired=false;
+  var expires=DateTime.UtcNow.AddSeconds(100);
+  Exception failure=null;
+  using var timer=new Timer{Interval=80};
+  timer.Tick+=delegate{
+   try{
+    if(DateTime.UtcNow>expires)throw new Exception("catalog session timed out at step "+step);
+    var session=Find("catalogSessionRows");
+    if(session==null)return;
+    var rows=Control<DataGridView>(session,"catalogSessionRows");
+    var add=Control<Button>(session,"addCatalogSessionItem");
+    var edit=Control<Button>(session,"editCatalogSessionItem");
+    var print=Control<Button>(session,"printCatalogSession");
+    var picker=Find("quickPrintSharedCatalog");
+    var editor=Find("saveCatalogSessionItem");
+    var chooser=Find("catalogPrintManualTemplate");
+    var groups=Find("catalogSessionMediaJobs");
+    bool saveReady=editor!=null&&Control<Button>(editor,"saveCatalogSessionItem").Enabled;
+    void Pick(string code,int next){
+     Control<TextBox>(picker,"catalogSearch").Text=code;
+     step=next;Control<Button>(picker,"useCatalogItem").PerformClick();
+    }
+    void Fill(string value,string quantity,int next){
+     Control<TextBox>(editor,"quickPrintInput"+lot).Text=value;
+     Control<TextBox>(editor,"quickPrintQuantity").Text=quantity;
+     step=next;
+    }
+    void Save(int next){step=next;Control<Button>(editor,"saveCatalogSessionItem").PerformClick();}
+    if(step==0){step=1;add.PerformClick();}
+    else if(step==1&&picker!=null)Pick("000123",2);
+    else if(step==2&&saveReady){Control<TextBox>(editor,"quickPrintQuantity").Text="0";Save(3);}
+    else if(step==3&&rows.RowCount==1&&Control<PictureBox>(session,"catalogSessionPreview").Image!=null){
+     Check(!print.Enabled&&Equals(rows.Rows[0].Cells[5].Value,Loc.T("Chyba"))&&
+      Control<TextBox>(session,"catalogSessionIssues").Text.Contains("Lot"),
+      "session lists a missing required value and invalid count alongside a selectable label preview");
+     step=4;edit.PerformClick();
+    }else if(step==4&&saveReady){
+     Check(Control<TextBox>(editor,"quickPrintQuantity").Text=="0","review opens the same row and restores its unfinished quantity");
+     Fill("LOT-A","2",5);
+    }else if(step==5&&saveReady)Save(6);
+    else if(step==6&&print.Enabled){step=7;add.PerformClick();}
+    else if(step==7&&picker!=null)Pick("000123",8);
+    else if(step==8&&saveReady)Fill("LOT-B","3",9);
+    else if(step==9&&saveReady)Save(10);
+    else if(step==10&&rows.RowCount==2){step=11;add.PerformClick();}
+    else if(step==11&&picker!=null)Pick("123",12);
+    else if(step==12&&chooser!=null){
+     Control<ComboBox>(chooser,"catalogPrintManualTemplate").SelectedIndex=0;
+     step=13;Control<Button>(chooser,"confirmCatalogPrintTemplate").PerformClick();
+    }else if(step==13&&saveReady)Fill("LOT-C","1",14);
+    else if(step==14&&saveReady)Save(15);
+    else if(step==15&&rows.RowCount==3&&print.Enabled){step=16;print.PerformClick();}
+    else if(step==16&&groups!=null&&Control<Button>(groups,"openCatalogMediaJob").Enabled){
+     var media=Control<DataGridView>(groups,"catalogSessionMediaJobs");
+     Check(media.Rows.Count==2&&Equals(media.Rows[0].Cells[4].Value,5)&&Equals(media.Rows[1].Cells[4].Value,1),
+      "real review groups repeated product rows, keeps independent quantities and separates document media");
+     step=17;Control<Button>(groups,"openCatalogMediaJob").PerformClick();
+    }else if(step==17){
+     foreach(Form form in Application.OpenForms){
+      if(form.Controls.Count!=1||form.Controls[0] is not PrintPanel panel)continue;
+      if(!repaired&&Field<bool>(panel,"busy"))break;
+      var plan=Field<OutputPlan>(panel,"outputPlan");
+      Check(plan.Placements.Count==5&&plan.Placements[0].Label.Texts[0].Text=="LOT-A"&&
+       plan.Placements[2].Label.Texts[0].Text=="LOT-B"&&plan.Placements[0].Record!=plan.Placements[2].Record,
+       "existing print panel gets both edits of the same SKU as distinct row identities");
+      if(!repaired){
+       step=171;
+       Call(panel,"GoToRepair",new LabelIssue{Record=plan.Placements[2].Record,Element=0,Message="Fixture issue"});
+       break;
+      }
+      panel.GetType().GetField("sending",members).SetValue(panel,true);
+      form.Close();
+      Check(form.Visible,"session print window stays open while a submission is being resolved");
+      panel.GetType().GetField("sending",members).SetValue(panel,false);
+      var type=typeof(PrintPanel).Assembly.GetType("EanEtikety.PrintResult",true);
+      using var result=(IDisposable)Activator.CreateInstance(type,true);
+      type.GetField("Sent").SetValue(result,true);
+      type.GetField("HistoryWarning").SetValue(result,"Print archive fixture warning");
+      step=175;Call(panel,"ApplyResult",result);
+      break;
+     }
+    }else if(step==171&&saveReady){
+     var input=Control<TextBox>(editor,"quickPrintInput"+lot);
+     Check(input.Text=="LOT-B"&&input.Focused,"a print issue linked only by source element opens and focuses the right named input in the right row");
+     repaired=true;step=172;editor.DialogResult=DialogResult.Cancel;
+    }else if(step==172&&groups==null&&editor==null&&print.Enabled){step=16;print.PerformClick();
+    }else if(step==175){
+     foreach(Form form in Application.OpenForms){
+      if(form.Text!=Loc.T("Tlačiť"))continue;
+      bool shown=false;
+      foreach(System.Windows.Forms.Control control in form.Controls)
+       if(control is TextBox&&control.Text=="Print archive fixture warning")shown=true;
+      Check(shown,"a submitted group shows its archive warning after closing the print preview");
+      step=18;form.DialogResult=DialogResult.OK;break;
+     }
+    }else if(step==18&&groups!=null){
+     var media=Control<DataGridView>(groups,"catalogSessionMediaJobs");
+     media.CurrentCell=media.Rows[0].Cells[0];
+     Check(Equals(media.Rows[0].Cells["status"].Value,Loc.T("Odoslané"))&&!Control<Button>(groups,"openCatalogMediaJob").Enabled,
+      "accepted groups are marked and cannot be submitted again from the selector");
+     step=19;groups.DialogResult=DialogResult.Cancel;
+    }else if(step==19&&groups==null&&print.Enabled&&Equals(rows.Rows[0].Cells[5].Value,Loc.T("Odoslané"))){
+     Check(Equals(rows.Rows[1].Cells[5].Value,Loc.T("Odoslané")),"session preserves separate submitted and pending rows");
+     step=20;print.PerformClick();
+    }else if(step==20&&groups!=null){
+     var media=Control<DataGridView>(groups,"catalogSessionMediaJobs");
+     Check(media.Rows.Count==1&&Equals(media.Rows[0].Cells[4].Value,1),"reopening print includes only the pending group");
+     step=21;groups.DialogResult=DialogResult.Cancel;
+    }else if(step==21&&groups==null){step=22;timer.Stop();session.DialogResult=DialogResult.Cancel;}
+   }catch(Exception error){
+    failure=error;timer.Stop();
+    var forms=new List<Form>();foreach(Form form in Application.OpenForms)forms.Add(form);
+    foreach(Form form in forms)if(form!=main)form.DialogResult=DialogResult.Cancel;
+   }
+  };
+  timer.Start();Call(main,"ShowCatalogPrintSession");timer.Stop();
+  if(failure!=null)throw failure;
+  Check(step==22,"multi-item catalog session completed all keyboard-accessible actions");
  }
 
  static void RoutedBatch(string dir){
@@ -1214,7 +1365,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogFirstQuickPrint(dir);RoutedBatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogSessionPlans();CatalogFirstQuickPrint(dir);RoutedBatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");

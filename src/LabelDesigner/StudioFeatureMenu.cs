@@ -38,6 +38,7 @@ public partial class MainForm {
    FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),
    FeatureItem(SharedCatalogLibraryTitle,HeaderIcon.Library,ShowSharedCatalogLibrary),
    FeatureItem(CatalogQuickPrintTitle,HeaderIcon.Print,ShowCatalogQuickPrint),
+   FeatureItem(CatalogSessionTitle,HeaderIcon.Print,ShowCatalogPrintSession),
    FeatureItem(SharedCatalogLinkTitle,HeaderIcon.Data,EditSharedCatalogLink),
    FeatureItem("Jazyky etikety…",HeaderIcon.Data,EditLabelLanguages),
    FeatureItem("Automatické ukladanie",HeaderIcon.AutoSave,RecoveryPreferences)});

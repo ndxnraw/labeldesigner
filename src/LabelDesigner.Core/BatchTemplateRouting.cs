@@ -37,7 +37,9 @@ namespace EanEtikety {
   internal static InvalidDataException Invalid()=>new(Loc.T("Neplatné pravidlá výberu šablóny."));
  }
 
- public sealed record BatchTemplateFormat(string Name,string Printer,string MediaProfile,LabelSettings Format);
+ public sealed record BatchTemplateFormat(string Name,string Printer,string MediaProfile,LabelSettings Format){
+  public string MediaSnapshot {get;init;}
+ }
  public sealed record BatchMediaJob(BatchTemplateFormat Media,OutputPlan Plan,IReadOnlyList<string> Templates);
 
  public static partial class BatchProcessing {
@@ -140,7 +142,7 @@ namespace EanEtikety {
    foreach(var group in records.GroupBy(record=>{
     var media=record.Template;
     if(!layouts.TryGetValue(media,out var layout))layouts.Add(media,layout=OutputPlan.MediaLayoutKey(media.Format));
-    return (media.Printer?.ToUpperInvariant(),media.MediaProfile?.ToUpperInvariant(),layout);
+    return (media.Printer?.ToUpperInvariant(),media.MediaProfile?.ToUpperInvariant(),media.MediaSnapshot,layout);
    })){
     WorkContext.Check();
     var media=group.First().Template;

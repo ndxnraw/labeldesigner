@@ -19,23 +19,28 @@ namespace EanEtikety {
   }
 
   void ShowCatalogQuickPrint(){
+   var job=SelectCatalogPrintJob(this);
+   if(job!=null)RunQuickPrint(this,job.Template,job);
+  }
+
+  CatalogQuickPrintJob SelectCatalogPrintJob(Form owner){
    var library=LocalCatalogLibrary();
-   if(!RunWork(this,"list-catalogs-for-print","Načítavam zdieľaný katalóg…",library.List,out var catalogs))return;
+   if(!RunWork(owner,"list-catalogs-for-print","Načítavam zdieľaný katalóg…",library.List,out var catalogs))return null;
    if(catalogs.Count==0){
-    UiMessageBox.Show(this,Loc.T("Najprv importujte katalóg do knižnice katalógov."),Loc.T(CatalogQuickPrintTitle));
-    return;
+    UiMessageBox.Show(owner,Loc.T("Najprv importujte katalóg do knižnice katalógov."),Loc.T(CatalogQuickPrintTitle));
+    return null;
    }
-   var item=BrowseCatalogItems(this,null,catalogs,out var catalog);
-   if(item==null)return;
-   if(!RunWork(this,"prepare-catalog-print","Pripravujem náhľad…",()=>ResolveCatalogPrint(catalog,item),out var prepared))return;
+   var item=BrowseCatalogItems(owner,null,catalogs,out var catalog);
+   if(item==null)return null;
+   if(!RunWork(owner,"prepare-catalog-print","Pripravujem náhľad…",()=>ResolveCatalogPrint(catalog,item),out var prepared))return null;
    var job=prepared.Job;
    if(job==null){
-    var selected=ChooseCatalogPrintTemplate(this,catalog,prepared.Problem);
-    if(selected==null)return;
-    if(!RunWork(this,"prepare-selected-catalog-template","Pripravujem náhľad…",
-       ()=>PrepareSelectedCatalogPrint(catalog,item,selected),out job))return;
+    var selected=ChooseCatalogPrintTemplate(owner,catalog,prepared.Problem);
+    if(selected==null)return null;
+    if(!RunWork(owner,"prepare-selected-catalog-template","Pripravujem náhľad…",
+       ()=>PrepareSelectedCatalogPrint(catalog,item,selected),out job))return null;
    }
-   RunQuickPrint(this,job.Template,job);
+   return job;
   }
 
   (CatalogQuickPrintJob Job,string Problem) ResolveCatalogPrint(SharedCatalog catalog,ProductCatalogEntry item){
