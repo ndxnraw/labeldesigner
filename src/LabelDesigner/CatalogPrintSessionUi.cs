@@ -15,11 +15,13 @@ namespace EanEtikety {
    public QuickPrintSelection Values {get;set;}=values;
    public bool Submitted {get;set;}
    public bool Ready=>Values.Quantity>0&&Values.Failure==null&&Values.Draft?.CanPrint==true;
+   public LabelLayoutVariant Variant=>LabelLayoutVariant.Find(Job.Template,Values.LayoutVariantId);
+   public string TemplateName=>Variant is { } variant?Job.TemplateName+" · "+variant.Name:Job.TemplateName;
 
    public BatchRecord CreateRecord(){
     var draft=Values.Draft;
-    var profile=Job.Profile;
-    var media=new BatchTemplateFormat(Job.TemplateName,profile?.Printer,profile?.DisplayName,draft.Label){
+    var profile=Values.MediaProfile;
+    var media=new BatchTemplateFormat(TemplateName,profile?.Printer,profile?.DisplayName,draft.Label){
      MediaSnapshot=profile==null?null:ProjectXml.Encode(profile)
     };
     return draft.CreateRecord(Values.Quantity,Number,media);
@@ -137,6 +139,8 @@ namespace EanEtikety {
     if(row!=null){
      if(row.Values.Quantity==0)messages.Add(Loc.T(QuickPrintQuantityError));
      if(row.Values.Failure!=null)messages.Add(row.Values.Failure);
+     var mediaWarning=MissingLayoutVariantProfile(row.Variant,row.Values.MediaProfile);
+     if(mediaWarning!=null)messages.Add(mediaWarning);
      if(draft!=null)messages.AddRange(draft.Issues.Select(issue=>issue.ToString()));
     }
     issues.Text=string.Join(Environment.NewLine,messages);
@@ -153,7 +157,7 @@ namespace EanEtikety {
      LabelIssue requested=null;
      ShowMediaJobList(dialog,jobs,true,(selector,job,repair)=>{
       var first=byNumber[job.Plan.Placements[0].Record];
-      if(!SubmitCatalogMediaJob(selector,job,first.Job.Profile,repair))return false;
+      if(!SubmitCatalogMediaJob(selector,job,first.Values.MediaProfile,repair))return false;
       foreach(int number in job.Plan.Placements.Select(placement=>placement.Record).Distinct())byNumber[number].Submitted=true;
       return true;
      },issue=>requested=issue,trackSubmissions:true);
@@ -167,8 +171,8 @@ namespace EanEtikety {
     if(args.RowIndex<0||args.RowIndex>=rows.Count)return;
     var row=rows[args.RowIndex];
     args.Value=args.ColumnIndex switch{
-     0=>row.Number,1=>row.Job.Item.ToString(),2=>row.Job.TemplateName,
-     3=>row.Job.Profile?.DisplayName??Loc.T("Rozmery dokumentu"),4=>row.Values.QuantityText,
+     0=>row.Number,1=>row.Job.Item.ToString(),2=>row.TemplateName,
+     3=>row.Values.MediaProfile?.DisplayName??Loc.T("Rozmery dokumentu"),4=>row.Values.QuantityText,
      5=>Loc.T(row.Submitted?"Odoslané":!row.Ready?"Chyba":row.Values.Draft.Issues.Count>0?"Upozornenie":"Pripravené"),_=>null
     };
    };

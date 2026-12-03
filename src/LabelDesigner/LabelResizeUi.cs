@@ -62,7 +62,11 @@ namespace EanEtikety {
 
   void ShowResizeLabel(){
    CommitInspectorIfFocused();
-   var original=Read();
+   if(LayoutVariantPreviewActive){ManageLayoutVariants();return;}
+   ShowResizeWizard(this,Read(),"Uložiť ako novú šablónu…",(owner,resized)=>SaveLibraryTemplate(owner,null,resized));
+  }
+
+  void ShowResizeWizard(Form owner,LabelSettings original,string acceptCaption,Func<Form,LabelSettings,bool> accept){
    var instant=currentTime();
    var anchors=new Dictionary<int,ResizeAnchor>();
    using var window=FeatureForm("Zmeniť rozmery etikety…",1070,675);
@@ -138,8 +142,9 @@ namespace EanEtikety {
    ResizeReview review=null;
    WorkContext active=null;
    bool closed=false,changing=false;
-   var save=Btn(Loc.T("Uložiť ako novú šablónu…"),delegate{
-    if(review!=null&&SaveLibraryTemplate(window,null,review.Variant))window.DialogResult=DialogResult.OK;
+   var save=Btn(Loc.T(acceptCaption),delegate{
+    try{if(review!=null&&accept(window,review.Variant))window.DialogResult=DialogResult.OK;}
+    catch(Exception ex){Error(ex);}
    },HeaderIcon.Save);
    save.Name="resizeSave";save.Enabled=false;
    var cancel=Btn(Loc.T("Zavrieť"),()=>window.DialogResult=DialogResult.Cancel);
@@ -238,7 +243,7 @@ namespace EanEtikety {
    if(elements.Items.Count>0)elements.SelectedIndex=0;
    else ReadAnchor();
    window.Shown+=delegate{Schedule();};
-   try{ApplyColors(window);window.ShowDialog(this);}
+   try{ApplyColors(window);window.ShowDialog(owner);}
    finally{closed=true;active?.Cancel();review?.Dispose();}
   }
 

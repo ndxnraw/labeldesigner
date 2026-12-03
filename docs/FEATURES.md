@@ -118,6 +118,15 @@ Názov produktu je naďalej Pre-release.
 - **Sprievodca zmenou rozmerov** porovná pôvodnú etiketu a nový formát
   v rovnakej mierke. Umožňuje ukotviť prvky, skontroluje všetky jazyky
   a uloží upravený návrh ako novú šablónu.
+- **Varianty rozloženia** uložia do jednej šablóny viac rozmerov etikety,
+  polohy prvkov, rámy a voliteľný profil média. Texty, vstupy, preklady,
+  štýly a pravidlá vychádzajú zo spoločnej šablóny. Variant vytvoríte zo
+  sprievodcu zmenou rozmerov a upravíte v správe variantov. Výber pri
+  plátne prepína náhľad a kontrolu scenárov. Ovládanie v rýchlej tlači
+  a dávke z jednej šablóny určí rozloženie a predvyplní uložený profil.
+  PDF a ZPL používajú rozmery pripraveného variantu. ZPL zohľadní aj DPI
+  priradeného profilu Zebra. Dávka, ktorá vyberá
+  viac šablón po riadkoch, sa riadi vlastnými pravidlami výberu šablóny a média.
 - **Opakovane použiteľné bloky** ukladajú výber prvkov do lokálnej knižnice.
   Náhľad zobrazuje spoločné rozmery a vloženie vytvorí upraviteľnú kópiu
   s prekladmi, obrázkami a pravidlami zobrazenia.

@@ -21,7 +21,8 @@ public partial class MainForm {
    preview.ProjectedElements[original]=item;
   }
  }
- void UpdatePreview(){if(IsDisposed||Disposing)return;TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var raw=Read();LabelSettings s=raw;VectorScene scene=null;
+ void UpdatePreview(){if(IsDisposed||Disposing)return;TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var template=Read();var raw=ProjectEditorLayout(template);LabelSettings s=raw;VectorScene scene=null;
+  preview.SetGeometryReadOnly(LayoutVariantPreviewActive);
   var scenario=raw.Scenarios.Find(item=>item.Id==activeScenarioId);
   preview.HiddenElements.Clear();
   preview.ProjectedElements.Clear();
@@ -47,6 +48,10 @@ public partial class MainForm {
     scenarioPreviewIssues=draft.SourceIssues();
    }catch(Exception ex){scenarioPreviewIssues=new List<LabelIssue>{new(){Blocking=true,Message=ex.Message}};}
   }
+  if(LayoutVariantPreviewActive&&InspectLayoutPaper(raw) is { } paperIssue){
+   labelIssues.Add(paperIssue);
+   scenarioPreviewIssues?.Add(paperIssue);
+  }
   if(preview.Image!=null)preview.Image.Dispose();preview.Image=new Bitmap(1,1);
   preview.Scene?.Dispose();preview.Scene=scene;preview.Settings=s;
   var visibleIssues=scenarioPreviewIssues??labelIssues;
@@ -54,7 +59,8 @@ public partial class MainForm {
   foreach(var issue in visibleIssues)if(issue.Element!=-2&&!preview.ProblemElements.Contains(issue.Element))preview.ProblemElements.Add(issue.Element);
   bool blocked=visibleIssues.Exists(i=>i.Blocking);
   preview.Caption=Display(s.Width)+" × "+Display(s.Height)+" "+s.Unit+" | "+s.Dpi+" DPI";
-  status.Text=preview.Caption+(scenario==null?"":" • "+scenario.Name)+" • "+Loc.T(blocked?"Chyba":visibleIssues.Count>0?"Skontrolujte upozornenia":"Pripravené");
+  status.Text=preview.Caption+(scenario==null?"":" • "+scenario.Name)+" • "+Loc.T(blocked?"Chyba":visibleIssues.Count>0?"Skontrolujte upozornenia":"Pripravené")+
+   (LayoutVariantPreviewActive?" • "+Loc.T(VariantGeometryHint):"");
   status.ForeColor=blocked?Color.Firebrick:visibleIssues.Count>0?(dark?Color.FromArgb(255,199,111):Color.FromArgb(148,86,0)):(dark?Color.FromArgb(141,218,183):Color.FromArgb(32,84,58));
   studioStatusDetails=string.Join("\r\n",visibleIssues.ConvertAll(i=>i.ToString()));
   pdf.Enabled=docx.Enabled=zpl.Enabled=svg.Enabled=!labelIssues.Exists(i=>i.Blocking);}

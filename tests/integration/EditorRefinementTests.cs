@@ -1118,6 +1118,245 @@ class EditorRefinementTests {
   Check(!((LabelSettings)Call(owner,"Read")).EditorReference.Hidden&&Pixel(21,19).G<117,"undo restores the reference display");
   Call(owner,"Apply",LabelSettings.Default());owner.Close();
  }
+ static LabelSettings LayoutVariantFixture(){
+  var template=LabelSettings.Default();
+  template.HideBarcode=true;template.Dpi=203.2;
+  template.Texts.Clear();
+  template.Texts.Add(new TextItem{Text="Item",X=6,Y=5,Width=30,Height=7,Size=10});
+  template.Texts.Add(new TextItem{Text="Second",X=8,Y=15,Width=24,Height=9,Size=10});
+  template.QuickPrintFields.Add(0);
+  template.Scenarios.Add(new LabelScenario{Name="Long name",Values=new(){new(){Element=0,
+   Value=string.Concat(Enumerable.Repeat("Long description ",12))}}});
+  var smaller=LabelResize.Apply(template,45,30,new System.Collections.Generic.Dictionary<int,ResizeAnchor>());
+  smaller.Texts[0].X=3;smaller.Texts[0].Width=15;smaller.Texts[1].Y=11;
+  var variant=LabelLayoutVariant.Capture(smaller,"Compact");
+  variant.Printer="Test printer";variant.MediaProfile="Small roll";
+  template.LayoutVariants.Add(variant);
+  template.Texts[0].Text="Shared";
+  return template;
+ }
+ static void LayoutVariants(string dir){
+  var template=LayoutVariantFixture();
+  var variant=template.LayoutVariants.Single();
+  var path=Path.Combine(dir,"layout-variants.ean.xml");
+  Engine.Save(path,template);template=Engine.Load(path);
+  var projected=LabelLayoutVariant.Project(template,variant.Id);
+  Check(template.Width==60&&template.Height==45&&template.Texts[0].Width==30&&
+   projected.Width==45&&projected.Height==30&&projected.Texts[0].X==3&&projected.Texts[0].Width==15&&
+   projected.Texts[0].Text=="Shared"&&projected.LayoutVariants.Count==0&&
+   LabelLayoutVariant.Find(template,variant.Id).MediaProfile=="Small roll",
+   "a variant projects only its authored layout and media reference while the template retains shared content");
+  Check(QuickPrint.PrepareScenario(projected,template.Scenarios[0],DateTime.Today).SourceIssues().Exists(issue=>
+   issue.Element==0&&issue.Message.Contains(Loc.T("Text sa nezmestí do poľa"))),
+   "scenario review checks overflow at the variant's smaller field");
+  var quick=QuickPrint.Prepare(projected,null,DateTime.Today);
+  var record=BatchData.Record(projected,Array.Empty<string>(),new(),-1,0,3,DateTime.Today);
+  Check(quick.CanPrint&&record.Error==null&&quick.Label.Width==45&&record.Label.Height==30&&
+   record.Label.Texts[1].Y==11,"quick print and batch prepare the chosen layout");
+  var plan=quick.CreatePlan(1);
+  var compactPdf=Path.Combine(dir,"layout-variant.pdf");
+  var compactZpl=Path.Combine(dir,"layout-variant.zpl");
+  JobOutput.Export(compactPdf,"pdf",plan,203.2);
+  JobOutput.Export(compactZpl,"zpl",plan,203.2);
+  var pdf=System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(compactPdf));
+  Check(pdf.Contains("/MediaBox [0 0 127.559")&&File.ReadAllText(compactZpl).Contains("^PW360\n^LL240\n"),
+   "PDF and ZPL use the actual label size of the selected variant");
+  Elements.Remove(template,new(){0});
+  Check(LabelLayoutVariant.Project(template,variant.Id).Texts[0].Y==11,
+   "removing a shared field remaps the remaining placements without overwriting their geometry");
+  var codes=LabelSettings.Default();
+  var shifted=LabelLayoutVariant.Capture(codes,"Shifted code");
+  var barcode=shifted.Elements.Single(item=>item.Index==-1);
+  barcode.X=4;barcode.Width=20;barcode.Height=15;
+  codes.LayoutVariants.Add(shifted);
+  var projectedCodes=LabelLayoutVariant.Project(codes,shifted.Id);
+  Check(projectedCodes.BarX==4&&projectedCodes.BarWidth==codes.BarWidth&&projectedCodes.BarHeight==codes.BarHeight,
+   "variants reposition codes without scaling their dimensions");
+  var sheet=LayoutVariantFixture();
+  sheet.Scenarios[0].Values.Clear();
+  sheet.Layout=new SheetLayout{Enabled=true,Columns=2,Rows=1,Count=2};
+  sheet.PageWidth=145;sheet.PageHeight=70;
+  OutputPlan.ValidateLayout(sheet);
+  sheet.LayoutVariants[0].Width=70;
+  var invalidSheet=LabelLayoutVariant.Project(sheet,sheet.LayoutVariants[0].Id);
+  var findings=(System.Collections.IEnumerable)typeof(MainForm).GetMethod("InspectScenarios",BindingFlags.Static|BindingFlags.NonPublic)
+   .Invoke(null,new object[]{invalidSheet,DateTime.Today});
+  Check(findings.Cast<object>().Any(finding=>finding.GetType().GetProperty("Issue").GetValue(finding) is LabelIssue issue&&
+   issue.Element==-2&&issue.Blocking&&issue.Message==Loc.T("Etikety presahujú papier")),
+   "scenario review flags a larger variant that cannot fit on the configured sheet");
+ }
+
+ static void LayoutVariantWindows(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"layout-variant-editor.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);owner.Show();
+  var template=LayoutVariantFixture();
+  var variant=template.LayoutVariants.Single();
+  variant.Printer="Microsoft Print to PDF";
+  var profile=new PrinterProfile{Printer=variant.Printer,Name=variant.MediaProfile,Paper="Small roll",
+   Width=177,Height=118,ZebraZpl=true,ZplDpi=300};
+  var workspace=F<WorkspaceStore>(owner,"workspace");
+  new PrinterProfileStore(Path.Combine(workspace.DirectoryPath,"printers.xml")).Save(profile);
+  Call(owner,"Apply",template);Call(owner,"ResetHistory",true);
+  Control Find(Form dialog,string name)=>dialog.Controls.Find(name,true)[0];
+  var canvas=(Button)Find(owner,"canvasLayoutVariant");
+  var canvasLayouts=F<ContextMenuStrip>(owner,"canvasLayoutMenu");
+  void SelectCanvasLayout(int index){
+   canvas.PerformClick();
+   ((ToolStripMenuItem)canvasLayouts.Items[index]).PerformClick();
+   canvasLayouts.Close();
+  }
+  var scenario=(ComboBox)Find(owner,"canvasScenario");
+  var preview=F<PreviewPanel>(owner,"preview");
+  canvas.PerformClick();
+  Check(canvasLayouts.Items.Count==4&&((ToolStripMenuItem)canvasLayouts.Items[0]).Checked,
+   "the canvas menu starts with the base layout and offers a profile variant and management");
+  canvasLayouts.Close();
+  SelectCanvasLayout(1);
+  Check(preview.Settings.Width==45&&preview.Settings.Height==30&&
+   ((LabelSettings)Call(owner,"Read")).Width==60&&!F<bool>(owner,"dirty"),
+   "switching the canvas variant projects the dimensions without editing the shared template");
+  scenario.SelectedIndex=1;
+  Check(preview.ProblemElements.Contains(0)&&preview.Settings.Width==45,
+   "the canvas scenario checks overflow on the current variant");
+  scenario.SelectedIndex=0;
+  var exportDialog=typeof(MainForm).GetField("showExportSave",BindingFlags.Instance|BindingFlags.NonPublic);
+  void ExportTo(string path,int formatIndex,Action run){
+   exportDialog.SetValue(owner,(Func<SaveFileDialog,IWin32Window,DialogResult>)((dialog,parent)=>{
+    dialog.FileName=path;
+    if(formatIndex>0)dialog.FilterIndex=formatIndex;
+    return DialogResult.OK;
+   }));
+   run();
+   Check(File.Exists(path),"the export saved "+Path.GetFileName(path));
+  }
+  var editorPdf=Path.Combine(dir,"layout-variant-editor.pdf");
+  var editorZpl=Path.Combine(dir,"layout-variant-editor.zpl");
+  ExportTo(editorPdf,0,()=>Call(owner,"Export","pdf"));
+  ExportTo(editorZpl,0,()=>Call(owner,"Export","zpl"));
+  Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(editorPdf)).Contains("/MediaBox [0 0 127.559")&&
+   File.ReadAllText(editorZpl).Contains("^PW531\n^LL354\n"),"canvas PDF uses the layout size and ZPL uses the saved Zebra DPI");
+  SelectCanvasLayout(0);
+
+  Drive(owner,"quickPrintLayoutVariant",dialog=>{
+   var picker=(ComboBox)Find(dialog,"quickPrintLayoutVariant");
+   picker.SelectedIndex=1;
+   var proceed=(Button)Find(dialog,"quickPrintContinue");
+   var expires=DateTime.UtcNow.AddSeconds(15);
+   while(!proceed.Enabled&&DateTime.UtcNow<expires){
+    Application.DoEvents();System.Threading.Thread.Sleep(10);
+   }
+   var image=((PictureBox)Find(dialog,"quickPrintPreview")).Image;
+   Check(proceed.Enabled&&image!=null&&Math.Abs((double)image.Width/image.Height-1.5)<.01&&
+    Find(dialog,"quickPrintLayoutMedia").Text.Contains(profile.DisplayName),
+    "quick print previews the selected dimensions and shows the matching profile");
+   VerifyLayoutPrintWindow(owner,proceed.PerformClick,profile);
+   dialog.DialogResult=DialogResult.Cancel;
+  },()=>Call(owner,"ShowQuickPrint",owner,template));
+
+  var catalogTemplate=ProjectXml.Clone(template);
+  catalogTemplate.LayoutVariants[0].Printer=catalogTemplate.LayoutVariants[0].MediaProfile=null;
+  var catalogJobType=typeof(MainForm).GetNestedType("CatalogQuickPrintJob",BindingFlags.NonPublic);
+  var catalogJob=Activator.CreateInstance(catalogJobType,"Products","Packing label",catalogTemplate,
+   new ProductCatalogEntry{Code="00012",Name="Sample"},new System.Collections.Generic.Dictionary<string,TemplateInputValue>(),profile);
+  Drive(owner,"quickPrintLayoutVariant",dialog=>{
+   ((ComboBox)Find(dialog,"quickPrintLayoutVariant")).SelectedIndex=1;
+   var proceed=(Button)Find(dialog,"quickPrintContinue");
+   var expires=DateTime.UtcNow.AddSeconds(15);
+   while(!proceed.Enabled&&DateTime.UtcNow<expires){
+    Application.DoEvents();System.Threading.Thread.Sleep(10);
+   }
+   var route=Find(dialog,"quickPrintCatalogRoute").Text;
+   Check(proceed.Enabled&&route.Contains(Loc.T("Rozmery dokumentu"))&&!route.Contains(profile.DisplayName),
+    "a catalog layout with document media clears the profile assigned to the base layout");
+   VerifyLayoutPrintWindow(owner,proceed.PerformClick,null);
+   dialog.DialogResult=DialogResult.Cancel;
+  },()=>Call(owner,"RunQuickPrint",owner,catalogTemplate,catalogJob,null,null,null));
+
+  var type=typeof(MainForm).GetNestedType("BatchWindow",BindingFlags.NonPublic);
+  using var batch=(IDisposable)Activator.CreateInstance(type,owner);
+  var window=F<Form>(batch,"window");
+  Drive(owner,"batchLayoutVariant",dialog=>{
+   var choice=(ComboBox)Find(dialog,"batchLayoutVariant");
+   choice.SelectedIndex=1;
+   Call(batch,"Prepare");
+   var planArgs=new object[]{null,null};
+   Check((bool)Call(batch,"Plan",planArgs)&&planArgs[0] is OutputPlan plan&&plan.Width==45&&plan.Height==30&&
+    Find(dialog,"batchLayoutMedia").Text.Contains(profile.DisplayName),
+    "the ordinary batch builds its plan from the selected layout and shows the profile");
+   VerifyLayoutPrintWindow(owner,()=>Call(batch,"Print"),profile);
+   var pdf=Path.Combine(dir,"layout-variant-batch.pdf");
+   var zpl=Path.Combine(dir,"layout-variant-batch.zpl");
+   ExportTo(pdf,1,()=>Call(batch,"Export"));
+   ExportTo(zpl,4,()=>Call(batch,"Export"));
+   Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(pdf)).Contains("/MediaBox [0 0 127.559")&&
+    File.ReadAllText(zpl).Contains("^PW531\n^LL354\n"),"batch PDF and ZPL retain the layout size and saved Zebra DPI");
+   choice.SelectedIndex=0;
+   Check(F<DataGridView>(batch,"records").RowCount==0,"changing the batch layout invalidates the old prepared records");
+   dialog.DialogResult=DialogResult.Cancel;
+  },()=>window.ShowDialog(owner));
+  Drive(owner,"layoutVariants",manager=>{
+   Drive(owner,"resizeWidth",wizard=>{
+    ((NumericUpDown)Find(wizard,"resizeWidth")).Value=50;
+    ((NumericUpDown)Find(wizard,"resizeHeight")).Value=35;
+    var save=(Button)Find(wizard,"resizeSave");
+    var expires=DateTime.UtcNow.AddSeconds(15);
+    while(!save.Enabled&&DateTime.UtcNow<expires){
+     Application.DoEvents();System.Threading.Thread.Sleep(10);
+    }
+    Check(save.Enabled,"the resize review is ready to create a variant");
+    Drive(owner,"layoutVariantName",edit=>{
+     ((TextBox)Find(edit,"layoutVariantName")).Text="Wide roll";
+     var media=(ComboBox)Find(edit,"layoutVariantMediaProfile");
+     media.SelectedItem=media.Items.Cast<object>().Single(choice=>choice.ToString().Contains(profile.DisplayName));
+     edit.AcceptButton.PerformClick();
+     Check(edit.DialogResult==DialogResult.OK,"the editor accepts the new variant and profile");
+    },()=>{save.PerformClick();return null;});
+   },()=>{((Button)Find(manager,"addLayoutVariant")).PerformClick();return null;});
+   Check(((ListBox)Find(manager,"layoutVariants")).Items.Count==3,"the manager stages the new variant");
+   ((Button)Find(manager,"showLayoutVariant")).PerformClick();
+  },()=>{
+   canvas.PerformClick();
+   ((ToolStripMenuItem)canvasLayouts.Items[canvasLayouts.Items.Count-1]).PerformClick();
+   canvasLayouts.Close();
+   return null;
+  });
+  var added=((LabelSettings)Call(owner,"Read")).LayoutVariants.Single(item=>item.Name=="Wide roll");
+  Check(added.Width==50&&added.Height==35&&added.MediaProfile==profile.DisplayName&&preview.Settings.Width==50,
+   "creating a variant through the canvas menu stores geometry and media and selects it");
+  Call(owner,"Apply",LabelSettings.Default());
+  owner.Close();
+ }
+
+ static void VerifyLayoutPrintWindow(Form owner,Action open,PrinterProfile expected){
+  using var timer=new Timer{Interval=60};
+  bool checkedPrint=false;
+  Exception failure=null;
+  var expires=DateTime.UtcNow.AddSeconds(20);
+  timer.Tick+=delegate{
+   foreach(Form form in Application.OpenForms){
+    if(form==owner||form.Controls.Count!=1||form.Controls[0] is not PrintPanel panel)continue;
+    timer.Stop();
+    try{
+     var format=F<PrinterProfile>(panel,"routedProfile");
+     var plan=F<OutputPlan>(panel,"outputPlan");
+     Check(plan.Width==45&&plan.Height==30&&format?.Printer==expected?.Printer&&format?.DisplayName==expected?.DisplayName&&
+      F<bool>(panel,"routedMedia"),"the print window receives the selected variant and its media");
+     checkedPrint=true;
+    }catch(Exception ex){failure=ex;}
+    form.Close();
+    return;
+   }
+   if(DateTime.UtcNow<expires)return;
+   timer.Stop();
+   failure=new TimeoutException("variant print window");
+   foreach(var form in Application.OpenForms.Cast<Form>().Where(form=>form!=owner).ToArray().Reverse())
+    form.DialogResult=DialogResult.Cancel;
+  };
+  timer.Start();open();timer.Stop();
+  if(failure!=null)throw failure;
+  Check(checkedPrint,"the variant opened a real print window");
+ }
+
  static void ResizeLabel(string dir){
   var original=LabelSettings.Default();original.Width=100;original.Height=60;original.PageWidth=100;original.PageHeight=60;
   original.BarX=54;original.BarY=25;
@@ -2179,7 +2418,9 @@ class EditorRefinementTests {
    form.PerformLayout();Application.DoEvents();Call(form,"UpdateToolbarLayout");Application.DoEvents();
    foreach(Control button in row.Controls)Check(row.ClientRectangle.Contains(button.Bounds),"toolbar command fits at "+size+"%: "+button.Text);
    Check(zoom.Visible&&zoom.Height>=font.Height,"zoom stays reachable at "+size+"%");
-   Check(preview.ClientSize.Width>200&&preview.ClientSize.Height>150,"canvas remains usable at "+size+"%");
+   Check(preview.ClientSize.Width>200&&preview.ClientSize.Height>150,"canvas remains usable at "+size+"%: "+preview.ClientSize);
+   var variants=F<Button>(form,"canvasLayoutVariant");
+   Check(variants.Visible&&variants.Parent.ClientRectangle.Contains(variants.Bounds),"layout menu fits beside the canvas at "+size+"%");
    var formatting=F<FlowLayoutPanel>(form,"formattingBar");
    foreach(Control button in formatting.Controls)
     Check(formatting.ClientRectangle.Contains(button.Bounds),"formatting command is visible at "+size+"%");
@@ -2192,5 +2433,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

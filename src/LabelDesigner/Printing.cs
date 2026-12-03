@@ -56,6 +56,21 @@ public partial class MainForm {
   }
   return window;
  }
- void PrintLabel(){try{CommitInspectorIfFocused();UpdatePreview();if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}var settings=Read();timer.Stop();using(var window=CreatePrintWindow(settings))window.ShowDialog(this);}catch(Exception ex){Error(ex);}}
+ void PrintLabel(){
+  try{
+   CommitInspectorIfFocused();UpdatePreview();
+   if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
+   var template=Read();
+   var variant=LabelLayoutVariant.Find(template,activeLayoutVariantId);
+   var settings=ProjectEditorLayout(template);
+   var profile=FindLayoutVariantProfile(variant);
+   var warning=MissingLayoutVariantProfile(variant,profile);
+   if(warning!=null)UiMessageBox.Show(this,warning,Loc.T("Profil média"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   timer.Stop();
+   using var window=variant==null?CreatePrintWindow(settings):
+    CreateJobPrintWindow(settings,null,routedMedia:true,mediaProfile:profile);
+   window.ShowDialog(this);
+  }catch(Exception ex){Error(ex);}
+ }
 }
 }

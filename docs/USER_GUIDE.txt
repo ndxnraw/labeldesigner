@@ -187,6 +187,20 @@ Kontrola zahŕňa všetky nastavené jazyky. Výber problému označí prvok
 a zobrazí príslušný jazyk. Uložiť ako novú šablónu pridá variant do
 knižnice. Pôvodná etiketa zostane otvorená v editore.
 
+VARIANTY ROZLOŽENIA V JEDNEJ ŠABLÓNE
+
+Pri plátne otvorte ponuku Varianty a zvoľte
+Spravovať varianty… → Pridať variant zmenou rozmerov…. Po výbere rozmerov
+uložte názov variantu a prípadný profil média. Polohy prvkov a veľkosti
+rámov upravíte v správe variantov. Ponuka pri plátne prepína varianty.
+Texty, vstupy, preklady, štýly a pravidlá používajú spoločnú šablónu.
+
+V správe variantov vyberte rozloženie a spustite kontrolu scenárov.
+Z výsledku môžete prejsť na dotknutý prvok vo vybranom variante.
+V rýchlej tlači a mapovaní dávky z jednej šablóny vyberte variant pred
+prípravou výstupu. Profil média sa predvyplní podľa variantu, ak je
+dostupný na tomto počítači. Export PDF a ZPL použije pripravené rozloženie.
+
 OPAKOVANE POUŽITEĽNÉ BLOKY
 
 Vyberte prvky na plátne a zvoľte Rozloženie → Uložiť výber ako blok.

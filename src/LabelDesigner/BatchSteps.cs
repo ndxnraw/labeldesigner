@@ -10,6 +10,9 @@ namespace EanEtikety {
    readonly ModernTabs batchSteps=new(){Dock=DockStyle.Fill,Name="batchSteps"};
    readonly Label sourceInfo=new(){AutoSize=true,UseMnemonic=false};
    TableLayoutPanel csvSettings,sheetSettings,generatedSettings;
+   LabelSettings batchLayoutTemplate;
+   ModernComboBox batchLayoutVariant;
+   Label batchLayoutMedia;
    Button csvOptions,useGenerated,sourceContinue;
    bool showCsvOptions;
 
@@ -72,8 +75,26 @@ namespace EanEtikety {
     layout.Controls.Add(mapping,0,1);
     mappingInfo.AutoSize=true;
     mappingInfo.UseMnemonic=false;
-    layout.Controls.Add(mappingInfo,0,0);
-    layout.SizeChanged+=delegate{mappingInfo.MaximumSize=new Size(Math.Max(1,layout.ClientSize.Width-12),0);};
+    var options=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1,Margin=Padding.Empty};
+    options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+    layout.Controls.Add(options,0,0);
+    options.Controls.Add(mappingInfo,0,0);
+    batchLayoutTemplate=owner.Read();
+    if(batchLayoutTemplate.LayoutVariants.Count>0){
+     var variantFields=Stack();
+     variantFields.Padding=Padding.Empty;
+     batchLayoutVariant=CreateLayoutVariantPicker(batchLayoutTemplate,owner.activeLayoutVariantId,"batchLayoutVariant");
+     owner.StackField(variantFields,Loc.T("Variant rozloženia"),batchLayoutVariant);
+     batchLayoutMedia=new Label{AutoSize=true,UseMnemonic=false,Name="batchLayoutMedia"};
+     StackAdd(variantFields,batchLayoutMedia);
+     options.Controls.Add(variantFields,0,1);
+     batchLayoutVariant.SelectedIndexChanged+=delegate{Clear();RefreshBatchLayoutSelection();};
+    }
+    layout.SizeChanged+=delegate{
+     var maximum=new Size(Math.Max(1,layout.ClientSize.Width-12),0);
+     mappingInfo.MaximumSize=maximum;
+     if(batchLayoutMedia!=null)batchLayoutMedia.MaximumSize=maximum;
+    };
 
     var actions=StepActions();
     actions.Controls.Add(owner.Btn(Loc.T("Späť na zdroj"),()=>batchSteps.SelectedIndex=SourceStep));
@@ -144,14 +165,25 @@ namespace EanEtikety {
     }
    }
 
-   bool SourceCanPrepareDirectly()=>CanPrepare()&&(CurrentTable==null||
+   bool CanChooseBatchLayout=>batchLayoutVariant!=null&&!RoutingSelected;
+
+   bool SourceCanPrepareDirectly()=>CanPrepare()&&!CanChooseBatchLayout&&(CurrentTable==null||
     (ActivePreset!=null&&header.Checked));
 
    void ContinueFromSource() {
     if(SourceCanPrepareDirectly()){Prepare();return;}
-    if(CurrentTable==null)return;
+    if(CurrentTable==null&&!CanChooseBatchLayout)return;
     batchSteps.SelectedIndex=MappingStep;
-    mapping.Focus();
+    if(CanChooseBatchLayout)batchLayoutVariant.Focus();
+    else mapping.Focus();
+   }
+
+   void RefreshBatchLayoutSelection(){
+    if(batchLayoutVariant==null)return;
+    batchLayoutVariant.Enabled=CanChooseBatchLayout;
+    batchLayoutMedia.Text=CanChooseBatchLayout?Loc.T("Profil média")+" · "+LayoutVariantMediaCaption(
+     LabelLayoutVariant.Find(batchLayoutTemplate,SelectedLayoutVariant(batchLayoutVariant))):
+     Loc.T("Rozloženie a médium určujú pravidlá výberu šablóny.");
    }
 
    void UseGeneratedSource() {
@@ -172,9 +204,10 @@ namespace EanEtikety {
     useGenerated.Visible=imported||ActivePreset!=null;
     sourceInfo.Text=imported?Path.GetFileName(tableSourcePath):Loc.T("Generované záznamy alebo import CSV / XLSX.");
     if(mappingInfo.Text.Length>0)sourceInfo.Text+=Environment.NewLine+mappingInfo.Text;
+    RefreshBatchLayoutSelection();
     bool skip=SourceCanPrepareDirectly();
     sourceContinue.Text=Loc.T(skip?"Pripraviť dávku":"Pokračovať na mapovanie");
-    sourceContinue.Enabled=skip||CurrentTable!=null;
+    sourceContinue.Enabled=skip||CurrentTable!=null||CanChooseBatchLayout&&CanPrepare();
    }
   }
  }

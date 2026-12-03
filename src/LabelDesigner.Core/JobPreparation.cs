@@ -25,7 +25,7 @@ namespace EanEtikety {
   static bool HasImageMappings(LabelSettings label)=>label.Symbols?.Exists(symbol=>symbol?.ImageMapping!=null)==true;
 
   internal static LabelSettings CloneForPreparation(LabelSettings template){
-   template=template.WithoutEditorReference().WithoutScenarios().WithoutCatalog();
+   template=template.WithoutEditorReference().WithoutScenarios().WithoutCatalog().WithoutLayoutVariants();
    if(!template.Symbols.Exists(symbol=>symbol?.ImageMapping!=null||symbol?.Image?.FitFrame==true))return ProjectXml.Clone(template);
    // Share immutable encoded bytes across records and output placements.
    var copy=ProjectXml.Clone(template.WithoutDataDrivenImages());

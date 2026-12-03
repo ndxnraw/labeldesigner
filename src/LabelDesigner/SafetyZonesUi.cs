@@ -106,6 +106,7 @@ namespace EanEtikety {
     preview.BeginSafetyZone(area=>EditSafetyZones(area),UpdatePreview);
    });
    menu.Items.Add(draw);
+   menu.Opening+=delegate{draw.Enabled=!LayoutVariantPreviewActive;};
   }
 
   void EditSafetyZones(RectangleF? newZone){

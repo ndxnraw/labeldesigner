@@ -10,13 +10,19 @@ namespace EanEtikety {
   List<int> quickPrintFields=new List<int>();
   sealed class QuickPrintPreview:IDisposable {
    public QuickPrintDraft Draft;
+   public string LayoutVariantId;
+   public PrinterProfile MediaProfile;
    public Bitmap Image;
    public string Failure;
    public void Dispose(){if(Image!=null)Image.Dispose();}
   }
   sealed record QuickPrintSelection(Dictionary<int,string> Fields,Dictionary<string,string> NamedFields,
-   string Language,string QuantityText,int Quantity,QuickPrintDraft Draft,string Failure);
+   string Language,string QuantityText,int Quantity,QuickPrintDraft Draft,string Failure,string LayoutVariantId,PrinterProfile MediaProfile);
   const string QuickPrintQuantityError="Zadajte celý počet etikiet od 1 do 10000.";
+
+  static string MissingLayoutVariantProfile(LabelLayoutVariant variant,PrinterProfile profile)=>
+   variant?.MediaProfile==null||profile!=null?null:
+    string.Format(Loc.T("Profil média „{0}“ na tlačiarni „{1}“ chýba."),variant.MediaProfile,variant.Printer);
 
   List<int> ChooseQuickPrintFields(Form owner,LabelSettings template) {
    var available=QuickPrint.Editable(template);
@@ -106,16 +112,33 @@ namespace EanEtikety {
     var catalogSamples=catalogJob?.Values??new Dictionary<string,TemplateInputValue>(StringComparer.Ordinal);
     EventHandler schedulePreview=null;
     if(catalogJob==null)AddProductCatalogPicker(fields,dialog,template,namedEditors,catalogSamples,()=>schedulePreview?.Invoke(dialog,EventArgs.Empty));
-    else{
-     var route=ManagementLayout.Description(string.Join(Environment.NewLine,
-      catalogJob.CatalogName+" · "+catalogJob.Item,Loc.T("Šablóna")+" · "+catalogJob.TemplateName,
-      Loc.T("Tlačiareň")+" · "+(catalogJob.Profile?.Printer??Loc.T("Predvolená tlačiareň Windows")),
-      Loc.T("Profil média")+" · "+(catalogJob.Profile?.DisplayName??Loc.T("Rozmery dokumentu"))));
-     route.Name="quickPrintCatalogRoute";
-     route.MaximumSize=new Size(315,0);
-     scroll.ClientSizeChanged+=delegate{route.MaximumSize=new Size(Math.Max(1,scroll.ClientSize.Width-scroll.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth),0);};
-     StackAdd(fields,route);
+    var layoutVariant=template.LayoutVariants.Count>0?
+     CreateLayoutVariantPicker(template,previous?.LayoutVariantId,"quickPrintLayoutVariant"):null;
+    if(layoutVariant!=null)StackField(fields,Loc.T("Variant rozloženia"),layoutVariant);
+    Label mediaDescription=null;
+    if(catalogJob!=null||layoutVariant!=null){
+     mediaDescription=ManagementLayout.Description("");
+     mediaDescription.Name=catalogJob==null?"quickPrintLayoutMedia":"quickPrintCatalogRoute";
+     mediaDescription.MaximumSize=new Size(315,0);
+     scroll.ClientSizeChanged+=delegate{
+      mediaDescription.MaximumSize=new Size(Math.Max(1,scroll.ClientSize.Width-scroll.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth),0);
+     };
+     StackAdd(fields,mediaDescription);
     }
+    void ShowMedia(LabelLayoutVariant variant,PrinterProfile profile,bool resolved){
+     if(mediaDescription==null)return;
+     var printer=profile?.Printer??(!resolved?variant?.Printer:null);
+     var media=profile?.DisplayName??(!resolved?variant?.MediaProfile:null)??
+      Loc.T(variant==null&&catalogJob==null?"Nastavenia tlače":"Rozmery dokumentu");
+     var mediaLine=Loc.T("Profil média")+" · "+(catalogJob==null&&printer!=null?printer+" · "+media:media);
+     var details=catalogJob==null?mediaLine:string.Join(Environment.NewLine,
+      catalogJob.CatalogName+" · "+catalogJob.Item,Loc.T("Šablóna")+" · "+catalogJob.TemplateName,
+      Loc.T("Tlačiareň")+" · "+(printer??Loc.T("Predvolená tlačiareň Windows")),mediaLine);
+     var warning=resolved?MissingLayoutVariantProfile(variant,profile):null;
+     mediaDescription.Text=warning==null?details:details+Environment.NewLine+warning;
+    }
+    var initialVariant=LabelLayoutVariant.Find(template,SelectedLayoutVariant(layoutVariant));
+    ShowMedia(initialVariant,initialVariant==null?catalogJob?.Profile:null,false);
     ComboBox labelLanguage=null;
     if(template.Languages!=null){
      var codes=template.Languages.Codes;
@@ -170,6 +193,8 @@ namespace EanEtikety {
     QuickPrintDraft draft=null;
     bool previewReady=false,evaluated=false;
     string previewFailure=null;
+    string evaluatedVariantId=null;
+    PrinterProfile evaluatedMediaProfile=null;
     string SelectedLanguage()=>labelLanguage==null?null:template.Languages.Codes[labelLanguage.SelectedIndex];
     void FocusIssue(LabelIssue issue){
      if(issue==null)return;
@@ -186,14 +211,15 @@ namespace EanEtikety {
      if(editingList){
       if(!evaluated)return;
       accepted=new QuickPrintSelection(editors.ToDictionary(item=>item.Key,item=>item.Value.Text),
-       namedEditors.ToDictionary(item=>item.Key,item=>item.Value.Text,StringComparer.Ordinal),SelectedLanguage(),quantity.Text,requested,draft,previewFailure);
+       namedEditors.ToDictionary(item=>item.Key,item=>item.Value.Text,StringComparer.Ordinal),SelectedLanguage(),quantity.Text,requested,
+       draft,previewFailure,evaluatedVariantId,evaluatedMediaProfile);
       dialog.DialogResult=DialogResult.OK;
       return;
      }
      if(!previewReady||draft==null||!draft.CanPrint||requested==0)return;
      try{
       var plan=draft.CreatePlan(requested);
-      using(var print=CreateJobPrintWindow(draft.Label,plan,FocusIssue,routedMedia:catalogJob!=null,mediaProfile:catalogJob?.Profile)){
+      using(var print=CreateJobPrintWindow(draft.Label,plan,FocusIssue,routedMedia:catalogJob!=null||evaluatedVariantId!=null,mediaProfile:evaluatedMediaProfile)){
        ((PrintPanel)print.Controls[0]).LimitToSingleRun();
        print.ShowDialog(dialog);
       }
@@ -224,6 +250,9 @@ namespace EanEtikety {
      foreach(var error in namedErrors.Values){error.Text="";error.Visible=false;}
       draft=preview.Draft;
       previewFailure=preview.Failure;
+      evaluatedVariantId=preview.LayoutVariantId;
+      evaluatedMediaProfile=preview.MediaProfile;
+      ShowMedia(LabelLayoutVariant.Find(template,evaluatedVariantId),evaluatedMediaProfile,true);
       evaluated=true;
       if(draft==null){status.Text=preview.Failure;updateContinue();return;}
       foreach(var issue in draft.Issues){
@@ -259,12 +288,17 @@ namespace EanEtikety {
       catalogSamples.TryGetValue(item.Key,out var sample)&&sample.Value==item.Value.Text?sample:new TemplateInputValue(item.Value.Text),
       StringComparer.Ordinal);
      string selectedLanguage=SelectedLanguage();
+     string selectedVariantId=SelectedLayoutVariant(layoutVariant);
+     var selectedVariant=LabelLayoutVariant.Find(template,selectedVariantId);
      int ticket;
      lock(deliveryGate){ticket=revision;}
      PrintWorker.Queue(dialog,delegate{
-      var result=new QuickPrintPreview();
+      var result=new QuickPrintPreview{LayoutVariantId=selectedVariantId};
       try{
-       result.Draft=QuickPrint.Prepare(template,values,instant,selectedLanguage,named);
+       result.MediaProfile=selectedVariant==null?catalogJob?.Profile:FindLayoutVariantProfile(selectedVariant);
+       var format=LabelLayoutVariant.Project(template,selectedVariantId);
+       if(selectedVariant!=null)OutputPlan.ValidateLayout(format);
+       result.Draft=QuickPrint.Prepare(format,values,instant,selectedLanguage,named);
        result.Image=QuickPrintImage(result.Draft);
       }catch(Exception ex){result.Failure=ex.Message;}
       lock(deliveryGate){
@@ -297,6 +331,12 @@ namespace EanEtikety {
     foreach(var editor in editors.Values)editor.TextChanged+=schedulePreview;
     foreach(var editor in namedEditors.Values)editor.TextChanged+=schedulePreview;
     if(labelLanguage!=null)labelLanguage.SelectedIndexChanged+=schedulePreview;
+    if(layoutVariant!=null)layoutVariant.SelectedIndexChanged+=delegate{
+     clearImage();
+     var variant=LabelLayoutVariant.Find(template,SelectedLayoutVariant(layoutVariant));
+     ShowMedia(variant,variant==null?catalogJob?.Profile:null,false);
+     schedulePreview(dialog,EventArgs.Empty);
+    };
     ApplyColors(dialog);
     dialog.Shown+=delegate{
      refresh();

@@ -24,6 +24,8 @@ public class LabelSettings {
  public bool ShouldSerializeVerticalStacks()=>VerticalStacks?.Count>0;
  internal List<LabelIssue> StackIssues;
  public List<LabelScenario> Scenarios=new();
+ public List<LabelLayoutVariant> LayoutVariants=new();
+ public bool ShouldSerializeLayoutVariants()=>LayoutVariants?.Count>0;
  public List<NamedTextStyle> NamedTextStyles=new();
  public bool ShouldSerializeNamedTextStyles()=>NamedTextStyles?.Count>0;
  public List<TemplateInput> Inputs=new();
@@ -56,6 +58,12 @@ public class LabelSettings {
   if(Scenarios?.Count==0)return this;
   var copy=(LabelSettings)MemberwiseClone();
   copy.Scenarios=new();
+  return copy;
+ }
+ internal LabelSettings WithoutLayoutVariants(){
+  if(LayoutVariants?.Count==0)return this;
+  var copy=(LabelSettings)MemberwiseClone();
+  copy.LayoutVariants=new();
   return copy;
  }
  public LabelSettings WithoutCatalog(bool keepLink=false){

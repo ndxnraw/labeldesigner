@@ -33,6 +33,7 @@ namespace EanEtikety {
   Button StackAction()=>Btn(Loc.T(StackTitle),delegate{try{ConfigureStack();}catch(Exception ex){Error(ex);}},HeaderIcon.Panels);
 
   bool CanConfigureStack(){
+   if(LayoutVariantPreviewActive)return false;
    string group=SelectedVisibilityGroup();
    if(group!=null)return verticalStacks.Exists(stack=>stack.Group==group)||preview.Selection.Count>=2;
    return preview.Selection.Count>=2&&!preview.Selection.Exists(index=>

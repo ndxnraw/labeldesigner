@@ -186,6 +186,11 @@ references, XML round trips, scenario overflow and navigation in the editor.
 Quick print and batch tests compare the selected style in PDF outlines and ZPL
 raster output.
 
+`EditorRefinementTests` checks persistence and remapping of variant geometry,
+shared content and barcode dimensions, selecting a variant and checking
+scenario overflow at the canvas, passing the selected format and media to
+quick and batch print windows, and PDF page and ZPL raster dimensions.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

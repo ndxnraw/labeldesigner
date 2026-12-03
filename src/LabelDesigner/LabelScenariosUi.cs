@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using static EanEtikety.ManagementLayout;
 
@@ -76,9 +77,8 @@ namespace EanEtikety {
     ScenarioFinding finding=null;
     check=Btn(Loc.T("Skontrolovať všetky scenáre"),delegate{
      try{
-      var instant=currentTime();
-      if(!RunWork(window,"template-scenarios","Kontrolujem scenáre…",()=>InspectScenarios(template,instant),out var results))return;
-      finding=ShowScenarioFindings(window,template,results);
+      var selectedLayout=LabelLayoutVariant.Find(template,activeLayoutVariantId);
+      finding=ReviewScenarioLayouts(window,ProjectEditorLayout(template),selectedLayout?.ToString());
       if(finding==null)return;
       chosen=finding.Scenario.Id;show=true;window.DialogResult=DialogResult.OK;
      }catch(Exception ex){Error(ex);}
@@ -97,13 +97,8 @@ namespace EanEtikety {
     ApplyColors(window);
     if(window.ShowDialog(this)!=DialogResult.OK)return;
     if(changed)ChangeDocument(label=>label.Scenarios=template.Scenarios);
-    if(show)SelectScenario(chosen);
-    if(finding!=null){
-     // Keep the original element selected even if the sample suppressed its artwork.
-     SelectEditorIssue(finding.Issue);
-     if(finding.Issue.Element!=-2)FocusInspector();
-     else FocusProblems();
-    }
+    if(finding!=null)NavigateScenarioFinding(finding);
+    else if(show)SelectScenario(chosen);
 
     void UpdateActions(){
      add.Enabled=template.Scenarios.Count<LabelScenario.MaximumCount;
@@ -127,6 +122,20 @@ namespace EanEtikety {
    }
   }
 
+  ScenarioFinding ReviewScenarioLayouts(Form owner,LabelSettings template,string layoutCaption){
+   var instant=currentTime();
+   return RunWork(owner,"template-scenarios","Kontrolujem scenáre…",()=>InspectScenarios(template,instant),out var results)?
+    ShowScenarioFindings(owner,template,results,layoutCaption:layoutCaption):null;
+  }
+
+  void NavigateScenarioFinding(ScenarioFinding finding){
+   SelectScenario(finding.Scenario.Id);
+   // Keep the original element selected even if the sample suppressed its artwork.
+   SelectEditorIssue(finding.Issue);
+   if(finding.Issue.Element!=-2)FocusInspector();
+   else FocusProblems();
+  }
+
   sealed record ScenarioFinding(LabelScenario Scenario,LabelIssue Issue,string ElementName=null){
    public override string ToString()=>Scenario.Name+" · "+
     (ElementName==null?"":ElementName+" · ")+(Issue?.ToString()??Loc.T("Bez problémov"));
@@ -140,6 +149,8 @@ namespace EanEtikety {
     try{
      var draft=QuickPrint.PrepareScenario(template,scenario,instant);
      var issues=draft.SourceIssues();
+     var paperIssue=InspectLayoutPaper(template);
+     if(paperIssue!=null)issues.Add(paperIssue);
      if(draft.CanPrint){
       var artwork=draft.Label;
       var paper=new RectangleF(0,0,(float)artwork.Width,(float)artwork.Height);
@@ -174,10 +185,17 @@ namespace EanEtikety {
    return results;
   }
 
-  ScenarioFinding ShowScenarioFindings(Form owner,LabelSettings template,List<ScenarioFinding> findings,string navigateLabel="Prejsť v editore"){
+  static LabelIssue InspectLayoutPaper(LabelSettings template){
+   try{OutputPlan.ValidateLayout(template);return null;}
+   catch(InvalidDataException ex){return new LabelIssue{Blocking=true,Message=ex.Message};}
+  }
+
+  ScenarioFinding ShowScenarioFindings(Form owner,LabelSettings template,List<ScenarioFinding> findings,
+     string navigateLabel="Prejsť v editore",string layoutCaption=null){
    using var window=FeatureForm("Kontrola testovacích scenárov",840,480);
    var root=Rows();window.Controls.Add(root);
    int problems=findings.FindAll(item=>item.Issue!=null).Count;
+   if(layoutCaption!=null)ManagementLayout.AddRow(root,Description(layoutCaption));
    ManagementLayout.AddRow(root,Description(string.Format(Loc.T("Scenáre: {0} · Problémy: {1}"),template.Scenarios.Count,problems)));
    var list=new ListBox{Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,
     Name="scenarioFindings",AccessibleName=Loc.T("Kontrola testovacích scenárov")};

@@ -53,7 +53,7 @@ namespace EanEtikety {
     args.Cancel=selection.Count==0;
     visibility.Enabled=CanEditVisibility();
     stack.Enabled=CanConfigureStack();
-    edit.Enabled=selection.Count==1&&!elementMetadata.Exists(m=>m.Index==selection[0]&&m.Locked);
+    edit.Enabled=selection.Count==1&&(!LayoutVariantPreviewActive||selection[0]>=-1)&&!elementMetadata.Exists(m=>m.Index==selection[0]&&m.Locked);
     inputBinding.Visible=OffersInputBinding(layerContextTarget);
     inputBinding.Enabled=!elementMetadata.Exists(m=>m.Index==layerContextTarget&&m.Locked);
     textStyle.Visible=layerContextTarget>=0&&layerContextTarget<grid.Rows.Count;
@@ -115,7 +115,7 @@ namespace EanEtikety {
   }
   bool ShowSelectionInspector(){int count=preview.Selection.Count;bool show=count!=1||preview.SelectedIndex==-2;selectionInspector.Visible=show;if(!show)return false;selectionOverview.Text=count==0?Loc.T("Nie je vybraný prvok"):Loc.T("Vybrané prvky")+": "+count;foreach(var button in selectionActions)button.Enabled=count>0;selectionVisibility.Enabled=CanEditVisibility();selectionStack.Enabled=CanConfigureStack();multiTextStylesAction.Visible=preview.Selection.Exists(index=>index>=0&&!elementMetadata.Exists(meta=>meta.Index==index&&meta.Locked));codeInspector.Visible=textInspector.Visible=false;return true;}
   void ToggleSelectionLock(){var selected=SelectedElements();bool unlock=selected.Count>0&&selected.TrueForAll(index=>elementMetadata.Exists(m=>m.Index==index&&m.Locked));Arrange(unlock?"unlock":"lock");}
-  void EditSelection(){if(preview.Selection.Count!=1)return;int index=preview.SelectedIndex;if(elementMetadata.Exists(m=>m.Index==index&&m.Locked))return;if(index==-1){FocusInspector();return;}if(index>=0)BeginInlineText(index);else if(index<=-3)EditSymbol(index);}
+  void EditSelection(){if(preview.Selection.Count!=1)return;int index=preview.SelectedIndex;if(elementMetadata.Exists(m=>m.Index==index&&m.Locked))return;if(index==-1){FocusInspector();return;}if(index>=0)BeginInlineText(index);else if(index<=-3&&!LayoutVariantPreviewActive)EditSymbol(index);}
   void SelectEditorIssue(LabelIssue issue){preview.HighlightedSafetyZone=issue?.SafetyZone;if(issue!=null&&issue.Element!=-2){preview.SelectElement(issue.Element);preview.ProblemElements.Clear();preview.ProblemElements.Add(issue.Element);}preview.Invalidate();}
   void SyncIssueViews(){if(problemView==null)return;var issues=scenarioPreviewIssues??labelIssues;problemView.SetIssues(issues);workspaceTabs.SetTitle(1,Loc.T("Kontrola")+(issues.Count==0?"":" ("+issues.Count+")"));}
   void FocusProblems(){if(workspaceTabs==null)return;if(studioBody.ColumnStyles[0].Width==0)SetStudioPanel(0,true);workspaceTabs.SelectedIndex=1;problemView.FocusList();}

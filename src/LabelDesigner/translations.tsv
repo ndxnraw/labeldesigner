@@ -1437,6 +1437,24 @@ Neplatné pravidlo textového štýlu.	Invalid text style rule.	Neplatné pravid
 Zdroj pravidla textového štýlu už nie je dostupný.	The source for the text style rule is no longer available.	Zdroj pravidla textového stylu už není dostupný.	A szövegstílus-szabály forrása már nem érhető el.
 Zdroj pravidla textového štýlu obsahuje chybu.	The source for the text style rule contains an error.	Zdroj pravidla textového stylu obsahuje chybu.	A szövegstílus-szabály forrása hibát tartalmaz.
 Pravidlá s týmto štýlom · {0}	Rules using this style · {0}	Pravidla s tímto stylem · {0}	Ezt a stílust használó szabályok · {0}
+Variant rozloženia	Layout variant	Varianta rozložení	Elrendezésváltozat
+Základné rozloženie	Base layout	Základní rozložení	Alapelrendezés
+Varianty rozloženia…	Layout variants…	Varianty rozložení…	Elrendezésváltozatok…
+Náhľad variantu · rozmery a polohu upravíte v správe variantov.	Variant preview · edit dimensions and positions in the variant manager.	Náhled varianty · rozměry a polohu upravíte ve správě variant.	Változat előnézete · a méretek és pozíciók a változatkezelőben szerkeszthetők.
+Rozloženie a profil média sa ukladajú do tej istej šablóny. Obsah a štýly sú spoločné.	The layout and media profile are saved in the same template. Content and styles are shared.	Rozložení a profil média se ukládají do téže šablony. Obsah a styly jsou společné.	Az elrendezés és a médiaprofil ugyanabba a sablonba kerül. A tartalom és a stílusok közösek.
+Pridať variant zmenou rozmerov…	Add variant by resizing…	Přidat variantu změnou rozměrů…	Változat hozzáadása átméretezéssel…
+Pridať variant…	Add variant…	Přidat variantu…	Változat hozzáadása…
+Variant {0}	Variant {0}	Varianta {0}	{0}. változat
+Upraviť variant rozloženia	Edit layout variant	Upravit variantu rozložení	Elrendezésváltozat szerkesztése
+Názov variantu	Variant name	Název varianty	Változat neve
+Prvky a zvislé skupiny	Elements and vertical groups	Prvky a svislé skupiny	Elemek és függőleges csoportok
+Zadajte jedinečný názov variantu.	Enter a unique variant name.	Zadejte jedinečný název varianty.	Adjon meg egyedi változatnevet.
+Zadajte platnú hodnotu pre {0}.	Enter a valid value for {0}.	Zadejte platnou hodnotu pro {0}.	Adjon meg érvényes értéket ehhez: {0}.
+Neplatný variant rozloženia.	Invalid layout variant.	Neplatná varianta rozložení.	Érvénytelen elrendezésváltozat.
+Variant rozloženia už nie je dostupný.	The layout variant is no longer available.	Varianta rozložení již není dostupná.	Az elrendezésváltozat már nem érhető el.
+Rozloženie a médium určujú pravidlá výberu šablóny.	The template selection rules determine layout and media.	Rozložení a médium určují pravidla výběru šablony.	Az elrendezést és a médiát a sablonválasztási szabályok határozzák meg.
+Spravovať varianty…	Manage variants…	Spravovat varianty…	Változatok kezelése…
+Varianty	Variants	Varianty	Változatok
 Ukážka položky	Sample item	Ukázka položky	Mintatétel
 Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
 Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete
