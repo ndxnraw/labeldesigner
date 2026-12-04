@@ -197,6 +197,12 @@ uses canvas mouse gestures on a rotated image and verifies the live preview,
 frame-preserving reset and replacement, Windows print rendering and the crop
 in the exported PDF and ZPL.
 
+`EditorRefinementTests` exercises Ctrl+K, accent-insensitive matching,
+keyboard result selection, command availability, assigning and running an
+alias, and keeping editing-side shortcuts in text inputs. Checking occupied
+keys, cancelling, saving and reading local shortcuts are covered by
+`AccessibilityUiTests`.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

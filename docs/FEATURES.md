@@ -14,6 +14,12 @@ vykresľovanie a exporty. Samostatný Windows x64 ZIP obsahuje runtime.
 Existujúce projekty, šablóny a profily tlače zostávajú použiteľné offline.
 Názov produktu je naďalej Pre-release.
 
+**Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
+Hľadať možno podľa názvu príkazu, ponuky aj skratky, tiež bez diakritiky.
+Šípky menia výber a Enter spustí dostupný príkaz. Vlastné skratky
+sa ukladajú do miestneho pracovného priečinka a dopĺňajú predvolené.
+Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
+
 ## Nové možnosti
 
 - **Tlač viacerých položiek** v ponuke **Projekt → Tlač viacerých položiek…**

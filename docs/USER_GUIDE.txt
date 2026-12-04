@@ -18,6 +18,19 @@ Ctrl/Shift pridáva prvky do výberu; ťahanie prázdnej plochy vytvorí výbero
 Podrobný postup a limity: docs/FEATURES.md.
 Počet etikiet v dávke/hárku a počet kópií celej tlačovej úlohy sú odlišné.
 
+VYHĽADÁVANIE PRÍKAZOV A KLÁVESOVÉ SKRATKY
+
+Stlačte Ctrl+K alebo vyberte Nástroje → Nastavenia a pomoc → Vyhľadať
+príkaz…. Zadajte časť názvu, napríklad bez diakritiky pridat ciaru.
+Hľadať možno aj podľa ponuky alebo skratky. Šípky vyberú výsledok,
+Enter spustí dostupný príkaz a Esc zavrie vyhľadávanie.
+
+Klávesové skratky… otvoríte z vyhľadávania alebo z ponuky Nastavenia
+a pomoc. Vyberte príkaz, prejdite do poľa Vlastná skratka a stlačte
+kombináciu. Použiť ju uloží pre tento počítač. Obsadená kombinácia
+zobrazí príkaz alebo účel, pre ktorý sa používa. Vlastné skratky
+fungujú pri práci mimo textových a vstupných polí.
+
 OKNÁ A TÉMA
 Vlastné okná a hlášky používajú logo ND LabelDesigner a titulok zladený
 s aktuálnou témou. Ovládanie okien zostáva natívne. Systémové dialógy

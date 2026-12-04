@@ -138,6 +138,7 @@ public partial class MainForm {
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
   keyboardHeaderFocus=(key&Keys.KeyCode)==Keys.Tab;
+  if(key==EditorShortcutBindings.SearchKey){ShowEditorCommandSearch();return true;}
   if(key==Keys.Escape&&preview.ImageCropKey(key))return true;
   if(key==(Keys.Control|Keys.Oemplus)||key==(Keys.Control|Keys.Shift|Keys.Oemplus)||key==(Keys.Control|Keys.Add)){AdjustCanvasZoom(true);return true;}
   if(key==(Keys.Control|Keys.OemMinus)||key==(Keys.Control|Keys.Subtract)){AdjustCanvasZoom(false);return true;}
@@ -155,6 +156,7 @@ public partial class MainForm {
   if(key==(Keys.Control|Keys.S)){Save();return true;}
   if(key==(Keys.Control|Keys.Shift|Keys.S)){SaveAs();return true;}
   if(key==(Keys.Control|Keys.P)){PrintLabel();return true;}
+  if(TryRunCustomShortcut(key))return true;
   return base.ProcessCmdKey(ref msg,key);
  }
 }

@@ -28,35 +28,30 @@ public partial class MainForm {
  }
  void BuildProjectMenu() {
   PrepareFeatureMenu(projectMenu);
-  var open=FeatureItem("Otvoriť",HeaderIcon.Open,Open);open.ShortcutKeyDisplayString="Ctrl+O";
-  var save=FeatureItem("Uložiť",HeaderIcon.Save,Save);save.ShortcutKeyDisplayString="Ctrl+S";
-  var saveAs=FeatureItem("Uložiť ako",HeaderIcon.SaveAs,SaveAs);saveAs.ShortcutKeyDisplayString="Ctrl+Shift+S";
-  projectMenu.Items.AddRange(new ToolStripItem[]{open,save,saveAs,new ToolStripSeparator(),
-   FeatureItem("Šablóny a nedávne projekty",HeaderIcon.Library,ShowLibrary),
+  projectMenu.Items.AddRange(new ToolStripItem[]{EditorMenuItem("open"),EditorMenuItem("save"),EditorMenuItem("save-as"),new ToolStripSeparator(),
+   EditorMenuItem("templates"),
    FeatureItem("Upraviteľné polia šablóny…",HeaderIcon.AddText,ConfigureQuickPrintFields),
-   FeatureItem(TextStylesTitle,HeaderIcon.AddText,ManageNamedTextStyles),
+   EditorMenuItem("text-styles"),
    FeatureItem(TemplateInputsTitle,HeaderIcon.Data,()=>EditTemplateInputs()),
    FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),
-   FeatureItem(SharedCatalogLibraryTitle,HeaderIcon.Library,ShowSharedCatalogLibrary),
-   FeatureItem(CatalogQuickPrintTitle,HeaderIcon.Print,ShowCatalogQuickPrint),
+   EditorMenuItem("catalogs"),
+   EditorMenuItem("catalog-print"),
    FeatureItem(CatalogSessionTitle,HeaderIcon.Print,ShowCatalogPrintSession),
    FeatureItem(SharedCatalogLinkTitle,HeaderIcon.Data,EditSharedCatalogLink),
-   FeatureItem("Jazyky etikety…",HeaderIcon.Data,EditLabelLanguages),
+   EditorMenuItem("label-languages"),
    FeatureItem("Automatické ukladanie",HeaderIcon.AutoSave,RecoveryPreferences)});
  }
  void BuildInsertMenu() {
   PrepareFeatureMenu(insertMenu);
-  var pasteImage=FeatureItem("Vložiť obrázok zo schránky",HeaderIcon.Image,PasteImage);
-  pasteImage.ShortcutKeyDisplayString="Ctrl+V";
   insertMenu.Items.AddRange(new ToolStripItem[]{
-   FeatureItem("Pridať text",HeaderIcon.AddText,AddText),
-   FeatureItem("Knižnica blokov…",HeaderIcon.Library,ShowBlockLibrary),
-   FeatureItem("Vložiť obrázok",HeaderIcon.Image,AddImage),
+   EditorMenuItem("add-text"),
+   EditorMenuItem("blocks"),
+   EditorMenuItem("add-image"),
    FeatureItem(MappedImageTitle,HeaderIcon.Image,()=>EditMappedImage(-2)),
-   FeatureItem("Pridať kód…",HeaderIcon.Barcode,()=>ChooseBarcode(false)),
-   FeatureItem("Pridať čiaru…",HeaderIcon.Image,()=>EditShape(-2,true)),
-   FeatureItem("Pridať obdĺžnik…",HeaderIcon.Image,()=>EditShape(-2,false)),
-   FeatureItem("Symbol Zálohované",HeaderIcon.Deposit,()=>EditSymbol(-2)),pasteImage});
+   EditorMenuItem("add-code"),
+   EditorMenuItem("add-line"),
+   EditorMenuItem("add-rectangle"),
+   FeatureItem("Symbol Zálohované",HeaderIcon.Deposit,()=>EditSymbol(-2)),EditorMenuItem("paste-image")});
   if(hideBarcode)insertMenu.Items.Insert(5,FeatureItem("Obnoviť hlavný kód",HeaderIcon.Barcode,AddBarcodeObject));
  }
  void GroupedFeatureMenu() {
@@ -65,14 +60,18 @@ public partial class MainForm {
   layout.DropDownItems.Add(FeatureItem("Rozloženie a výber",HeaderIcon.Panels,ShowArrange));
   var stack=FeatureItem(StackTitle,HeaderIcon.Panels,ConfigureStack);
   stack.Enabled=CanConfigureStack();layout.DropDownItems.Add(stack);
-  layout.DropDownItems.Add(FeatureItem("Zmeniť rozmery etikety…",HeaderIcon.Panels,ShowResizeLabel));
+  layout.DropDownItems.Add(EditorMenuItem("resize-label"));
   layout.DropDownItems.Add(FeatureItem("Uložiť výber ako blok…",HeaderIcon.Save,SaveSelectionAsBlock));
-  layout.DropDownItems.Add(FeatureItem("Samolepiace hárky",HeaderIcon.Table,EditSheet));
+  layout.DropDownItems.Add(EditorMenuItem("sheet"));
   var maintenance=FeatureGroup("Kontrola a údržba",HeaderIcon.Tools);
   maintenance.DropDownItems.Add(FeatureItem("História tlače",HeaderIcon.Print,ShowPrintHistory));
-  maintenance.DropDownItems.Add(FeatureItem("Správa aplikácie…",HeaderIcon.Tools,ShowApplicationManagement));
+  maintenance.DropDownItems.Add(EditorMenuItem("management"));
   var help=FeatureGroup("Nastavenia a pomoc",HeaderIcon.Settings);
-  help.DropDownItems.Add(FeatureItem("Nastavenia",HeaderIcon.Settings,StudioPreferences));
+  var search=FeatureItem(SearchCommandsTitle,HeaderIcon.Zoom,ShowEditorCommandSearch);
+  search.ShortcutKeyDisplayString="Ctrl+K";
+  help.DropDownItems.Add(search);
+  help.DropDownItems.Add(EditorMenuItem("shortcuts"));
+  help.DropDownItems.Add(EditorMenuItem("preferences"));
   help.DropDownItems.Add(FeatureItem("Návod",HeaderIcon.Help,Help));
   help.DropDownItems.Add(FeatureItem("O aplikácii",HeaderIcon.About,()=>UiMessageBox.Show(this,
    "ND LabelDesigner — Pre-release\r\n\r\nCreated by Daniel Návojský (ndxnraw) using Codex | 2026",Loc.T("O aplikácii"))));

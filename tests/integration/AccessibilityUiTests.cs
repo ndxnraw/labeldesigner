@@ -1,4 +1,4 @@
-using System;using System.IO;using System.Drawing;using System.Windows.Forms;using System.Reflection;using System.Collections.Generic;using EanEtikety;
+using System;using System.IO;using System.Drawing;using System.Windows.Forms;using System.Reflection;using System.Collections.Generic;using System.Linq;using System.Xml.Linq;using EanEtikety;
 class AccessibilityUiTests {
  static string dir;static int checks;static readonly BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
  static void Check(bool value,string why){checks++;if(!value)throw new Exception(why);}
@@ -87,6 +87,98 @@ class AccessibilityUiTests {
   Call(main,"Apply",LabelSettings.Default());main.Close();
  }}}
  static void Failures(){var type=typeof(MainForm).Assembly.GetType("EanEtikety.UiFailure");Check(type!=null,"actionable error guidance exists");var method=type.GetMethod("Describe");foreach(string lang in Loc.Codes){Loc.Language=lang;foreach(Exception error in new Exception[]{new UnauthorizedAccessException("detail-marker"),new IOException("detail-marker"),new FormatException("detail-marker"),new Exception("detail-marker")}){string text=(string)method.Invoke(null,new object[]{error,"diag-marker"});Check(text.Contains("detail-marker")&&text.Contains("diag-marker"),"failure retains detail and reference");Check(text.Contains(Loc.T("Podrobnosti")),"failure labels detail");Check(text.Length>100,"failure includes guidance");Check(lang=="sk"||!text.StartsWith("Nemáte oprávnenie")&&!text.StartsWith("Súbor alebo zariadenie")&&!text.StartsWith("Údaje sa nepodarilo")&&!text.StartsWith("Operáciu sa nepodarilo"),"failure explanation translated");}}}
+ static void ShortcutDialog(MainForm owner,Action<Form> inspect){
+  var open=typeof(MainForm).GetMethod("ShowEditorShortcutSettings",flags);
+  Check(open!=null,"keyboard shortcut settings are available");
+  Exception error=null;bool seen=false;
+  using var timer=new Timer{Interval=30};
+  timer.Tick+=delegate{
+   foreach(Form f in Application.OpenForms)if(f!=owner&&f.Name=="editorShortcutSettings"){
+    timer.Stop();seen=true;
+    try{inspect(f);}catch(Exception ex){error=ex;}
+    if(f.Visible)f.DialogResult=DialogResult.Cancel;
+    break;
+   }
+  };
+  timer.Start();open.Invoke(owner,null);
+  Check(seen,"shortcut settings dialog opened");
+  if(error!=null)throw error;
+ }
+ static Dictionary<string,Keys> Shortcuts(MainForm owner)=>
+  (Dictionary<string,Keys>)typeof(MainForm).GetProperty("EditorShortcuts",flags).GetValue(owner);
+ static void ShortcutSettings(){
+  Loc.Language="sk";
+  string prefs=Path.Combine(dir,"shortcut-prefs.xml");
+  string path=Path.Combine(prefs+".workspace","editor-shortcuts.xml");
+  if(File.Exists(path))File.Delete(path);
+  string commandId;
+  using(var owner=new MainForm(prefs)){
+   Show(owner);
+   ShortcutDialog(owner,f=>{
+    var list=(ListBox)f.Controls.Find("shortcutCommands",true)[0];
+    var capture=(TextBox)f.Controls.Find("shortcutCapture",true)[0];
+    var feedback=(Label)f.Controls.Find("shortcutFeedback",true)[0];
+    Check(list.Items.Count>2&&capture.ReadOnly&&!string.IsNullOrEmpty(capture.AccessibleName),"shortcut controls exposed to keyboard and assistive technology");
+    list.SelectedIndex=0;
+    list.Focus();
+    Check(f.SelectNextControl(list,true,true,true,true)&&capture.Focused,"Tab reaches shortcut capture from command list");
+    foreach(var key in new[]{Keys.Control|Keys.K,Keys.Control|Keys.O,Keys.Control|Keys.B,Keys.F6,Keys.F10,Keys.Control|Keys.D0,Keys.A}){
+     Check(Key(capture,key)&&feedback.Text.Length>0&&capture.Text!="Ctrl+K","shortcut collision or unsupported key stays unassigned: "+key);
+    }
+    Check(Key(capture,Keys.F9)&&capture.Text=="F9","function shortcut is recorded directly from key press");
+    list.SelectedIndex=1;
+    Check(Key(capture,Keys.F9)&&capture.Text!="F9"&&feedback.Text.Contains("F9"),"shortcut collision with another custom command is reported");
+    Check(Shortcuts(owner).Count==0&&!File.Exists(path),"shortcut edits remain draft until Apply");
+    (f.CancelButton as Button).PerformClick();
+   });
+   Check(Shortcuts(owner).Count==0&&!File.Exists(path),"Cancel discards shortcut edits");
+   ShortcutDialog(owner,f=>{
+    var capture=(TextBox)f.Controls.Find("shortcutCapture",true)[0];
+    Check(Key(capture,Keys.Control|Keys.Shift|Keys.J)&&capture.Text=="Ctrl+Shift+J","Ctrl+Shift shortcut is recorded");
+    ((Button)f.Controls.Find("applyShortcuts",true)[0]).PerformClick();
+   });
+   commandId=Shortcuts(owner).Single().Key;
+   Check(Shortcuts(owner)[commandId]==(Keys.Control|Keys.Shift|Keys.J)&&File.Exists(path),"Apply saves active alias to the workspace");
+  }
+  using(var owner=new MainForm(prefs)){
+   Show(owner);
+   Check(Shortcuts(owner).Single().Key==commandId&&Shortcuts(owner)[commandId]==(Keys.Control|Keys.Shift|Keys.J),"shortcut loaded under same command ID across sessions");
+   ShortcutDialog(owner,f=>{
+    var clear=(Button)f.Controls.Find("clearShortcut",true)[0];
+    Check(clear.Enabled,"saved custom shortcut can be removed");
+    clear.PerformClick();
+    ((Button)f.Controls.Find("applyShortcuts",true)[0]).PerformClick();
+   });
+   Check(Shortcuts(owner).Count==0,"removing custom shortcut updates active aliases");
+  }
+  XElement Binding(string id,Keys key)=>new XElement("binding",new XAttribute("command",id),new XAttribute("key",(int)key));
+  using(var owner=new MainForm(prefs)){
+   Show(owner);
+   ShortcutDialog(owner,f=>{
+    var capture=(TextBox)f.Controls.Find("shortcutCapture",true)[0];
+    Check(Key(capture,Keys.F9)&&capture.Text=="F9","draft captures a shortcut before another instance saves");
+    new XElement("shortcuts",new XAttribute("version",1),Binding(commandId,Keys.F11)).Save(path);
+    ((Button)f.Controls.Find("applyShortcuts",true)[0]).PerformClick();
+    var feedback=(Label)f.Controls.Find("shortcutFeedback",true)[0];
+    Check(f.DialogResult==DialogResult.None&&feedback.Text==Loc.T("Klávesové skratky sa zmenili v inom okne. Zatvorte a znova otvorte nastavenia skratiek."),
+     "shortcut settings stay open and explain how to reload when an external change conflicts");
+    Check((int)XElement.Load(path).Element("binding").Attribute("key")== (int)Keys.F11,"shortcut conflict preserves the other instance's saved alias");
+   });
+   new XElement("shortcuts",new XAttribute("version",1),Binding(commandId,Keys.F12)).Save(path);
+   ShortcutDialog(owner,f=>{
+    var capture=(TextBox)f.Controls.Find("shortcutCapture",true)[0];
+    Check(capture.Text=="F12","reopening shortcut settings loads the other instance's saved change");
+   });
+  }
+  new XElement("shortcuts",new XAttribute("version",1),
+   Binding(commandId,Keys.Control|Keys.K),Binding("unknown",Keys.F9),
+   new XElement("binding",new XAttribute("command",commandId),new XAttribute("key","invalid")),
+   Binding(commandId,Keys.F9),Binding(commandId,Keys.F11)).Save(path);
+  using(var owner=new MainForm(prefs))
+   Check(Shortcuts(owner).Count==1&&Shortcuts(owner)[commandId]==Keys.F9,"stored aliases ignore reserved, retired, malformed and repeated mappings");
+  File.WriteAllText(path,"<!DOCTYPE shortcuts SYSTEM 'missing'><shortcuts version='1' />");
+  using(var owner=new MainForm(prefs))Check(Shortcuts(owner).Count==0,"unsafe XML cannot prevent editor startup");
+ }
  static void Resizing(){using(var f=new Form{ClientSize=new Size(240,180)}){var button=new ModernButton{Text="Text & focus"};var combo=new ModernComboBox{Text="Text"};f.Controls.Add(button);f.Controls.Add(combo);Show(f);foreach(int size in new[]{1,3,4,8,12,24,100}){button.Size=new Size(size,size);combo.Size=new Size(size,size);using(var b=new Bitmap(240,180))f.DrawToBitmap(b,new Rectangle(0,0,240,180));Check(true,"tiny control paints safely");}int redraws=0;combo.Invalidated+=delegate{redraws++;};combo.Focus();button.Focus();Check(redraws>=2,"combo focus transition invalidates custom surface");f.Close();}}
- [STAThread]static void Main(string[] args){dir=Path.GetFullPath(args[0]);Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Management();Tabs();Messages();Editor();Dialogs();Failures();Resizing();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" accessibility/layout/keyboard checks; synthetic scaling and contrast, no physical monitor transition or printing");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}finally{Loc.Language="sk";}}
+ [STAThread]static void Main(string[] args){dir=Path.GetFullPath(args[0]);Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ShortcutSettings();Management();Tabs();Messages();Editor();Dialogs();Failures();Resizing();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" accessibility/layout/keyboard checks; synthetic scaling and contrast, no physical monitor transition or printing");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}finally{Loc.Language="sk";}}
 }

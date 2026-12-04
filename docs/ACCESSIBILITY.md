@@ -4,6 +4,10 @@
 
 ## Klávesnica a orientácia
 
+- **Ctrl+K** otvorí vyhľadávanie príkazov. Šípky menia výber, textové pole
+  si ponechá fokus počas písania. Enter vykoná dostupný príkaz a Esc zavrie
+  okno. Nastavenia skratiek zachytia kombináciu kláves priamo v poli
+  Vlastná skratka. Pri úprave textu majú prednosť skratky textového poľa.
 - **Tab / Shift+Tab:** postup medzi dostupnými ovládacími prvkami. Vlastné tlačidlá
   a rozbaľovacie polia prekresľujú označenie aktívneho prvku pri zmene výberu.
 - **F6 / Shift+F6:** presun medzi príkazovou lištou, ľavými kartami, plátnom

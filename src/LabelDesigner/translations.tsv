@@ -1462,6 +1462,33 @@ Použiť výrez	Apply crop	Použít výřez	Kivágás alkalmazása
 Obnoviť výrez	Reset crop	Obnovit výřez	Kivágás visszaállítása
 Nahradiť obrázok…	Replace image…	Nahradit obrázek…	Kép cseréje…
 Výrez zmeníte ťahaním úchytov. Obrázok posuniete potiahnutím v ráme. Enter potvrdí, Esc zruší.	Drag the handles to crop. Drag the image to move it inside the frame. Enter applies, Esc cancels.	Výřez změníte tažením úchytů. Obrázek posunete tažením v rámečku. Enter potvrdí, Esc zruší.	A fogantyúkkal módosíthatja a kivágást. A képet húzással mozgathatja a keretben. Enter alkalmazza, Esc megszakítja.
+Vyhľadať príkaz…	Find a command…	Vyhledat příkaz…	Parancs keresése…
+Hľadať príkaz	Search commands	Hledat příkaz	Parancsok keresése
+Výsledky vyhľadávania príkazov	Command search results	Výsledky vyhledávání příkazů	Parancskeresési találatok
+Príkaz	Command	Příkaz	Parancs
+Ponuka	Menu	Nabídka	Menü
+Skratka	Shortcut	Zkratka	Billentyűparancs
+Vykonať príkaz	Run command	Spustit příkaz	Parancs futtatása
+Príkaz teraz nie je dostupný.	This command is currently unavailable.	Příkaz teď není dostupný.	Ez a parancs jelenleg nem érhető el.
+Nenašli sa žiadne príkazy.	No commands match.	Nebyly nalezeny žádné příkazy.	Nincs megfelelő parancs.
+Klávesové skratky…	Keyboard shortcuts…	Klávesové zkratky…	Billentyűparancsok…
+Klávesové skratky	Keyboard shortcuts	Klávesové zkratky	Billentyűparancsok
+Príkazy	Commands	Příkazy	Parancsok
+Vlastná skratka	Custom shortcut	Vlastní zkratka	Egyéni billentyűparancs
+Odstrániť vlastnú skratku	Remove custom shortcut	Odstranit vlastní zkratku	Egyéni billentyűparancs törlése
+Predvolená skratka	Default shortcut	Výchozí zkratka	Alapértelmezett billentyűparancs
+Vyberte príkaz a v poli Vlastná skratka stlačte kombináciu kláves.	Select a command and press a key combination in the Custom shortcut field.	Vyberte příkaz a v poli Vlastní zkratka stiskněte kombinaci kláves.	Válasszon parancsot, majd az Egyéni billentyűparancs mezőben nyomja meg a kívánt billentyűkombinációt.
+Použite Ctrl alebo Ctrl+Shift s písmenom či číslicou, alebo funkčný kláves s voliteľným Ctrl a Shift.	Use Ctrl or Ctrl+Shift with a letter or digit, or a function key with optional Ctrl and Shift modifiers.	Použijte Ctrl nebo Ctrl+Shift s písmenem či číslicí nebo funkční klávesu s volitelným Ctrl a Shift.	Használja a Ctrl vagy a Ctrl+Shift billentyűt betűvel vagy számjeggyel, illetve egy funkcióbillentyűt választható Ctrl és Shift módosítókkal.
+Skratku {0} už používa príkaz {1}.	Shortcut {0} is already assigned to {1}.	Zkratku {0} již používá příkaz {1}.	A(z) {0} billentyűparancsot már a(z) {1} parancs használja.
+Skratka {0} je vyhradená pre {1}.	Shortcut {0} is reserved for {1}.	Zkratka {0} je vyhrazena pro {1}.	A(z) {0} billentyűparancs a következőhöz van fenntartva: {1}.
+úpravy textu	text editing	úpravy textu	szövegszerkesztés
+navigáciu v editore	editor navigation	navigaci v editoru	szerkesztőnavigáció
+systémové ponuky	system menus	systémové nabídky	rendszermenük
+ovládanie priblíženia	zoom controls	ovládání přiblížení	nagyításvezérlés
+otáčanie prvkov	element rotation	otáčení prvků	elemforgatás
+Klávesové skratky sa nepodarilo uložiť.	Could not save the keyboard shortcuts.	Klávesové zkratky se nepodařilo uložit.	A billentyűparancsok mentése sikertelen.
+Klávesové skratky sa zmenili v inom okne. Zatvorte a znova otvorte nastavenia skratiek.	Keyboard shortcuts changed in another window. Close and reopen shortcut settings.	Klávesové zkratky se změnily v jiném okně. Zavřete a znovu otevřete nastavení zkratek.	A billentyűparancsok egy másik ablakban megváltoztak. Zárja be, majd nyissa meg újra a beállításokat.
+Vložiť zo schránky	Paste from clipboard	Vložit ze schránky	Beillesztés a vágólapról
 Ukážka položky	Sample item	Ukázka položky	Mintatétel
 Vyberte stĺpec	Choose a column	Vyberte sloupec	Válasszon oszlopot
 Náhľad zmien katalógu	Catalog changes preview	Náhled změn katalogu	Katalógusmódosítások előnézete

@@ -28,10 +28,12 @@ namespace EanEtikety {
    AddEditorCommand(undoButton);
    AddEditorCommand(redoButton);
    AddEditorMenu("insertCommand","Vložiť",insertMenu,HeaderIcon.AddText,BuildInsertMenu);
-   AddEditorCommand(NamedEditorButton("batchCommand","Dávka",ShowBatch,HeaderIcon.Data));
+   var batch=FindEditorCommand("batch");
+   AddEditorCommand(NamedEditorButton("batchCommand",batch.Title,()=>RunEditorCommand(batch),batch.Icon));
 
    viewMenu=new UiContextMenuStrip();
-   viewMenu.Items.Add(Loc.T("Ľavý panel"),null,delegate{SetStudioPanel(0,studioBody.ColumnStyles[0].Width==0);});
+   var leftPanel=FindEditorCommand("left-panel");
+   viewMenu.Items.Add(Loc.T(leftPanel.Title),null,delegate{RunEditorCommand(leftPanel);});
    viewMenu.Items.Add(Loc.T("Vlastnosti"),null,delegate{SetStudioPanel(2,studioBody.ColumnStyles[2].Width==0);});
    viewMenu.Items.Add(Loc.T("Obnoviť rozloženie"),null,delegate{ResetStudioPanels();});
    viewMenu.Items.Add(Loc.T("Tabuľka"),null,delegate{tableSplit.Panel2Collapsed=!tableSplit.Panel2Collapsed;});
@@ -40,6 +42,7 @@ namespace EanEtikety {
    AddSafetyZoneMenu(viewMenu);
    viewMenu.Opening+=delegate{
     ((ToolStripMenuItem)viewMenu.Items[0]).Checked=studioBody.ColumnStyles[0].Width>0;
+    ((ToolStripMenuItem)viewMenu.Items[0]).ShortcutKeyDisplayString=CommandShortcutCaption(leftPanel);
     ((ToolStripMenuItem)viewMenu.Items[1]).Checked=studioBody.ColumnStyles[2].Width>0;
     ((ToolStripMenuItem)viewMenu.Items[3]).Checked=!tableSplit.Panel2Collapsed;
    };
@@ -47,10 +50,22 @@ namespace EanEtikety {
    AddEditorMenu("moreCommand","Nástroje",featureMenu,HeaderIcon.Tools,BuildFeatureMenu);
 
    exportMenu=new UiContextMenuStrip();
-   foreach(string format in new[]{"pdf","docx","zpl","svg"})
-    exportMenu.Items.Add(format=="docx"?"Word":format.ToUpperInvariant(),null,delegate{Export(format);});
+   foreach(string format in new[]{"pdf","docx","zpl","svg"}){
+    var command=FindEditorCommand(format);
+    var item=new ToolStripMenuItem(Loc.T(command.Title)){Tag=command};
+    item.Click+=delegate{RunEditorCommand(command);};
+    exportMenu.Items.Add(item);
+   }
+   exportMenu.Opening+=delegate{
+    foreach(ToolStripMenuItem item in exportMenu.Items){
+     var command=(EditorCommand)item.Tag;
+     item.ShortcutKeyDisplayString=CommandShortcutCaption(command);
+     item.Enabled=command.Enabled;
+    }
+   };
    AddEditorMenu("exportCommand","Exportovať",exportMenu,HeaderIcon.Export);
-   printPrimary=NamedEditorButton("printCommand","Tlač…",PrintLabel,HeaderIcon.Print);
+   var print=FindEditorCommand("print");
+   printPrimary=NamedEditorButton("printCommand",print.Title,()=>RunEditorCommand(print),print.Icon);
    printPrimary.AccessibleDescription="Ctrl+P";
    AddEditorCommand(printPrimary);
   }

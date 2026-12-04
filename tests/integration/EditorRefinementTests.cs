@@ -1118,6 +1118,100 @@ class EditorRefinementTests {
   Check(!((LabelSettings)Call(owner,"Read")).EditorReference.Hidden&&Pixel(21,19).G<117,"undo restores the reference display");
   Call(owner,"Apply",LabelSettings.Default());owner.Close();
  }
+ static void EditorCommandSearch(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"command-search.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+  owner.Show();owner.Hide();owner.Show();Application.DoEvents();
+  var canvas=F<PreviewPanel>(owner,"preview");
+  canvas.Focus();
+  int before=((LabelSettings)Call(owner,"Read")).Texts.Count;
+  Drive(owner,"commandSearchQuery",dialog=>{
+   var query=(TextBox)dialog.Controls.Find("commandSearchQuery",true).Single();
+   var results=(ListView)dialog.Controls.Find("commandSearchResults",true).Single();
+   Check(query.Focused,"Ctrl+K focuses the command search field");
+   query.Text="Pridat ciaru";
+   Check(results.Items.Count==1&&results.Items[0].Text==Loc.T("Pridať čiaru…"),
+    "command search matches a localized caption without diacritics");
+   query.Text="exportovat";
+   Check(results.Items.Count==4&&results.SelectedIndices[0]==0,"the menu path is searchable without accents");
+   Key(dialog,Keys.Down);
+   Check(query.Focused&&results.SelectedIndices[0]==1,"Down moves the result selection while text input owns focus");
+   Key(dialog,Keys.Up);
+   Check(results.SelectedIndices[0]==0,"Up returns to the preceding result");
+   query.Text="pridat text";
+   Check(results.Items.Count==1&&results.Items[0].Text==Loc.T("Pridať text"),"the named editor action is discoverable");
+   Key(dialog,Keys.Enter);
+  },()=>{Key(owner,Keys.Control|Keys.K);return null;});
+  Check(((LabelSettings)Call(owner,"Read")).Texts.Count==before+1,"Enter runs the ordinary Add text command");
+  Call(owner,"Apply",LabelSettings.Default());Call(owner,"ResetHistory",true);
+  F<TextBox>(owner,"ean").Text="invalid";
+  Call(owner,"UpdatePreview");
+  Drive(owner,"commandSearchQuery",dialog=>{
+   var query=(TextBox)dialog.Controls.Find("commandSearchQuery",true).Single();
+   var results=(ListView)dialog.Controls.Find("commandSearchResults",true).Single();
+   query.Text="pdf";
+   Check(results.Items.Count==1&&!((Button)dialog.AcceptButton).Enabled,"a blocked export is visible and unavailable");
+   Key(dialog,Keys.Enter);
+   Check(dialog.Visible,"Enter cannot run the unavailable command");
+   Key(dialog,Keys.Escape);
+  },()=>{Key(owner,Keys.Control|Keys.K);return null;});
+  F<TextBox>(owner,"ean").Text=LabelSettings.Default().Ean;
+  Check(!F<Button>(owner,"pdf").Enabled,"the output preview is due for refresh");
+  Drive(owner,"commandSearchQuery",dialog=>{
+   ((TextBox)dialog.Controls.Find("commandSearchQuery",true).Single()).Text="pdf";
+   Check(((Button)dialog.AcceptButton).Enabled,"opening command search refreshes pending document validation");
+   Key(dialog,Keys.Escape);
+  },()=>{Key(owner,Keys.Control|Keys.K);return null;});
+  Call(owner,"Apply",LabelSettings.Default());Call(owner,"ResetHistory",true);
+  Keys custom=Keys.Control|Keys.Shift|Keys.J;
+  canvas.Focus();
+  Drive(owner,"shortcutCapture",dialog=>{
+   var commands=(ListBox)dialog.Controls.Find("shortcutCommands",true).Single();
+   commands.SelectedItem=commands.Items.Cast<object>().Single(item=>item.ToString()==Loc.T("Pridať text"));
+   var capture=(TextBox)dialog.Controls.Find("shortcutCapture",true).Single();
+   Check(capture.Focus(),"keyboard capture can take focus");
+   Key(capture,custom);
+   Check(capture.Text=="Ctrl+Shift+J","the custom chord is displayed");
+   Check((bool)Call(dialog,"ProcessDialogKey",Keys.Enter),"Enter saves the custom shortcut without the mouse");
+  },()=>Drive(owner,"commandSearchQuery",dialog=>{
+   ((TextBox)dialog.Controls.Find("commandSearchQuery",true).Single()).Text="klavesove skratky";
+   Key(dialog,Keys.Enter);
+  },()=>{Key(owner,Keys.Control|Keys.K);return null;}));
+  Call(owner,"BuildInsertMenu");
+  Check(((ToolStripMenuItem)F<ContextMenuStrip>(owner,"insertMenu").Items[0]).ShortcutKeyDisplayString=="Ctrl+Shift+J",
+   "the editor menu shows the assigned shortcut");
+  canvas.Focus();
+  Key(owner,custom);
+  Check(((LabelSettings)Call(owner,"Read")).Texts.Count==before+1,"the custom shortcut runs the editor action");
+  canvas.SelectElement(0);
+  var input=F<TextBox>(owner,"inspectText");
+  Key(owner,Keys.F4);
+  Check(input.Focused,"F4 focuses text editing after command search: visible="+input.Visible+
+   ", enabled="+input.Enabled+", selection="+canvas.SelectedIndex+", active="+owner.ActiveControl?.GetType().Name+
+   ", ownerActive="+(Form.ActiveForm==owner)+", canFocus="+input.CanFocus+", containsFocus="+owner.ContainsFocus);
+  foreach(var key in new[]{custom,Keys.Control|Keys.C,Keys.Control|Keys.V,Keys.Control|Keys.X,Keys.Control|Keys.Z,Keys.Control|Keys.Y})
+   Check(!(bool)Call(owner,"ProcessCmdKey",new Message(),key),"the editor leaves the chord to text editing: "+key);
+  Check(((LabelSettings)Call(owner,"Read")).Texts.Count==before+1,"the custom shortcut cannot run while typing");
+  bool wasBold=StyledText.At(((LabelSettings)Call(owner,"Read")).Texts[0],0).HasFlag(TextEmphasis.Bold);
+  input.Select(0,2);
+  Key(input,Keys.Control|Keys.B);
+  var formatted=((LabelSettings)Call(owner,"Read")).Texts[0];
+  Check(StyledText.At(formatted,0).HasFlag(TextEmphasis.Bold)!=wasBold&&
+   StyledText.At(formatted,2).HasFlag(TextEmphasis.Bold)==wasBold,
+   "the native editor's formatting chord still toggles bold only on the selection");
+  var layers=F<ListBox>(owner,"elementList");
+  layers.Focus();
+  Check(layers.Focused,"the layer list receives keyboard focus after editing properties");
+  Key(owner,Keys.Enter);
+  var inline=F<TextBox>(owner,"inlineText");
+  Check(inline?.Focused==true&&!(bool)Call(owner,"ProcessCmdKey",new Message(),custom),
+   "the custom shortcut cannot run while editing text directly on the canvas");
+  Key(inline,Keys.Control|Keys.I);
+  Key(inline,Keys.Enter);
+  Check(StyledText.At(((LabelSettings)Call(owner,"Read")).Texts[0],0).HasFlag(TextEmphasis.Italic),
+   "inline formatting and confirmation still use their keyboard shortcuts");
+  Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
  static void CanvasImages(string dir){
   string source=Path.Combine(dir,"canvas-image.svg");
   File.WriteAllText(source,"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'><rect width='45' height='50'/><rect x='90' width='10' height='50'/></svg>");
@@ -2568,5 +2662,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

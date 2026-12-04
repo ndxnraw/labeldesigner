@@ -15,6 +15,7 @@ namespace EanEtikety {
   readonly Label information;
   readonly ModernButton primary, onlineCheck, restartPrepared, rollback;
   readonly string installedId;
+  ModernTabs managementTabs;
   UpdateOffer offer;
   string prepared,preparedId;
   Func<UpdateNetwork> networkFactory=()=>new UpdateNetwork();
@@ -97,7 +98,7 @@ namespace EanEtikety {
 
   internal void AddManagementPages(Action<Panel> buildBackup,Func<Panel,Button> buildDiagnostics) {
    Text=Loc.T("Správa aplikácie");
-   var tabs=new ModernTabs{Dock=DockStyle.Fill,Margin=Padding.Empty,AccessibleName=Text,CompactColumns=3,SingleTabStop=true};
+   var tabs=managementTabs=new ModernTabs{Dock=DockStyle.Fill,Margin=Padding.Empty,AccessibleName=Text,CompactColumns=3,SingleTabStop=true};
    var updates=tabs.AddPage(Loc.T("Aktualizácie"));
    updates.AutoScroll=false;
    layout.Controls.Remove(updatePage);
@@ -110,6 +111,8 @@ namespace EanEtikety {
    layout.Controls.Add(tabs,0,0);
    RefreshPalette();
   }
+
+  internal void SelectManagementPage(int index){if(managementTabs!=null)managementTabs.SelectedIndex=index;}
 
   protected override void OnSystemColorsChanged(EventArgs e) {
    base.OnSystemColorsChanged(e);
@@ -254,10 +257,14 @@ namespace EanEtikety {
    return dialog;
   }
 
-  void ShowApplicationManagement() {
+  void ShowApplicationManagement()=>ShowManagementPage(0);
+
+  void ShowManagementPage(int index) {
    var service=updateActivationFactory();
-   using(var dialog=CreateApplicationManagement(service))
+   using(var dialog=CreateApplicationManagement(service)){
+    dialog.SelectManagementPage(index);
     if(dialog.ShowDialog(this)==DialogResult.OK)CompleteUpdateSwitch(service,dialog.RequestedDirectory,dialog.RollbackRequested);
+   }
   }
 
   void CompleteUpdateSwitch(UpdateActivation service,string target,bool rollback){FormClosingEventHandler handler=delegate(object sender,FormClosingEventArgs e){if(e.Cancel)return;try{if(rollback)service.Rollback(updateRunningDirectory,updateLauncher);else service.Activate(updateRunningDirectory,target,updateLauncher);}catch(Exception ex){e.Cancel=true;Error(ex);}};FormClosing+=handler;try{Close();}finally{FormClosing-=handler;}}
