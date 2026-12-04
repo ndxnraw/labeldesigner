@@ -22,6 +22,8 @@ class Revision308Tests {
  }Check(seen,"dialog opened: "+method);if(failure!=null)throw failure;}
  [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{
   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  string zpl=Path.Combine(dir,"test.zpl");
+  File.WriteAllText(zpl,"^XA^PW400^LL300^FO10,10^GB50,50,2^FS^XZ");
   using(var stream=typeof(MainForm).Assembly.GetManifestResourceStream("AppLogo.ico"))using(var icon=new Icon(stream))Logo=IconData(icon);
   using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();
    foreach(bool dark in new[]{true,false}){
@@ -31,7 +33,7 @@ class Revision308Tests {
     }
     Dialog(main,dark,"StudioPreferences");Dialog(main,dark,"EditTextDialog",0);Dialog(main,dark,"EditGs1");Dialog(main,dark,"EditSymbol",-2);
     var preview=(PreviewPanel)typeof(MainForm).GetField("preview",flags).GetValue(main);preview.SelectElement(0);Dialog(main,dark,"CustomRotation");
-    Dialog(main,dark,"ShowZpl","test.zpl","^XA^PW400^LL300^FO10,10^GB50,50,2^FS^XZ");
+    Dialog(main,dark,"OpenImportedFile",zpl);
     using(var print=(Form)Call(main,"CreatePrintWindow",LabelSettings.Default())){Verify(print,dark,"print");}
    }
    Call(main,"Apply",LabelSettings.Default());main.Close();

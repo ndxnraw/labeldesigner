@@ -507,8 +507,18 @@ Pridať kód… otvorí katalóg s vyhľadávaním, kategóriami a príkladmi.
 Podrobné pravidlá a limity údajov nájdete v BARCODE_CATALOG.md.
 
 Otvoriť podporuje projekty XML a ZPL/PRN. Vlastné ZPL s projektovými údajmi
-sa otvorí na editáciu; cudzí podporovaný ZPL sa zobrazí v samostatnom náhľade.
-Zobrazenie natívnych fontov cudzieho ZPL môže byť približné.
+sa otvorí priamo v editore. Pri ZPL z iného programu vyberte DPI pôvodnej
+tlačiarne a porovnajte náhľady. Rozmery v bodoch sa podľa DPI prepočítajú
+na milimetre. Ak v súbore chýba šírka alebo výška, použije sa príslušný
+rozmer otvoreného projektu a zobrazí sa upozornenie.
+
+Prevod podporuje jednu etiketu s bežnými textami, kódmi EAN-13, EAN-8,
+UPC-A, Code 128, Code 39, Interleaved 2 of 5, čiernymi rámčekmi a vloženou
+grafikou GFA. Písmo a popisy kódov používa v približnej podobe. Pri
+nepodporovanom príkaze ostane dostupný zdrojový kód a uloženie jeho kópie.
+Pôvodný ZPL/PRN zostane zachovaný. Výsledok môžete otvoriť v editore, uložiť
+do nového súboru .ean.xml alebo pridať do knižnice šablón.
+
 Exportovať ponúka PDF, Word, ZPL a SVG. SVG má transparentné pozadie.
 Word obsahuje samostatné SVG časti s PNG alternatívami pre staršie čítačky.
 

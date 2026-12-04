@@ -40,6 +40,7 @@ public class LabelSettings {
  public string Unit="mm";public bool DarkMode=true;
  public int Kind=13, Copies=1;
  public bool Gs1Mode=false;public List<AiValue> ApplicationIdentifiers=new List<AiValue>();
+ internal bool Code128SubsetB;
  public double Width=60, Height=45, Dpi=300;
  public double BarX=10, BarY=10, BarWidth=40, BarHeight=23.5, DigitSize=8;
  public bool Digits=true, Sheet=false;

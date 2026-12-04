@@ -349,6 +349,12 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Kontrola etikety:** chyby a upozornenia, výber dotknutého prvku kliknutím,
   presahy, text, údaje kódov, voľný priestor kódov a rozlíšenie obrázkov.
   Kontrolné rámčeky sa neexportujú.
+- **Prevod ZPL/PRN:** cez **Otvoriť** vyberte súbor a DPI pôvodnej tlačiarne.
+  Náhľad zdroja a projektu sa zobrazí v rovnakej mierke. Podporovaný text,
+  čiarové kódy, rámčeky a vložená grafika sa prevedú na samostatné prvky.
+  Výsledok možno otvoriť v editore, uložiť ako nový projekt alebo pridať
+  do knižnice šablón. Porovnanie označuje približné písmo a použité
+  náhradné rozmery. Prevod jednej etikety prebieha offline.
 - **Obrázky:** PNG, JPEG a podporovaná vektorová podmnožina SVG, uloženie priamo
   v projekte, rotácia, presun, veľkosť, pomer strán a percentuálny výrez.
   Obrázok zo schránky vložíte aj cez Ctrl+V na plátne. Dvojklik otvorí

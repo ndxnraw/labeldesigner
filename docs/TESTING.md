@@ -332,6 +332,10 @@ CSV, fresh-process CP850 ZPL import, shared PDF/DOCX/SVG/ZPL outputs with exact 
 dimensions, minimum editor size and a contained properties panel. The suite
 also reads a project and library template from the existing XML format and an
 existing Zebra media profile, then verifies their on-disk content stays intact.
+`ImportTests` checks editable ZPL/PRN conversion, physical dimensions at two
+source resolutions, origin offsets, line thickness, graphics, leading zeros,
+and PDF page size and ZPL output. It also checks unsupported commands and
+verifies that conversion and export preserve the source file contents.
 `scripts/test-suites.json` is the list of standard .NET 10 suites.
 
 Run `scripts/test-sdk.ps1 -Suites UpdateTests,PlatformMigrationTests` for the

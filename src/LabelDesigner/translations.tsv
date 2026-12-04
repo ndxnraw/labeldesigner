@@ -1508,3 +1508,22 @@ Zdieľaný katalóg sa medzitým zmenil. Otvorte náhľad znova.	The shared cata
 Neplatné mapovanie zdieľaného katalógu.	Invalid shared catalog mapping.	Neplatné mapování sdíleného katalogu.	Érvénytelen megosztottkatalógus-leképezés.
 Neplatný zdieľaný katalóg.	Invalid shared catalog.	Neplatný sdílený katalog.	Érvénytelen megosztott katalógus.
 V zdieľanom katalógu „{0}“ chýbajú stĺpce {1}.	Columns {1} are missing from the shared catalog “{0}”.	Ve sdíleném katalogu „{0}“ chybějí sloupce {1}.	A(z) „{0}” megosztott katalógusból hiányoznak a következő oszlopok: {1}.
+Import ZPL/PRN	Import ZPL/PRN	Import ZPL/PRN	ZPL/PRN importálása
+DPI pôvodnej tlačiarne	Original printer DPI	DPI původní tiskárny	Az eredeti nyomtató DPI-je
+DPI sa zo ZPL spravidla nedá určiť. Zvoľte hodnotu pôvodnej tlačiarne.	Choose the DPI of the original printer to convert the dimensions.	Zvolte DPI původní tiskárny pro převod rozměrů.	A méretek átváltásához válassza ki az eredeti nyomtató DPI-értékét.
+Pôvodný náhľad	Original preview	Původní náhled	Eredeti előnézet
+Náhľad projektu	Project preview	Náhled projektu	A projekt előnézete
+Otvoriť v editore	Open in editor	Otevřít v editoru	Megnyitás a szerkesztőben
+Uložiť nový projekt…	Save new project…	Uložit nový projekt…	Új projekt mentése…
+Uložiť kópiu zdroja…	Save source copy…	Uložit kopii zdroje…	A forrás másolatának mentése…
+Tento súbor sa nepodarilo previesť na editovateľný projekt.	Could not convert this file to an editable project.	Tento soubor se nepodařilo převést na upravitelný projekt.	A fájlt nem sikerült szerkeszthető projektté alakítani.
+Kópia zdroja bola uložená.	Source copy saved.	Kopie zdroje byla uložena.	A forrás másolata mentve.
+Projekt bol uložený.	Project saved.	Projekt byl uložen.	A projekt mentve.
+Šablóna bola uložená.	Template saved.	Šablona byla uložena.	A sablon mentve.
+Vyberte nový názov súboru.	Choose a new file name.	Vyberte nový název souboru.	Válasszon új fájlnevet.
+Uložte projekt s príponou .ean.xml.	Save the project with the .ean.xml extension.	Uložte projekt s příponou .ean.xml.	Mentse a projektet .ean.xml kiterjesztéssel.
+ZPL prekračuje limit textových polí projektu.	The ZPL exceeds the project's text-field limit.	ZPL překračuje limit textových polí projektu.	A ZPL túllépi a projekt szövegmezőkorlátját.
+Rámček ZPL má nulový rozmer alebo hrúbku.	The ZPL box has a zero dimension or stroke width.	Rámeček ZPL má nulový rozměr nebo tloušťku.	A ZPL-keret mérete vagy vonalvastagsága nulla.
+Nastavenia tlačiarne zo ZPL sa do projektu neprenášajú.	The project uses its own printer settings.	Nastavení tiskárny ze ZPL se do projektu nepřenáší.	A projekt a saját nyomtatóbeállításait használja.
+Šírka textu je prispôsobená písmu Arial.	Text width is adjusted for Arial.	Šířka textu je přizpůsobena písmu Arial.	A szöveg szélessége az Arial betűtípushoz igazodik.
+Text ZPL sa pri náhradnom písme nezmestí na etiketu.	The ZPL text will not fit the label with the substitute font.	Při náhradním písmu se text ZPL nevejde na etiketu.	A ZPL-szöveg a helyettesítő betűtípussal nem fér el a címkén.

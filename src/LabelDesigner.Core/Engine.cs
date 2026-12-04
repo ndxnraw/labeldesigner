@@ -100,7 +100,11 @@ public static class Engine {
  public static bool Outside(LabelSettings s,double x,double y,double w,double h){return x<0||y<0||x+w>s.Width+.001||y+h>s.Height+.001;}
  public static bool IsGs1(LabelSettings s){return s.Kind==128&&s.Gs1Mode;}
  public static string Caption(LabelSettings s){return s.HideBarcode?"":s.Kind==114?"(01)"+Normalize(s.Ean,14):IsGs1(s)?Gs1.Human(s.ApplicationIdentifiers):Normalize(s.Ean,s.Kind);}
- public static string CodeBits(LabelSettings s){return IsGs1(s)?MoreBarcodes.Gs1Bits(Gs1.Payload(s.ApplicationIdentifiers)):Bits(s.Ean,s.Kind);}
+ public static string CodeBits(LabelSettings s){
+  if(IsGs1(s))return MoreBarcodes.Gs1Bits(Gs1.Payload(s.ApplicationIdentifiers));
+  if(s.Kind==128&&s.Code128SubsetB)return MoreBarcodes.Bits(s.Ean,s.Kind,code128SubsetB:true);
+  return Bits(s.Ean,s.Kind);
+ }
  public static int Modules(LabelSettings s){return CodeBits(s).Length+Quiet(s.Kind)+(s.Kind==13?7:Quiet(s.Kind));}
  public static int Module(LabelSettings s){return (int)Math.Floor(s.BarWidth*s.Dpi/25.4/Modules(s)+1e-7);}
  public static int Columns(LabelSettings s){return s.UsePaper?1:s.Sheet?(int)Math.Floor((s.PageWidth-2*s.MarginX+s.GapX)/(s.Width+s.GapX)+1e-7):1;}

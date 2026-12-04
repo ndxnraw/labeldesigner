@@ -9,10 +9,12 @@ namespace EanEtikety {
 // Geometry uses the existing movable symbol model; no bitmap or platform clipboard object is stored.
 public class BarcodeContent {
  public string Ean; public int Kind; public bool Digits,Gs1Mode;
+ public bool Code128SubsetB;
+ public bool ShouldSerializeCode128SubsetB()=>Code128SubsetB;
  public double Width,BarHeight,DigitSize,Dpi,SourceX,SourceY;
  public List<AiValue> ApplicationIdentifiers=new List<AiValue>();
- public static BarcodeContent From(LabelSettings s){var c=new BarcodeContent{Ean=s.Ean,Kind=s.Kind,Digits=s.Digits,Gs1Mode=s.Gs1Mode,Width=s.BarWidth,BarHeight=s.BarHeight,DigitSize=s.DigitSize,Dpi=s.Dpi,SourceX=s.BarX,SourceY=s.BarY};foreach(var ai in s.ApplicationIdentifiers)c.ApplicationIdentifiers.Add(new AiValue{AI=ai.AI,Data=ai.Data});return c;}
- public LabelSettings Settings(){return new LabelSettings{Width=10,Height=10,BarX=SourceX,BarY=SourceY,Ean=Ean,Kind=Kind,Digits=Digits,Gs1Mode=Gs1Mode,BarWidth=Width,BarHeight=BarHeight,DigitSize=DigitSize,Dpi=Dpi,ApplicationIdentifiers=ApplicationIdentifiers};}
+ public static BarcodeContent From(LabelSettings s){var c=new BarcodeContent{Ean=s.Ean,Kind=s.Kind,Digits=s.Digits,Gs1Mode=s.Gs1Mode,Code128SubsetB=s.Code128SubsetB,Width=s.BarWidth,BarHeight=s.BarHeight,DigitSize=s.DigitSize,Dpi=s.Dpi,SourceX=s.BarX,SourceY=s.BarY};foreach(var ai in s.ApplicationIdentifiers)c.ApplicationIdentifiers.Add(new AiValue{AI=ai.AI,Data=ai.Data});return c;}
+ public LabelSettings Settings(){return new LabelSettings{Width=10,Height=10,BarX=SourceX,BarY=SourceY,Ean=Ean,Kind=Kind,Digits=Digits,Gs1Mode=Gs1Mode,Code128SubsetB=Code128SubsetB,BarWidth=Width,BarHeight=BarHeight,DigitSize=DigitSize,Dpi=Dpi,ApplicationIdentifiers=ApplicationIdentifiers};}
  public BarcodeContent Copy(){return From(Settings());}
 }
 public class ElementTransfer {

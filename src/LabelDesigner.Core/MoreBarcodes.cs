@@ -19,9 +19,10 @@ public static partial class MoreBarcodes {
   return s;
  }
  static string Widths(string widths){var b=new StringBuilder();bool black=true;foreach(char c in widths){b.Append(black?'1':'0',c-'0');black=!black;}return b.ToString();}
- public static string Bits(string value,int kind){string s=Validate(value,kind);var b=new StringBuilder();
+ public static string Bits(string value,int kind)=>Bits(value,kind,false);
+ internal static string Bits(string value,int kind,bool code128SubsetB){string s=Validate(value,kind);var b=new StringBuilder();
   if(kind==112||kind==93||kind==139||kind==27||kind==1001||kind==1002)return NewBits(s,kind);
-  if(kind==128){bool numeric=s.Length%2==0;foreach(char c in s)numeric&=c>='0'&&c<='9';var codes=new List<int>();codes.Add(numeric?105:104);if(numeric){for(int i=0;i<s.Length;i+=2)codes.Add((s[i]-'0')*10+s[i+1]-'0');}else foreach(char c in s)codes.Add(c-32);int sum=codes[0];for(int i=1;i<codes.Count;i++)sum+=i*codes[i];codes.Add(sum%103);codes.Add(106);foreach(int c in codes)b.Append(Widths(Patterns128[c]));}
+  if(kind==128){bool numeric=!code128SubsetB&&s.Length%2==0;foreach(char c in s)numeric&=c>='0'&&c<='9';var codes=new List<int>();codes.Add(numeric?105:104);if(numeric){for(int i=0;i<s.Length;i+=2)codes.Add((s[i]-'0')*10+s[i+1]-'0');}else foreach(char c in s)codes.Add(c-32);int sum=codes[0];for(int i=1;i<codes.Count;i++)sum+=i*codes[i];codes.Add(sum%103);codes.Add(106);foreach(int c in codes)b.Append(Widths(Patterns128[c]));}
   else if(kind==39){string full="*"+s+"*";for(int i=0;i<full.Length;i++){if(i>0)b.Append('0');int index=full[i]=='*'?43:Alphabet39.IndexOf(full[i]);b.Append(Widths(Patterns39[index]));}}
   else {b.Append("1010");for(int i=0;i<s.Length;i+=2){string bars=PatternsItf[s[i]-'0'],spaces=PatternsItf[s[i+1]-'0'];for(int j=0;j<5;j++){b.Append('1',bars[j]-'0');b.Append('0',spaces[j]-'0');}}b.Append("11101");}
   return b.ToString();

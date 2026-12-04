@@ -41,7 +41,7 @@ class Revision307Tests {
    if(zoom==0&&index==0&&target==90)using(var b=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(b,form.ClientRectangle);b.Save(Path.Combine(dir,"right-angle-snap.png"));}
   }
   preview.SelectElement(0);Field<NumericUpDown>(form,"textRotation").Value=89.25m;Near(preview.Element(0).Rotation,89.25,"manual near-cardinal angle remains exact");
-  var path=Path.Combine(dir,"saved.ean.xml");Engine.Save(path,(LabelSettings)Call(form,"Read"));Near(Engine.Load(path).Texts[0].Rotation,89.25,"manual angle survives save/load");
+  var path=Path.Combine(dir,"saved.ean.xml");Call(form,"SaveDocument",path);Near(Engine.Load(path).Texts[0].Rotation,89.25,"manual angle survives save/load");
   // Even XML content disguised as .nlbl must be rejected before reading or external launching.
   foreach(string extension in new[]{".nlbl",".NLBL",".exe"}){
    var invalid=Path.Combine(dir,"unsupported"+extension);File.Copy(path,invalid,true);bool rejected=false;

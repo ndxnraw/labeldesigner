@@ -1,5 +1,117 @@
 using System;using System.IO;using System.Linq;using System.Drawing;using System.Windows.Forms;using System.Reflection;using EanEtikety;
 class EditorRefinementTests {
+ static void EditableZplImport(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"zpl-import-editor.xml"));
+  owner.StartPosition=FormStartPosition.Manual;
+  owner.Location=new Point(-20000,-20000);
+  owner.Show();
+  var sourcePath=Path.Combine(dir,"external-label.prn");
+  var source="^XA^PW480^LL320^FO32,32^A0N,24,24^FDPacking slip^FS^XZ";
+  File.WriteAllText(sourcePath,source,new System.Text.UTF8Encoding(true));
+  var originalBytes=File.ReadAllBytes(sourcePath);
+  var starting=ProjectXml.Encode((LabelSettings)Call(owner,"Read"));
+  T Find<T>(Form dialog,string name) where T:Control=>(T)dialog.Controls.Find(name,true).Single();
+  const string originalPreview="zplImportOriginal";
+
+  Drive(owner,originalPreview,dialog=>{
+   var original=Find<PictureBox>(dialog,originalPreview);
+   var converted=Find<PictureBox>(dialog,"zplImportConverted");
+   var resolution=Find<ComboBox>(dialog,"zplImportDpi");
+   Check(original.Image?.Size==new Size(480,320)&&converted.Image?.Size==original.Image.Size&&original.Size==converted.Size,
+    "original and editable ZPL previews use the same dot dimensions and viewport");
+   var previous=converted.Image;
+   int other=resolution.SelectedIndex==2?1:2;
+   resolution.SelectedIndex=other;
+   Check(converted.Image!=null&&converted.Image!=previous&&converted.Image.Size==original.Image.Size,
+    "changing printer DPI refreshes both previews");
+   Check(!F<bool>(owner,"dirty")&&ProjectXml.Encode((LabelSettings)Call(owner,"Read"))==starting,
+    "ZPL preview and DPI changes leave the current document intact");
+   dialog.Size=dialog.MinimumSize;
+   Application.DoEvents();
+   foreach(string action in new[]{"zplImportOpen","zplImportSaveProject","zplImportSaveTemplate","zplImportCopySource","zplImportClose"}){
+    var button=Find<Button>(dialog,action);
+    Check(dialog.ClientRectangle.Contains(dialog.RectangleToClient(button.RectangleToScreen(button.ClientRectangle))),
+     "ZPL import action is visible at minimum size: "+action);
+   }
+   Snapshot(dialog,Path.Combine(dir,"zpl-import-comparison.png"));
+   Find<Button>(dialog,"zplImportClose").PerformClick();
+  },()=>Call(owner,"OpenImportedFile",sourcePath));
+  Check(!F<bool>(owner,"dirty")&&ProjectXml.Encode((LabelSettings)Call(owner,"Read"))==starting,
+   "closing ZPL import leaves the current document intact");
+
+  var savedPath=Path.Combine(dir,"converted-label.ean.xml");
+  var copyPath=Path.Combine(dir,"copy-of-label.prn");
+  string output=savedPath;
+  typeof(MainForm).GetField("showExportSave",BindingFlags.Instance|BindingFlags.NonPublic)
+   .SetValue(owner,(Func<SaveFileDialog,IWin32Window,DialogResult>)((picker,parent)=>{
+    picker.FileName=output;
+    return DialogResult.OK;
+   }));
+  Drive(owner,originalPreview,dialog=>{
+   Find<ComboBox>(dialog,"zplImportDpi").SelectedIndex=2;
+   Find<Button>(dialog,"zplImportSaveProject").PerformClick();
+   var saved=Engine.Load(savedPath);
+   Check(saved.Dpi==300&&Math.Abs(saved.Width-40.64)<.001&&saved.Texts.Single().Text=="Packing slip",
+    "the import saves editable text and original-dot dimensions at the chosen DPI");
+   Drive(owner,"libraryTemplateName",template=>{
+    Find<TextBox>(template,"libraryTemplateName").Text="Editable Zebra label";
+    ((Button)template.AcceptButton).PerformClick();
+   },()=>{Find<Button>(dialog,"zplImportSaveTemplate").PerformClick();return null;});
+   var templatePath=Path.Combine(F<WorkspaceStore>(owner,"workspace").TemplatesPath,"Editable Zebra label.ean.xml");
+   Check(Engine.Load(templatePath).Texts.Single().Text=="Packing slip",
+    "the template library receives the converted document rather than the current editor contents");
+   output=sourcePath;
+   Find<Button>(dialog,"zplImportCopySource").PerformClick();
+   Check(File.ReadAllBytes(sourcePath).SequenceEqual(originalBytes),"saving a PRN copy over its source is rejected");
+   output=copyPath;
+   Find<Button>(dialog,"zplImportCopySource").PerformClick();
+   Check(File.ReadAllBytes(copyPath).SequenceEqual(originalBytes),"saving a PRN copy preserves the original bytes");
+   Check(!F<bool>(owner,"dirty")&&ProjectXml.Encode((LabelSettings)Call(owner,"Read"))==starting,
+    "saving the converted project and template leaves the current editor intact");
+   Find<Button>(dialog,"zplImportOpen").PerformClick();
+  },()=>Call(owner,"OpenImportedFile",sourcePath));
+  var opened=(LabelSettings)Call(owner,"Read");
+  Check(opened.Dpi==300&&opened.Texts.Single().Text=="Packing slip"&&F<bool>(owner,"dirty")&&F<string>(owner,"settingsPath")==null,
+   "opening the conversion in the editor creates a new unsaved document");
+  Check(File.ReadAllBytes(sourcePath).SequenceEqual(originalBytes),"importing does not overwrite the PRN source");
+
+  F<DataGridView>(owner,"grid").Rows[0].Cells[0].Value="Unsaved edits";
+  bool prompted=false;
+  using(var dismiss=new Timer{Interval=60}){
+   dismiss.Tick+=delegate{
+    var warning=Application.OpenForms.Cast<Form>().FirstOrDefault(form=>form.Text==Loc.T("Neuložené nastavenie"));
+    if(warning==null)return;
+    prompted=true;
+    warning.CancelButton.PerformClick();
+   };
+   dismiss.Start();
+   Drive(owner,originalPreview,dialog=>{
+    var resolution=Find<ComboBox>(dialog,"zplImportDpi");
+    resolution.SelectedIndex=1;
+    Find<Button>(dialog,"zplImportOpen").PerformClick();
+    Check(dialog.Visible&&resolution.SelectedIndex==1&&Find<PictureBox>(dialog,"zplImportConverted").Image!=null,
+     "cancelling replacement returns to the same comparison and DPI");
+   },()=>Call(owner,"OpenImportedFile",sourcePath));
+  }
+  Check(prompted&&((LabelSettings)Call(owner,"Read")).Texts.Single().Text=="Unsaved edits"&&F<bool>(owner,"dirty"),
+   "cancelling the unsaved-changes prompt preserves the edited label");
+
+  var smallPath=Path.Combine(dir,"preview-only-label.zpl");
+  var small="^XA^PW40^LL40^FO1,1^GB10,10,1^FS^XZ";
+  File.WriteAllText(smallPath,small);
+  Drive(owner,originalPreview,dialog=>{
+   Check(Find<PictureBox>(dialog,originalPreview).Image!=null&&Find<PictureBox>(dialog,"zplImportConverted").Image==null,
+    "a renderable label below the editor's size limits keeps its original preview");
+   foreach(string action in new[]{"zplImportOpen","zplImportSaveProject","zplImportSaveTemplate"})
+    Check(!Find<Button>(dialog,action).Enabled,"unsupported conversion disables "+action);
+   Check(Find<TextBox>(dialog,"zplImportSource").Text==small&&Find<Button>(dialog,"zplImportCopySource").Enabled,
+    "unsupported conversion retains the raw source and copy action");
+   Snapshot(dialog,Path.Combine(dir,"zpl-import-read-only.png"));
+  },()=>Call(owner,"OpenImportedFile",smallPath));
+  Call(owner,"Apply",LabelSettings.Default());
+  owner.Close();
+ }
+
  static void ProductCatalogQuickPrint(string dir){
   var label=LabelSettings.Default();
   label.Kind=128;label.BarWidth=46;label.BarX=5;
@@ -2662,5 +2774,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditableZplImport(args[0]);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

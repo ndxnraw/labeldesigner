@@ -86,8 +86,10 @@ namespace EanEtikety {
      recent.Items.Remove(path);
      return;
     }
-    if(!CanDiscard())return;
-    try{OpenImportedFile(path);library.Close();}catch(Exception ex){Error(ex);}
+    try{
+     if(OpenImportedFileFrom(path,library))library.Close();
+     else RefreshTemplates();
+    }catch(Exception ex){Error(ex);}
    }
 
    var actions=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true};
