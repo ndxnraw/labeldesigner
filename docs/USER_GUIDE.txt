@@ -44,6 +44,25 @@ kroky Späť a Znova a pri zapnutom automatickom ukladaní vlastnú
 obnovovaciu kópiu. Po neočakávanom ukončení možno obnoviť každú
 rozpracovanú etiketu do samostatnej karty.
 
+SPOLOČNÝ TLAČOVÝ HÁROK
+
+V ponuke Projekt vyberte Spoločný tlačový hárok…. Zahrňte otvorené
+etikety s rovnakou šírkou a výškou a zadajte počet pre každú kartu.
+Použije sa aktuálny obsah kariet vrátane neuložených úprav a zvolených
+variantov rozloženia. Rozloženie hárka preberá nastavenia aktívnej
+karty. Tlačidlom Rozloženie hárka… môžete upraviť rozmery papiera,
+okraje a rozostupy v milimetroch aj počet riadkov a stĺpcov.
+
+Pri načatom hárku nechajte zaškrtnuté iba políčka, na ktorých je ešte
+etiketa. Na náhľade rozloženia sú preskočené políčka vyšrafované.
+Etikety zaplnia voľné miesta podľa poradia kariet zľava doprava po
+riadkoch. Po zmene výberu pripravte náhľad znova. Vyberte políčko
+v náhľade, ak chcete zistiť názov priradenej karty.
+
+Tlačiť alebo Exportovať PDF… použije pripravený plán jedného hárka
+v skutočných rozmeroch. Pri tlači nastavte zodpovedajúce médium a
+mierku 100 % aj vo vlastnostiach ovládača alebo v prehliadači PDF.
+
 OKNÁ A TÉMA
 Vlastné okná a hlášky používajú logo ND LabelDesigner a titulok zladený
 s aktuálnou témou. Ovládanie okien zostáva natívne. Systémové dialógy

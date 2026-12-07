@@ -8,7 +8,7 @@ public partial class MainForm {
   var info=new Label{AutoSize=true,MaximumSize=new System.Drawing.Size(375,0),Text=Loc.T("Jedna etiketa na strane. Počet kópií nastavte v okne tlače. Okraje platia pre papier, export PDF a Word."),Margin=new Padding(3,14,3,3)};page.Controls.Add(info);page.SetColumnSpan(info,2);
   paperPreset.SelectedIndexChanged+=delegate{if(loading)return;SetPaperState(true);Changed(this,EventArgs.Empty);};nums["Width"].ValueChanged+=delegate{if(!loading&&paperPreset.SelectedIndex==0)SetPaperState(true);};nums["Height"].ValueChanged+=delegate{if(!loading&&paperPreset.SelectedIndex==0)SetPaperState(true);};
  }
- void LoadPaper(LabelSettings s){int i=Array.IndexOf(PaperOptions.Ids,s.PaperPreset);if(s.Sheet)i=7;if(i<0)i=s.UsePaper?7:0;if(s.UsePaper&&i==0)i=7;paperPreset.SelectedIndex=i;SetPaperState(true);}
+ void LoadPaper(LabelSettings s){int i=Array.IndexOf(PaperOptions.Ids,s.PaperPreset);if(s.Sheet)i=7;if(i<=0)i=s.UsePaper||s.Layout.Enabled?7:0;paperPreset.SelectedIndex=i;SetPaperState(true);}
  void SetPaperState(bool dimensions){bool before=loading;loading=true;try{int i=Math.Max(0,paperPreset.SelectedIndex);nums["PageWidth"].Enabled=nums["PageHeight"].Enabled=i==7;if(dimensions&&i!=7){nums["PageWidth"].Value=(decimal)Display(i==0?N("Width"):PaperOptions.Width[i]);nums["PageHeight"].Value=(decimal)Display(i==0?N("Height"):PaperOptions.Height[i]);}foreach(string key in new[]{"MarginX","MarginRight","MarginY","MarginBottom"})nums[key].Enabled=i!=0;}finally{loading=before;}}
 }
 }

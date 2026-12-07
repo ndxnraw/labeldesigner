@@ -97,6 +97,68 @@ class Revision310Tests {
   store.Recoverable((path,document)=>{recovered++;File.Delete(path);},RecoveryError);
   Check(recovered==1,"failed restore keeps its original draft available for retry");
  }
+ static void ProjectSheetPlacement(){
+  var format=LabelSettings.Default();
+  format.Layout=new SheetLayout{
+   Enabled=true,Columns=3,Rows=3,FirstSlot=7,Left=10,Top=9,HorizontalGap=2,VerticalGap=3
+  };
+  var first=LabelSettings.Default();
+  first.Variables.Add(new VariableField{Name="date",Type="Date",Days=3});
+  first.Texts[0].Text="{date}";
+  var second=LabelSettings.Default();
+  second.Texts[0].Text="Second tab";
+  var tabs=new[]{new ProjectSheetSource("First",first,2),new ProjectSheetSource("Second",second,1)};
+  var instant=new DateTime(2026,12,7);
+  int[] free={9,5,2,7};
+  var cells=OutputPlan.ProjectSheetCells(format);
+  Check(cells.Count==9&&cells[0]==new RectangleF(10,9,60,45)&&
+    cells[6]==new RectangleF(10,105,60,45),"project sheet grid measures each cell from physical margins and gaps");
+  var plan=OutputPlan.CreateProjectSheet(tabs,format,free,instant);
+  second.UsePaper=true;
+  second.PageWidth=60;
+  Check(OutputPlan.CreateProjectSheet(tabs,format,free,instant).Placements[2].Label.Texts[0].Text=="Second tab"&&
+    second.UsePaper&&second.PageWidth==60,"shared stock replaces a tab's unrelated print layout without modifying the project");
+  Check(plan.PageCount==1&&plan.RecordCount==2&&plan.Placements.Count==3&&
+    plan.Width==210&&plan.Height==297,"mixed labels share one physical sheet");
+  Check(plan.Placements[0].Slot==2&&plan.Placements[1].Slot==5&&plan.Placements[2].Slot==7&&
+    plan.Placements[0].Record==1&&plan.Placements[1].Record==1&&plan.Placements[2].Record==2,
+    "copies fill arbitrary free positions in row-major order and preserve tab order");
+  Check(plan.Placements[0].Bounds==cells[1]&&plan.Placements[1].Bounds==cells[4]&&
+    plan.Placements[2].Bounds==cells[6],"artwork uses the same slot bounds as the page grid");
+  Check(plan.PreparedAt==instant&&plan.Placements[0].Label.Texts[0].Text=="2026-12-10"&&
+    plan.Placements[2].Label.Texts[0].Text=="Second tab"&&first.Texts[0].Text=="{date}",
+    "the planner freezes values at one time without mutating either open project");
+  second.Texts[0].Text="Edited later";
+  Check(plan.Placements[2].Label.Texts[0].Text=="Second tab","changing a source after preview does not change the prepared sheet");
+  using(var scene=plan.Scene(0)){
+   Check(scene.Shapes.Exists(shape=>shape.CanvasClip==cells[1])&&scene.Shapes.Exists(shape=>shape.CanvasClip==cells[6])&&
+     !scene.Shapes.Exists(shape=>shape.CanvasClip==cells[0]||shape.CanvasClip==cells[8]),
+     "artwork excludes both used and unfilled free positions");
+  }
+  string path=Path.Combine(dir,"open-project-sheet.pdf");
+  SceneOutput.Pdf(path,plan);
+  string pdf=File.ReadAllText(path);
+  string pageWidth=SceneOutput.F(210*72/25.4),pageHeight=SceneOutput.F(297*72/25.4);
+  Check(pdf.Contains("/Count 1")&&pdf.Contains("/MediaBox [0 0 "+pageWidth+" "+pageHeight+"]")&&
+    pdf.Contains("q "+SceneOutput.F(72/25.4)+" 0 0 -"+SceneOutput.F(72/25.4)+" 0 "+pageHeight+" cm"),
+    "PDF has one A4 page and converts millimetres to points at actual size");
+  Check(pdf.Contains("72 9 60 45 re W n")&&pdf.Contains("72 57 60 45 re W n")&&
+    pdf.Contains("10 105 60 45 re W n")&&!pdf.Contains("10 9 60 45 re W n")&&
+    !pdf.Contains("134 105 60 45 re W n"),"PDF clips artwork to the selected cells and leaves the other positions blank");
+  Reject(()=>OutputPlan.CreateProjectSheet(tabs,format,new[]{2,5},instant),"too few free cells cannot spill onto another page");
+  Reject(()=>OutputPlan.CreateProjectSheet(tabs,format,new[]{2,5,5,7},instant),"duplicate free positions are rejected");
+  Reject(()=>OutputPlan.CreateProjectSheet(tabs,format,new[]{0,5,7},instant),"zero is not a sheet position");
+  Reject(()=>OutputPlan.CreateProjectSheet(tabs,format,new[]{5,7,10},instant),"out-of-range sheet position is rejected");
+  Reject(()=>OutputPlan.CreateProjectSheet(new[]{tabs[0] with {Quantity=0}},format,free,instant),"zero quantity is rejected");
+  Reject(()=>OutputPlan.CreateProjectSheet(Array.Empty<ProjectSheetSource>(),format,free,instant),"at least one tab is required");
+  second.Width=61;
+  bool namedMismatch=false;
+  try{OutputPlan.CreateProjectSheet(tabs,format,free,instant);}
+  catch(InvalidDataException error){namedMismatch=error.Message.Contains("Second",StringComparison.Ordinal);}
+  Check(namedMismatch,"a differently sized tab is identified before it can be printed");
+  format.PageWidth=180;
+  Reject(()=>OutputPlan.ProjectSheetCells(format),"a grid wider than its paper is rejected");
+ }
  [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
   var old=ProjectXml.Decode<LabelSettings>("<LabelSettings><Width>60</Width><Height>45</Height></LabelSettings>");Check(old.Layout!=null&&old.Variables.Count==0&&!old.HideBarcode,"old projects default new fields");
   var s=LabelSettings.Default();var history=new EditHistory();history.Reset(s);s.Texts[0].Text="Changed";history.Record(s);Check(history.Undo().Texts[0].Text!="Changed","undo content");Check(history.Redo().Texts[0].Text=="Changed","redo content");history.Undo();s.Width=70;history.Record(s);Check(!history.CanRedo,"new branch discards redo");
@@ -109,6 +171,7 @@ class Revision310Tests {
   var invalid=BatchData.Record(s,new[]{"0"},new List<ColumnBinding>(),0,0,1,instant);Check(invalid.Error!=null,"invalid quantity explicit");Reject(()=>OutputPlan.Create(new List<BatchRecord>{invalid},s),"bad row blocks output");
   s=LabelSettings.Default();s.UsePaper=true;s.PageWidth=210;s.PageHeight=297;s.Layout=new SheetLayout{Enabled=true,Columns=3,Rows=5,FirstSlot=14,Count=3};var plan=OutputPlan.Create(s);Check(plan.PageCount==2&&plan.Placements.Count==3,"first unused slot multipage");Check(Math.Abs(plan.Placements[0].Bounds.X-134)<.001&&plan.Placements[1].Bounds.X==10,"sheet positions");using(var doc=new LabelPrintDocument(s,plan)){Check(doc.PageCount==plan.PageCount&&doc.LabelBounds(0)==plan.Placements[0].Bounds,"print shares placements");using(var bitmap=new Bitmap(1000,1500))using(var g=Graphics.FromImage(bitmap)){Check(doc.RenderPage(g,0)==1&&doc.RenderPage(g,1)==2,"print counts per page");}doc.OffsetX=-1.5;doc.OffsetY=2;var b=doc.LabelBounds(0);Check(b.Width==s.Width&&b.Height==s.Height&&Math.Abs(b.X-132.5)<.001,"calibration translates without scale");}
   var multi=new List<BatchRecord>{new BatchRecord{Label=s,Count=1},new BatchRecord{Label=ProjectXml.Clone(s),Count=2}};multi[1].Label.Texts[0].Text="Second";plan=OutputPlan.Create(multi,s);Check(plan.Placements[1].Label.Texts[0].Text=="Second","mixed products sheet");
+  ProjectSheetPlacement();
   foreach(string type in new[]{"QR","Data Matrix"}){var label=LabelSettings.Default();label.HideBarcode=true;label.Texts.Clear();label.Symbols.Add(new SymbolItem{X=5,Y=5,Width=30,Height=30,Matrix=new MatrixContent{Type=type,Data="Žltý čaj 000123"}});using(var scene=VectorArt.Build(label))using(var bitmap=JobOutput.Raster(scene,300)){var reader=new ZXing.BarcodeReader{AutoRotate=true};var decoded=reader.Decode(bitmap);Check(decoded!=null&&decoded.Text=="Žltý čaj 000123",type+" rendered roundtrip");bitmap.Save(Path.Combine(dir,type.Replace(" ","")+".png"));}}
   string imageFile=Path.Combine(dir,"logo.png");using(var bitmap=new Bitmap(40,20))using(var g=Graphics.FromImage(bitmap)){g.Clear(Color.Transparent);g.FillRectangle(Brushes.Red,0,0,20,20);bitmap.Save(imageFile,ImageFormat.Png);}var content=Assets.Import(imageFile);s=LabelSettings.Default();s.Symbols.Add(new SymbolItem{X=2,Y=20,Width=20,Height=10,Rotation=45,Image=content});File.Delete(imageFile);s=ProjectXml.Clone(s);using(var scene=VectorArt.Build(s)){Check(scene.Shapes.Exists(sh=>sh.Bitmap!=null),"image embedded independent of original");string svg=SceneOutput.Svg(scene,new RectangleF(0,0,60,45));Check(svg.Contains("data:image/png;base64,")&&svg.Contains("rotate(45"),"SVG embedded rotated raster");}
   using(var svg=SafeSvg.Read("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='#ff0000' d='M0 0 L20 0 L10 20 Z'/></svg>"))Check(svg.Shapes.Count==1&&svg.Shapes[0].Fill.R==255,"SVG vector geometry color");Reject(()=>SafeSvg.Read("<!DOCTYPE svg [<!ENTITY x SYSTEM 'file:///secret'>]><svg>&x;</svg>"),"SVG DTD rejected");Reject(()=>SafeSvg.Read("<svg><image href='https://example.com/image.png'/></svg>"),"SVG external resource rejected");

@@ -1533,3 +1533,26 @@ Zatvoriť aktívny projekt	Close active project	Zavřít aktivní projekt	Az akt
 Neuložené zmeny	Unsaved changes	Neuložené změny	Nem mentett módosítások
 prepínanie projektov	switching projects	přepínání projektů	projektváltás
 Tento súbor je otvorený v inej karte.	This file is open in another tab.	Tento soubor je otevřený na jiné kartě.	Ez a fájl egy másik lapon van megnyitva.
+Spoločný tlačový hárok…	Shared print sheet…	Společný tiskový arch…	Közös nyomtatási ív…
+Spoločný tlačový hárok	Shared print sheet	Společný tiskový arch	Közös nyomtatási ív
+Späť na hárok	Back to sheet	Zpět na arch	Vissza az ívhez
+Rozloženie hárka…	Sheet layout…	Rozložení archu…	Ív elrendezése…
+Rozloženie hárka	Sheet layout	Rozložení archu	Ív elrendezése
+Označte voľné políčka. Šrafovanie označuje neprístupné miesta.	Check the free slots. Shading marks unavailable slots.	Zaškrtněte volná políčka. Šrafování označuje nedostupná místa.	Jelölje be a szabad helyeket. A sraffozás a nem használható helyeket jelzi.
+Otvorené etikety	Open labels	Otevřené etikety	Megnyitott címkék
+Počet	Quantity	Počet	Darabszám
+Voľné políčka hárka	Free sheet slots	Volná políčka archu	Szabad helyek az íven
+Náhľad hárka	Sheet preview	Náhled archu	Ív előnézete
+Pripraviť náhľad	Prepare preview	Připravit náhled	Előnézet készítése
+Exportovať PDF…	Export PDF…	Exportovat PDF…	Exportálás PDF-be…
+Hárok {0} · Etiketa {1}	Sheet {0} · Label {1}	Arch {0} · Etiketa {1}	Ív {0} · Címke {1}
+Etikety {0:N0} · Voľné políčka {1:N0}	Labels {0:N0} · Free slots {1:N0}	Etikety {0:N0} · Volná políčka {1:N0}	Címkék {0:N0} · Szabad helyek {1:N0}
+Etiketa má iné rozmery ako políčko hárka.	The label and sheet slot have different dimensions.	Rozměry etikety se liší od rozměrů políčka archu.	A címke és az íven lévő hely mérete eltér.
+Vyberte aspoň jednu etiketu.	Select at least one label.	Vyberte alespoň jednu etiketu.	Válasszon ki legalább egy címkét.
+Na hárku nie je dosť voľných políčok.	The sheet has too few free slots.	Na archu není dost volných políček.	Nincs elég szabad hely az íven.
+Vybrané etikety ({0}) sa nezmestia na voľné miesta ({1}).	The selected labels ({0}) exceed the available slots ({1}).	Vybrané etikety ({0}) se nevejdou na volná místa ({1}).	A kijelölt címkék ({0}) száma meghaladja a szabad helyekét ({1}).
+Etiketa „{0}“ má iné rozmery než políčka hárka.	Label “{0}” has different dimensions from the sheet slots.	Etiketa „{0}“ má jiné rozměry než políčka archu.	A(z) „{0}” címke mérete eltér az íven lévő helyek méretétől.
+Neplatný výber voľných políčok.	Invalid selection of free slots.	Neplatný výběr volných políček.	Érvénytelen szabadhely-kijelölés.
+Políčko {0} · {1}	Slot {0} · {1}	Políčko {0} · {1}	{0}. hely · {1}
+Voľné políčko	Free slot	Volné políčko	Szabad hely
+Preskočené políčko	Skipped slot	Přeskočené políčko	Kihagyott hely

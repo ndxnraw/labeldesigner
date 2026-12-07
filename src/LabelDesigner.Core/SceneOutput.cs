@@ -16,14 +16,82 @@ public static class SceneOutput {
  }objects[0]=Bytes("<< /Type /Catalog /Pages 2 0 R >>");var children=new StringBuilder();foreach(int id in kids)children.Append(id+" 0 R ");objects[1]=Bytes("<< /Type /Pages /Count "+kids.Count+" /Kids ["+children+"] >>");using(var fs=File.Create(path)){Action<byte[]> write=bytes=>{WorkContext.Check();fs.Write(bytes,0,bytes.Length);};write(Bytes("%PDF-1.4\n"));var offsets=new List<long>();for(int i=0;i<objects.Count;i++){offsets.Add(fs.Position);write(Bytes((i+1)+" 0 obj\n"));write(objects[i]);write(Bytes("\nendobj\n"));}long xref=fs.Position;write(Bytes("xref\n0 "+(objects.Count+1)+"\n0000000000 65535 f \n"));foreach(long offset in offsets)write(Bytes(offset.ToString("D10")+" 00000 n \n"));write(Bytes("trailer\n<< /Size "+(objects.Count+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n"));}}
 }
 public class OutputPlacement {public int Page,Record,Slot;public LabelSettings Label;public RectangleF Bounds;}
+public sealed record ProjectSheetSource(string Name,LabelSettings Label,int Quantity);
 public class OutputPlan {
  public const int MaxLabels=10000;
  public int RecordCount;public DateTime? PreparedAt;public string VariableValues;public double Width,Height;public readonly List<OutputPlacement> Placements=new List<OutputPlacement>();public int PageCount{get{return Placements.Count==0?0:Placements[Placements.Count-1].Page+1;}}
  public static OutputPlan Create(LabelSettings label){return Create(new List<BatchRecord>{new BatchRecord{Label=label,Count=label.Layout.Enabled?label.Layout.Count:label.Copies}},label);}
  public static OutputPlan Create(List<BatchRecord> records,LabelSettings format,DateTime? preparedAt=null){var instant=preparedAt??(records.Count>0?records[0].PreparedAt:null)??DateTime.Now;int requested=0;foreach(var item in records){WorkContext.Check();requested=(int)Math.Min((long)MaxLabels,requested+Math.Max(0,item.Count));}var (width,height,cols,rows,slot,left,top,gapX,gapY)=ReadLayout(format);
   var plan=new OutputPlan{RecordCount=records.Count,PreparedAt=instant,Width=width,Height=height};
-  foreach(var record in records){WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,requested);if(record.Error!=null)throw new InvalidDataException(Loc.T("Dávka obsahuje chyby")+": "+record.Row+" — "+record.Error);if(record.Count<1||record.Count>MaxLabels)throw new InvalidDataException(Loc.T("Neplatný počet etikiet"));if(record.PreparedAt.HasValue&&record.PreparedAt.Value!=instant)throw new InvalidDataException(Loc.T("Záznamy majú odlišný čas prípravy. Pripravte dávku znova."));var frozen=JobPreparation.Resolve(record.Label,instant);if(!string.IsNullOrEmpty(record.VariableValues)){if(string.IsNullOrEmpty(plan.VariableValues))plan.VariableValues=record.VariableValues;else if(plan.VariableValues!=record.VariableValues)plan.VariableValues=records[0].VariableValues+" → "+record.VariableValues;}if(frozen.HideBarcode&&frozen.Symbols.Count==0&&!frozen.Texts.Exists(t=>!string.IsNullOrWhiteSpace(t.Text)))throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));for(int i=0;i<record.Count;i++,slot++){WorkContext.Check();if(plan.Placements.Count>=MaxLabels)throw new InvalidDataException(Loc.T("Najviac 10000 etikiet"));int cell=slot%(cols*rows);plan.Placements.Add(new OutputPlacement{Page=slot/(cols*rows),Slot=cell+1,Record=record.Row,Label=frozen,Bounds=new RectangleF((float)(left+cell%cols*(format.Width+gapX)),(float)(top+cell/cols*(format.Height+gapY)),(float)format.Width,(float)format.Height)});}}if(plan.Placements.Count==0)throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,requested);return plan;
+  foreach(var record in records){WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,requested);if(record.Error!=null)throw new InvalidDataException(Loc.T("Dávka obsahuje chyby")+": "+record.Row+" — "+record.Error);if(record.Count<1||record.Count>MaxLabels)throw new InvalidDataException(Loc.T("Neplatný počet etikiet"));if(record.PreparedAt.HasValue&&record.PreparedAt.Value!=instant)throw new InvalidDataException(Loc.T("Záznamy majú odlišný čas prípravy. Pripravte dávku znova."));var frozen=JobPreparation.Resolve(record.Label,instant);if(!string.IsNullOrEmpty(record.VariableValues)){if(string.IsNullOrEmpty(plan.VariableValues))plan.VariableValues=record.VariableValues;else if(plan.VariableValues!=record.VariableValues)plan.VariableValues=records[0].VariableValues+" → "+record.VariableValues;}if(!HasPrintableContent(frozen))throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));for(int i=0;i<record.Count;i++,slot++){WorkContext.Check();if(plan.Placements.Count>=MaxLabels)throw new InvalidDataException(Loc.T("Najviac 10000 etikiet"));int cell=slot%(cols*rows);plan.Placements.Add(new OutputPlacement{Page=slot/(cols*rows),Slot=cell+1,Record=record.Row,Label=frozen,Bounds=CellBounds(format,cell,cols,left,top,gapX,gapY)});}}if(plan.Placements.Count==0)throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,requested);return plan;
  }
+ public static IReadOnlyList<RectangleF> ProjectSheetCells(LabelSettings format){
+  if(format?.Layout?.Enabled!=true||
+     !ValidSheetDimension(format.Width)||!ValidSheetDimension(format.Height)||
+     !ValidSheetDimension(format.PageWidth)||!ValidSheetDimension(format.PageHeight))
+   throw new InvalidDataException(Loc.T("Neplatné rozloženie hárka"));
+  var (_,_,columns,rows,_,left,top,gapX,gapY)=ReadLayout(format,ignoreFirstSlot:true);
+  var cells=new RectangleF[columns*rows];
+  for(int cell=0;cell<cells.Length;cell++)
+   cells[cell]=CellBounds(format,cell,columns,left,top,gapX,gapY);
+  return cells;
+ }
+ public static OutputPlan CreateProjectSheet(IReadOnlyList<ProjectSheetSource> labels,LabelSettings format,
+     IReadOnlyCollection<int> freeSlots,DateTime instant){
+  ArgumentNullException.ThrowIfNull(labels);
+  ArgumentNullException.ThrowIfNull(freeSlots);
+  var cells=ProjectSheetCells(format);
+  var orderedSlots=new SortedSet<int>();
+  foreach(int slot in freeSlots){
+   WorkContext.Check();
+   if(slot<1||slot>cells.Count||!orderedSlots.Add(slot))
+    throw new InvalidDataException(Loc.T("Neplatný výber voľných políčok."));
+  }
+  if(labels.Count==0)throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));
+  long requested=0;
+  foreach(var source in labels){
+   WorkContext.Check();
+   if(source?.Label==null)throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));
+   if(source.Quantity<1||source.Quantity>MaxLabels)
+    throw new InvalidDataException(source.Name+" — "+Loc.T("Neplatný počet etikiet"));
+   if(!ValidSheetDimension(source.Label.Width)||!ValidSheetDimension(source.Label.Height)||
+      Math.Abs(source.Label.Width-format.Width)>.001||Math.Abs(source.Label.Height-format.Height)>.001)
+    throw new InvalidDataException(string.Format(Loc.T("Etiketa „{0}“ má iné rozmery než políčka hárka."),source.Name));
+   requested+=source.Quantity;
+  }
+  if(requested>orderedSlots.Count)
+   throw new InvalidDataException(string.Format(Loc.T("Vybrané etikety ({0}) sa nezmestia na voľné miesta ({1})."),
+    requested,orderedSlots.Count));
+  var plan=new OutputPlan{
+   RecordCount=labels.Count,PreparedAt=instant,Width=format.PageWidth,Height=format.PageHeight
+  };
+  using var slots=orderedSlots.GetEnumerator();
+  for(int record=0;record<labels.Count;record++){
+   WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,(int)requested);
+   var source=labels[record];
+   LabelSettings frozen;
+   try{
+    frozen=JobPreparation.Resolve(source.Label.WithoutPrintLayout(),instant);
+    if(!HasPrintableContent(frozen))throw new InvalidDataException(Loc.T("Dokument neobsahuje nič na tlač."));
+   }catch(Exception error) when(error is not OperationCanceledException){
+    throw new InvalidDataException(source.Name+" — "+error.Message,error);
+   }
+   for(int copy=0;copy<source.Quantity;copy++){
+    WorkContext.Check();
+    slots.MoveNext();
+    int slot=slots.Current;
+    plan.Placements.Add(new OutputPlacement{Page=0,Record=record+1,Slot=slot,Label=frozen,Bounds=cells[slot-1]});
+   }
+  }
+  WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,(int)requested);
+  return plan;
+ }
+ static bool ValidSheetDimension(double dimension)=>dimension>=10&&dimension<=500;
+ static bool HasPrintableContent(LabelSettings label)=>!label.HideBarcode||label.Symbols.Count>0||
+  label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text));
+ static RectangleF CellBounds(LabelSettings format,int cell,int columns,double left,double top,double gapX,double gapY)=>
+  new RectangleF((float)(left+cell%columns*(format.Width+gapX)),(float)(top+cell/columns*(format.Height+gapY)),
+   (float)format.Width,(float)format.Height);
  public static void ValidateLayout(LabelSettings settings){
   _=ReadLayout(settings);
   if(!settings.Layout.Enabled&&settings.UsePaper&&
@@ -32,11 +100,13 @@ public class OutputPlan {
    throw new InvalidDataException(Loc.T("Na papier sa nezmestí ani jedna etiketa. Upravte rozmery alebo okraje."));
  }
  internal static object MediaLayoutKey(LabelSettings format)=>(format.Width,format.Height,format.Dpi,format.PaperPreset,ReadLayout(format));
- static (double Width,double Height,int Columns,int Rows,int Slot,double Left,double Top,double GapX,double GapY) ReadLayout(LabelSettings format){
+ static (double Width,double Height,int Columns,int Rows,int Slot,double Left,double Top,double GapX,double GapY) ReadLayout(
+    LabelSettings format,bool ignoreFirstSlot=false){
   var layout=format.Layout;
   bool sheet=layout.Enabled,usePaper=sheet||format.UsePaper||format.Sheet;
   double width=usePaper?format.PageWidth:format.Width,height=usePaper?format.PageHeight:format.Height;
-  int cols=sheet?layout.Columns:Engine.Columns(format),rows=sheet?layout.Rows:Engine.Rows(format),slot=sheet?layout.FirstSlot:0;
+  int cols=sheet?layout.Columns:Engine.Columns(format),rows=sheet?layout.Rows:Engine.Rows(format),
+   slot=sheet&&!ignoreFirstSlot?layout.FirstSlot:0;
   double left=sheet?layout.Left:usePaper?format.MarginX:0,top=sheet?layout.Top:usePaper?format.MarginY:0;
   double gapX=sheet?layout.HorizontalGap:format.GapX,gapY=sheet?layout.VerticalGap:format.GapY;
   if(!double.IsFinite(left+top+gapX+gapY+layout.Right+layout.Bottom)||

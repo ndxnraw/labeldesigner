@@ -90,6 +90,109 @@ class WorkspaceUiTests {
   WithDialogs(main,()=>Call(main,"Export",format));
   Check(File.Exists(path),format+" export was saved");
  }
+ static void SharedProjectSheet(){
+  var first=WriteProject("sheet-first","First",50,30,5);
+  var second=WriteProject("sheet-second","Second",50,30,15);
+  var stock=Engine.Load(second);
+  stock.PageWidth=180;stock.PageHeight=90;stock.UsePaper=false;stock.PaperPreset="Label";
+  stock.Layout.Enabled=true;stock.Layout.Columns=3;stock.Layout.Rows=2;stock.Layout.FirstSlot=1;
+  Engine.Save(second,stock);
+  using var main=CreateEditor(Path.Combine(dir,"sheet-prefs.xml"));
+  main.Show();
+  OpenProject(main,first);
+  EditText(main,"Unsaved first");
+  OpenProject(main,second);
+  string output=Path.Combine(dir,"opened-projects.pdf");
+  typeof(MainForm).GetField("showExportSave",flags).SetValue(main,
+   (Func<SaveFileDialog,IWin32Window,DialogResult>)((dialog,owner)=>{
+    Check(dialog.Filter=="PDF|*.pdf","shared sheet offers PDF at its sheet size");
+    dialog.FileName=output;
+    return DialogResult.OK;
+   }));
+  Exception error=null;
+  bool opened=false;
+  using(var timer=new Timer{Interval=100}){
+   timer.Tick+=delegate{
+    var window=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Name=="projectSheetDialog");
+    if(window==null)return;
+    timer.Stop();opened=true;
+    T Find<T>(string name) where T:Control=>(T)window.Controls.Find(name,true).Single();
+    try{
+     var sourceRows=Find<DataGridView>("projectSheetSources");
+     Check(sourceRows.Rows.Count==2,"both open tabs offered");
+     Check(sourceRows.Columns.Cast<DataGridViewColumn>().All(c=>c.SortMode==DataGridViewColumnSortMode.NotSortable),"source rows retain tab order");
+     sourceRows.Rows[0].Cells["selected"].Value=true;
+     sourceRows.Rows[0].Cells["quantity"].Value=1;
+     sourceRows.Rows[1].Cells["quantity"].Value=2;
+     var slots=Find<CheckedListBox>("projectSheetSlots");
+     Check(slots.Items.Count==6&&!slots.GetItemChecked(0),"stock and first used slot come from active project");
+     slots.SetItemChecked(2,false);
+     slots.SetItemChecked(3,false);
+     var prepare=Find<Button>("projectSheetPreview");
+     var pdf=Find<Button>("projectSheetPdf");
+     var print=Find<Button>("projectSheetPrint");
+     Check(prepare.Enabled&&!pdf.Enabled&&!print.Enabled,"output requires a current preview");
+     slots.SetItemChecked(4,false);
+     Check(!prepare.Enabled,"insufficient free slots block planning");
+     slots.SetItemChecked(4,true);
+     prepare.PerformClick();
+     Check(pdf.Enabled&&print.Enabled,"valid partial sheet can be printed and exported");
+     slots.SelectedIndex=4;
+     Check(Find<Label>("projectSheetSlotDetails").Text.Contains("sheet-second.ean.xml"),"preview identifies the tab assigned to a selected slot");
+     pdf.PerformClick();
+     Check(File.Exists(output),"real PDF export saved");
+     string content=File.ReadAllText(output);
+     Check(content.Contains("/MediaBox [0 0 "+SceneOutput.F(180*72/25.4)+" "+SceneOutput.F(90*72/25.4)+"]")&&content.Contains("/Count 1 "),"PDF is one physical 180 × 90 mm sheet");
+     Check(content.Contains("62 10 50 30 re W n")&&content.Contains("62 42 50 30 re W n")&&content.Contains("114 42 50 30 re W n")&&!content.Contains("10 10 50 30 re W n"),"PDF clips original artwork to selected positions only");
+     bool printOpened=false;
+     using(var printTimer=new Timer{Interval=100}){
+      printTimer.Tick+=delegate{
+       var printWindow=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Controls.OfType<PrintPanel>().Any());
+       if(printWindow==null)return;
+       printTimer.Stop();printOpened=true;
+       try{
+        var panel=printWindow.Controls.OfType<PrintPanel>().Single();
+        var copies=Field<NumericUpDown>(panel,"copies");
+        Check(Field<bool>(panel,"actualSizeSheet")&&!copies.Enabled&&copies.Maximum==1,"sheet print locks actual scale and single sheet copy");
+        Check(!Field<NumericUpDown>(panel,"scaleX").Enabled&&!Field<Button>(panel,"saveMediaProfile").Enabled,"sheet keeps its scale and protects saved media calibration settings");
+        var plan=Field<OutputPlan>(panel,"outputPlan");
+        Check(plan.Placements.Select(p=>p.Slot).SequenceEqual(new[]{2,5,6})&&plan.Placements[0].Label.Texts[0].Text=="Unsaved first"&&plan.Placements[1].Label.Texts[0].Text=="Second","printing uses the same slots and captures unsaved content");
+        using var doc=new LabelPrintDocument(Field<LabelSettings>(panel,"snapshot"),plan);
+        using var bitmap=new Bitmap(720,360);
+        bitmap.SetResolution(101.6f,101.6f);
+        using(var g=Graphics.FromImage(bitmap)){
+         g.Clear(Color.White);
+         doc.RenderPrinterPage(g,0,new RectangleF(0,0,710,355),0,0,false);
+        }
+        bool Ink(int x,int y){
+         for(int py=y*4;py<(y+30)*4;py++)for(int px=x*4;px<(x+50)*4;px++)
+          if(bitmap.GetPixel(px,py).R<128)return true;
+         return false;
+        }
+        Check(Ink(62,10)&&Ink(62,42)&&Ink(114,42)&&!Ink(10,10)&&!Ink(114,10)&&!Ink(10,42),"Windows print renderer keeps all three used positions empty at original mm coordinates");
+       }catch(Exception ex){error=ex;}
+       finally{printWindow.Close();}
+      };
+      printTimer.Start();
+      print.PerformClick();
+     }
+     Check(printOpened,"opens real Windows print panel");
+     slots.SetItemChecked(0,true);
+     Check(!pdf.Enabled&&!print.Enabled,"slot changes invalidate both output actions");
+    }catch(Exception ex){error??=ex;}
+    finally{window.Close();}
+   };
+   timer.Start();
+   var command=Call(main,"FindEditorCommand","project-sheet");
+   Call(main,"RunEditorCommand",command);
+  }
+  if(error!=null)throw error;
+  Check(opened,"shared sheet command opens the composer");
+  CheckActive(main,second,"Second",false);
+  Key(main,Keys.Control|Keys.Shift|Keys.Tab);
+  CheckActive(main,first,"Unsaved first",true);
+  WithDialogs(main,main.Close,_=>DialogResult.No);
+ }
  static void ProjectTabs(){
   string first=WriteProject("first","First",50,30,5);
   string second=WriteProject("second","Second",80,40,50);
@@ -219,7 +322,7 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProjectTabs();ProjectTabRecovery();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

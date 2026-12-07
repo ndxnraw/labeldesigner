@@ -48,6 +48,16 @@ public class LabelSettings {
  public double PageWidth=210, PageHeight=297, MarginX=10, MarginY=10, GapX=2, GapY=2;
  public List<TextItem> Texts=new List<TextItem>();
  public List<SymbolItem> Symbols=new List<SymbolItem>();
+ internal LabelSettings WithoutPrintLayout(){
+  var copy=(LabelSettings)MemberwiseClone();
+  copy.UsePaper=copy.Sheet=false;
+  copy.Layout=new SheetLayout();
+  copy.PageWidth=Width;
+  copy.PageHeight=Height;
+  copy.PaperPreset="Label";
+  copy.Copies=1;
+  return copy;
+ }
  internal LabelSettings WithoutDataDrivenImages(){var copy=(LabelSettings)MemberwiseClone();copy.Symbols=Symbols.ConvertAll(symbol=>symbol.WithoutDataDrivenImages());return copy;}
  public LabelSettings WithoutEditorReference(){
   if(EditorReference==null)return this;

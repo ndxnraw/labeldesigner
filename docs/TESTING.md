@@ -339,8 +339,11 @@ verifies that conversion and export preserve the source file contents.
 `WorkspaceUiTests` checks keyboard switching across open projects, undo
 and redo scoped to the current tab, element transfer, the active print
 rendering and PDF/ZPL exports, tab closing, and recovery of multiple
-unsaved projects. `Revision310Tests` checks independent recovery leases,
-legacy recovery files and retry after a failed recovery.
+unsaved projects. It also opens the shared print sheet from two tabs, changes
+quantities and available slots, verifies the PDF page dimensions and tests the
+Windows print renderer against a bitmap for the same partially used sheet.
+`Revision310Tests` checks independent recovery leases, legacy recovery files,
+retry after a failed recovery, sheet capacity and physical slot geometry in PDF.
 `scripts/test-suites.json` is the list of standard .NET 10 suites.
 
 Run `scripts/test-sdk.ps1 -Suites UpdateTests,PlatformMigrationTests` for the
