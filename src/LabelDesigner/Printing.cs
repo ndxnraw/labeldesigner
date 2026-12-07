@@ -58,7 +58,7 @@ public partial class MainForm {
  }
  void PrintLabel(){
   try{
-   CommitInspectorIfFocused();UpdatePreview();
+   CommitInspectorIfFocused();CommitProjectNumber();UpdatePreview();
    if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
    var template=Read();
    var variant=LabelLayoutVariant.Find(template,activeLayoutVariantId);
@@ -69,6 +69,7 @@ public partial class MainForm {
    timer.Stop();
    using var window=variant==null?CreatePrintWindow(settings):
     CreateJobPrintWindow(settings,null,routedMedia:true,mediaProfile:profile);
+   window.Text+=" — "+ActiveProjectTitle();
    window.ShowDialog(this);
   }catch(Exception ex){Error(ex);}
  }

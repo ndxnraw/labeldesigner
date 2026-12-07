@@ -1,4 +1,4 @@
-using System;using System.Drawing;using System.IO;using System.Windows.Forms;using System.Runtime.InteropServices;
+using System;using System.Drawing;using System.Windows.Forms;using System.Runtime.InteropServices;
 namespace EanEtikety {
 public partial class MainForm {
  Control headerSurface;FlowLayoutPanel headerCommands,editorTools;
@@ -6,7 +6,7 @@ public partial class MainForm {
  readonly Timer captionDelay=new Timer{Interval=400};
  [StructLayout(LayoutKind.Sequential)]struct MouseTracking {public int Size,Flags;public IntPtr Window;public int Hover;}
  [DllImport("user32.dll")]static extern bool TrackMouseEvent(ref MouseTracking tracking);
- void UpdateWindowTitle(){if(studio==null||updatingTitle)return;updatingTitle=true;try{string document=settingsPath==null?Loc.T("Nová etiketa"):Path.GetFileName(settingsPath);string title="ND LabelDesigner — Pre-release  |  "+(dirty?"• ":"")+document;if(Text!=title)Text=title;AccessibleName=title+(dirty?" — "+Loc.T("ND LabelDesigner — Pre-release • neuložené zmeny").Replace("ND LabelDesigner — Pre-release • ",""):"");}finally{updatingTitle=false;}}
+ void UpdateWindowTitle(){if(studio==null||updatingTitle||switchingProject)return;updatingTitle=true;try{string title="ND LabelDesigner — Pre-release  |  "+(dirty?"• ":"")+ActiveProjectTitle();if(Text!=title)Text=title;AccessibleName=title+(dirty?" — "+Loc.T("Neuložené zmeny"):"");RefreshProjectTabs();}finally{updatingTitle=false;}}
  void InitializeWindowHeader(){
   Shown+=delegate{ActiveControl=preview;preview.Focus();HideHeaderHints();UpdateToolbarLayout();};
   Activated+=delegate{windowActive=true;RefreshHeaderSurface();};Deactivate+=delegate{windowActive=false;HideHeaderHints();RefreshHeaderSurface();};
@@ -15,10 +15,22 @@ public partial class MainForm {
   UpdateWindowTitle();RefreshHeaderSurface();
  }
  void HideHeaderHints(){captionDelay.Stop();captionTracking=false;headerTips.Hide(this);headerTips.SetToolTip(this,null);foreach(var item in headerActions){headerTips.Hide(item.Key);item.Key.ResetInteraction();}}
- void RefreshHeaderSurface(){if(headerSurface==null)return;Color background=StudioTheme.Panel(dark);studio.BackColor=background;headerSurface.BackColor=background;headerCommands.BackColor=background;if(IsHandleCreated)SetTitleTheme();headerSurface.Invalidate(true);}
+ void RefreshHeaderSurface(){if(headerSurface==null)return;Color background=StudioTheme.Panel(dark);studio.BackColor=background;headerSurface.BackColor=background;headerCommands.BackColor=background;if(IsHandleCreated)SetTitleTheme();headerSurface.Invalidate(true);RefreshProjectTabs();}
  // Calculate from child preferred sizes, never from the wrapped panel's current height.
  public static int ToolbarHeight(FlowLayoutPanel panel,int width,int minimum){int x=0,row=0,total=0;foreach(Control c in panel.Controls){if(!c.Visible)continue;Size size=c.AutoSize?c.GetPreferredSize(Size.Empty):c.Size;int w=size.Width+c.Margin.Horizontal,h=Math.Max(size.Height,c.Height)+c.Margin.Vertical;if(x>0&&x+w>width){total+=row;x=0;row=0;}x+=w;row=Math.Max(row,h);}return Math.Max(minimum,total+row+panel.Padding.Vertical);}
- void UpdateToolbarLayout(){if(studio==null||editorTools==null||layingOutHeader||WindowState==FormWindowState.Minimized||ClientSize.Width<=0||editorTools.Width<=0)return;layingOutHeader=true;try{float dpi=DeviceDpi/96f;studio.RowStyles[1].Height=0;float height=ToolbarHeight(editorTools,editorTools.ClientSize.Width,(int)Math.Ceiling(44*dpi));if(Math.Abs(studio.RowStyles[0].Height-height)>.5)studio.RowStyles[0].Height=height;}finally{layingOutHeader=false;}}
+ void UpdateToolbarLayout(){
+  if(studio==null||editorTools==null||layingOutHeader||WindowState==FormWindowState.Minimized||ClientSize.Width<=0||editorTools.Width<=0)return;
+  layingOutHeader=true;
+  try{
+   float dpi=DeviceDpi/96f;
+   float height=ToolbarHeight(editorTools,editorTools.ClientSize.Width,(int)Math.Ceiling(44*dpi));
+   if(Math.Abs(studio.RowStyles[0].Height-height)>.5)studio.RowStyles[0].Height=height;
+   if(projectTabs!=null){
+    float tabHeight=projectTabs.GetPreferredSize(projectTabs.ClientSize).Height;
+    if(Math.Abs(studio.RowStyles[1].Height-tabHeight)>.5)studio.RowStyles[1].Height=tabHeight;
+   }
+  }finally{layingOutHeader=false;}
+ }
  protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);if(studio!=null)ApplyTheme();}
  protected override void OnResize(EventArgs e){base.OnResize(e);if(WindowState==FormWindowState.Minimized){if(headerSurface!=null)HideHeaderHints();return;}UpdateToolbarLayout();}
  protected override void WndProc(ref Message m){

@@ -36,6 +36,7 @@ public partial class MainForm {
   var top=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,Margin=new Padding(0)};headerSurface=top;top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));studio.Controls.Add(top,0,0);
 
   BuildEditorCommands(top);
+  BuildProjectTabs();
   tableSplit=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Horizontal,Panel2Collapsed=true,SplitterWidth=6,Panel1MinSize=180,Panel2MinSize=100};studio.Controls.Add(tableSplit,0,2);grid.Dock=DockStyle.Fill;for(int i=1;i<=5;i++)grid.Columns[i].DefaultCellStyle.Format="0.###";tableSplit.Panel2.Controls.Add(grid);
   studioBody=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1};studioBody.RowStyles.Add(new RowStyle(SizeType.Percent,100));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,240));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,300));tableSplit.Panel1.Controls.Add(studioBody);
   var left=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(0,0,8,0)};studioBody.Controls.Add(left,0,0);var leftStack=Stack();left.Controls.Add(leftStack);
@@ -138,6 +139,7 @@ public partial class MainForm {
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
   keyboardHeaderFocus=(key&Keys.KeyCode)==Keys.Tab;
+  if(ProcessProjectKey(key))return true;
   if(key==EditorShortcutBindings.SearchKey){ShowEditorCommandSearch();return true;}
   if(key==Keys.Escape&&preview.ImageCropKey(key))return true;
   if(key==(Keys.Control|Keys.Oemplus)||key==(Keys.Control|Keys.Shift|Keys.Oemplus)||key==(Keys.Control|Keys.Add)){AdjustCanvasZoom(true);return true;}

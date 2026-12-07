@@ -64,9 +64,9 @@ namespace EanEtikety {
    }
    void OpenTemplate() {
     string path=SelectedTemplate();
-    if(path==null||!CanDiscard())return;
+    if(path==null)return;
     try{
-     Apply(Engine.Load(path));settingsPath=null;ResetHistory(false);Changed(this,EventArgs.Empty);library.Close();
+     if(OpenProjectDocument(Engine.Load(path),null,Path.GetFileName(path)[..^8],true))library.Close();
     }catch(Exception ex){Error(ex);}
    }
    void RemoveTemplate() {

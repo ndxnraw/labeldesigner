@@ -53,7 +53,7 @@ AutoScaleDimensions=new SizeF(96,96);PerformAutoScale();
 EventHandler restoreMinimum=delegate{if(!IsDisposed&&!Disposing)MinimumSize=LogicalToDeviceUnits(new Size(1024,640));};
 Shown+=restoreMinimum;
 DpiChanged+=delegate{if(IsHandleCreated&&!IsDisposed&&!Disposing)BeginInvoke((Action)delegate{restoreMinimum(this,EventArgs.Empty);});};
-FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!CanDiscard())args.Cancel=true;};
+FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&!ConfirmCloseProjects())args.Cancel=true;};
  }
  void CenterBarcode(){if(LayoutVariantPreviewActive||preview.InVerticalStack(-1)||elementMetadata.Exists(m=>m.Index==-1&&m.Locked))return;nums["BarX"].Value=(decimal)Display((N("Width")-N("BarWidth"))/2);preview.SelectElement(-1);timer.Stop();UpdatePreview();}
  void EditElement(ElementEdit edit){if(LayoutVariantPreviewActive||preview.InVerticalStack(edit.Index))return;if(elementMetadata.Exists(m=>m.Index==edit.Index&&m.Locked)&&!preview.Restoring)return;edit=AuthoredCalculatedEdit(edit);StoreRotation(edit.Index,edit.Rotation);if(FastMove(edit)||EditSymbolGeometry(edit))return;loading=true;try{if(edit.Index<0){nums["BarX"].Value=(decimal)Display(edit.X);nums["BarY"].Value=(decimal)Display(edit.Y);nums["BarWidth"].Value=(decimal)Display(edit.Width);nums["DigitSize"].Value=(decimal)edit.Font;var settings=Read();double height=Math.Round(Math.Max(1,Math.Min(500,edit.Height-Engine.ExtraHeight(settings,edit.Width,edit.Font))),2);nums["BarHeight"].Value=(decimal)Display(height);}else if(edit.Index<grid.Rows.Count){var row=grid.Rows[edit.Index];row.Cells[1].Value=Display(edit.X);row.Cells[2].Value=Display(edit.Y);if(preview.Restoring&&edit.AutoWidth.HasValue)row.Cells[9].Value=edit.AutoWidth.Value;else if(Math.Abs(Convert.ToDouble(row.Cells[3].Value)*unitFactor-edit.Width)>.001||Math.Abs(Convert.ToDouble(row.Cells[4].Value)*unitFactor-edit.Height)>.001)row.Cells[9].Value=false;row.Cells[3].Value=Display(edit.Width);row.Cells[4].Value=Display(edit.Height);if(TextStyleId(edit.Index)==null&&!HasConditionalTextStyle(edit.Index))row.Cells[5].Value=edit.Font;}}finally{loading=false;}dirty=true;Text=Loc.T("ND LabelDesigner — Pre-release • neuložené zmeny");timer.Stop();UpdatePreview();}
@@ -73,32 +73,50 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!CanDiscard())
  void AddText(){if(grid.Rows.Count>=50)return;grid.Rows.Add(Loc.T("Nový text"),Display(3),Display(3),Display(Math.Max(1,N("Width")-6)),Display(6),10,false,false,"Arial",true);Changed(this,EventArgs.Empty);timer.Stop();UpdatePreview();preview.SelectElement(grid.Rows.Count-1);}
  void RemoveText(){if(history!=null){RemoveSelected();return;}if(preview.SelectedIndex<=-3){int i=-3-preview.SelectedIndex;if(i<symbols.Count)symbols.RemoveAt(i);preview.SelectElement(-1);Changed(this,EventArgs.Empty);timer.Stop();UpdatePreview();return;}if(grid.CurrentCell!=null){grid.Rows.RemoveAt(grid.CurrentCell.RowIndex);preview.SelectElement(-1);Changed(this,EventArgs.Empty);}}
  bool CanDiscard()=>ConfirmDocumentReplacement(this);
+ static DialogResult AskSaveProject(IWin32Window owner,string title)=>
+  UiMessageBox.Show(owner,Loc.T("Chcete uložiť aktuálne nastavenie etikety?")+"\r\n"+title,Loc.T("Neuložené nastavenie"),MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
  bool ConfirmDocumentReplacement(IWin32Window owner){
+  CommitProjectNumber();
+  grid.EndEdit();
   if(!dirty)return true;
-  var answer=UiMessageBox.Show(owner,Loc.T("Chcete uložiť aktuálne nastavenie etikety?"),Loc.T("Neuložené nastavenie"),MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+  var answer=AskSaveProject(owner,ActiveProjectTitle());
   if(answer==DialogResult.Cancel)return false;
   if(answer!=DialogResult.Yes)return true;
   if(settingsPath==null)SaveDocumentAs(owner);else Save();
   return !dirty;
  }
  void Open(){using(var d=new OpenFileDialog{Filter=Loc.T("Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml")})if(d.ShowDialog(this)==DialogResult.OK)try{OpenImportedFile(d.FileName);}catch(Exception ex){Error(ex);}}
- void SaveDocument(string path){CommitInspectorIfFocused();var s=Read();Engine.Save(path,s);settingsPath=path;dirty=false;Text="ND LabelDesigner — Pre-release";UpdatePreview();DocumentSaved();status.Text=(labelIssues.Exists(i=>i.Blocking)?Loc.T("Koncept uložený")+": ":Loc.T("Nastavenie uložené: "))+settingsPath;}
+ void SaveDocument(string path){
+  path=Path.GetFullPath(path);
+  CheckProjectSavePath(path,activeProject);
+  CommitInspectorIfFocused();
+  CommitProjectNumber();
+  var settings=Read();
+  Engine.Save(path,settings);
+  settingsPath=path;dirty=false;
+  UpdatePreview();DocumentSaved();UpdateWindowTitle();
+  status.Text=(labelIssues.Exists(i=>i.Blocking)?Loc.T("Koncept uložený")+": ":Loc.T("Nastavenie uložené: "))+settingsPath;
+ }
  void Save(){if(settingsPath==null){SaveAs();return;}try{SaveDocument(settingsPath);}catch(Exception ex){Error(ex);}}
  void SaveAs()=>SaveDocumentAs(this);
- void SaveDocumentAs(IWin32Window owner){using(var d=new SaveFileDialog{Filter=Loc.T("Nastavenie etikety (*.ean.xml)|*.ean.xml"),FileName=Loc.T("Moja etiketa.ean.xml")})if(d.ShowDialog(owner)==DialogResult.OK)try{SaveDocument(d.FileName);}catch(Exception ex){Error(ex);}}
+ static string ChooseProjectSavePath(IWin32Window owner,string fileStem){
+  using var dialog=new SaveFileDialog{Filter=Loc.T("Nastavenie etikety (*.ean.xml)|*.ean.xml"),FileName=fileStem+".ean.xml"};
+  return dialog.ShowDialog(owner)==DialogResult.OK?dialog.FileName:null;
+ }
+ void SaveDocumentAs(IWin32Window owner){var path=ChooseProjectSavePath(owner,ActiveProjectFileStem());if(path!=null)try{SaveDocument(path);}catch(Exception ex){Error(ex);}}
  static void Atomic(string target,Action<string> action,bool overwrite=true){string tmp=target+"."+Guid.NewGuid().ToString("N")+".tmp";try{action(tmp);if(overwrite&&File.Exists(target))File.Replace(tmp,target,null,true);else File.Move(tmp,target);}finally{if(File.Exists(tmp))File.Delete(tmp);}}
  void Export(string format){try{
-  CommitInspectorIfFocused();UpdatePreview();if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
+  CommitInspectorIfFocused();CommitProjectNumber();UpdatePreview();if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
   var template=Read();var input=ProjectEditorLayout(template);
   if(format=="zpl"&&LayoutVariantPreviewActive&&
      FindLayoutVariantProfile(LabelLayoutVariant.Find(template,activeLayoutVariantId)) is {ZebraZpl:true} profile)
    input.Dpi=profile.ZplDpi;
   var instant=currentTime();PreparedLabelJob job;
   if(!RunWork(this,"prepare-output","Pripravujem výstup…",()=>new PreparedLabelJob(input,instant),out job))return;
-  var settings=job.Label;if(settings.Layout.Enabled||format=="svg"&&job.Plan.PageCount>1){ExportJob(job.Plan,settings.Dpi,format);return;}
+  var settings=job.Label;if(settings.Layout.Enabled||format=="svg"&&job.Plan.PageCount>1){ExportJob(job.Plan,settings.Dpi,format,fileStem:ActiveProjectFileStem());return;}
   PreflightReport report;if(!RunWork(this,"validate-output","Kontrolujem výstup…",()=>PreflightReport.Inspect(job.Plan),out report))return;
   if(!ReviewExport(this,report,format.ToUpperInvariant(),NavigateOutputIssue))return;
-  using(var dialog=new SaveFileDialog{Filter=format.ToUpper()+" (*."+format+")|*."+format,FileName="ND-LabelDesigner-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+"."+format})if(showExportSave(dialog,this)==DialogResult.OK){
+  using(var dialog=new SaveFileDialog{Filter=format.ToUpper()+" (*."+format+")|*."+format,FileName=ActiveProjectFileStem()+"."+format})if(showExportSave(dialog,this)==DialogResult.OK){
    string path=dialog.FileName;bool finished;
    if(RunWork(this,"export-"+format,"Exportujem…",delegate{AtomicOutput.Save(path,p=>{if(format=="pdf")Engine.Pdf(p,settings);else if(format=="docx")Engine.Docx(p,settings);else if(format=="svg")Engine.Svg(p,settings);else Engine.Zpl(p,settings);});return true;},out finished)){status.Text=Loc.T("Export uložený: ")+path;status.ForeColor=Color.FromArgb(32,84,58);}
   }

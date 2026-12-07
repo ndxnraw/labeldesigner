@@ -25,6 +25,8 @@ namespace EanEtikety {
     new("open","Otvoriť",project,HeaderIcon.Open,Open,Default:Keys.Control|Keys.O),
     new("save","Uložiť",project,HeaderIcon.Save,Save,Default:Keys.Control|Keys.S),
     new("save-as","Uložiť ako",project,HeaderIcon.SaveAs,SaveAs,Default:Keys.Control|Keys.Shift|Keys.S),
+    new("new-project",NewProjectTitle,project,HeaderIcon.AddText,NewProjectTab,Default:NewProjectKey),
+    new("close-project",CloseProjectTitle,project,HeaderIcon.Delete,CloseProjectTab,Default:CloseProjectKey),
     new("templates","Šablóny a nedávne projekty",project,HeaderIcon.Library,ShowLibrary,WorkspaceReady),
     new("catalog-print",CatalogQuickPrintTitle,project,HeaderIcon.Print,ShowCatalogQuickPrint,WorkspaceReady),
     new("catalogs",SharedCatalogLibraryTitle,project,HeaderIcon.Library,ShowSharedCatalogLibrary,WorkspaceReady),

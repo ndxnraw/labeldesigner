@@ -76,25 +76,18 @@ class EditorRefinementTests {
   Check(File.ReadAllBytes(sourcePath).SequenceEqual(originalBytes),"importing does not overwrite the PRN source");
 
   F<DataGridView>(owner,"grid").Rows[0].Cells[0].Value="Unsaved edits";
-  bool prompted=false;
-  using(var dismiss=new Timer{Interval=60}){
-   dismiss.Tick+=delegate{
-    var warning=Application.OpenForms.Cast<Form>().FirstOrDefault(form=>form.Text==Loc.T("Neuložené nastavenie"));
-    if(warning==null)return;
-    prompted=true;
-    warning.CancelButton.PerformClick();
-   };
-   dismiss.Start();
-   Drive(owner,originalPreview,dialog=>{
-    var resolution=Find<ComboBox>(dialog,"zplImportDpi");
-    resolution.SelectedIndex=1;
-    Find<Button>(dialog,"zplImportOpen").PerformClick();
-    Check(dialog.Visible&&resolution.SelectedIndex==1&&Find<PictureBox>(dialog,"zplImportConverted").Image!=null,
-     "cancelling replacement returns to the same comparison and DPI");
-   },()=>Call(owner,"OpenImportedFile",sourcePath));
-  }
-  Check(prompted&&((LabelSettings)Call(owner,"Read")).Texts.Single().Text=="Unsaved edits"&&F<bool>(owner,"dirty"),
-   "cancelling the unsaved-changes prompt preserves the edited label");
+  var secondPath=Path.Combine(dir,"second-label.prn");
+  File.WriteAllText(secondPath,source.Replace("Packing slip","Second label"));
+  Drive(owner,originalPreview,dialog=>{
+   var resolution=Find<ComboBox>(dialog,"zplImportDpi");
+   resolution.SelectedIndex=1;
+   Find<Button>(dialog,"zplImportOpen").PerformClick();
+  },()=>Call(owner,"OpenImportedFile",secondPath));
+  Check(((LabelSettings)Call(owner,"Read")).Texts.Single().Text=="Second label",
+   "opening a second conversion creates a new project tab");
+  Key(owner,Keys.Control|Keys.Shift|Keys.Tab);
+  Check(((LabelSettings)Call(owner,"Read")).Texts.Single().Text=="Unsaved edits"&&F<bool>(owner,"dirty"),
+   "opening the conversion in a new tab preserves the prior edits");
 
   var smallPath=Path.Combine(dir,"preview-only-label.zpl");
   var small="^XA^PW40^LL40^FO1,1^GB10,10,1^FS^XZ";
@@ -109,7 +102,6 @@ class EditorRefinementTests {
    Snapshot(dialog,Path.Combine(dir,"zpl-import-read-only.png"));
   },()=>Call(owner,"OpenImportedFile",smallPath));
   Call(owner,"Apply",LabelSettings.Default());
-  owner.Close();
  }
 
  static void ProductCatalogQuickPrint(string dir){
@@ -2758,6 +2750,16 @@ class EditorRefinementTests {
    form.Font=font;foreach(var control in All<Control>(form))control.Font=font;
    form.PerformLayout();Application.DoEvents();Call(form,"UpdateToolbarLayout");Application.DoEvents();
    foreach(Control button in row.Controls)Check(row.ClientRectangle.Contains(button.Bounds),"toolbar command fits at "+size+"%: "+button.Text);
+   foreach(string action in new[]{"newProjectTab","closeProjectTab"}){
+    var button=form.Controls.Find(action,true).Single();
+    Check(button.Visible&&button.Height>=24&&button.Width>=24&&!string.IsNullOrEmpty(button.AccessibleName),
+     "project tab action remains visible and named at "+size+"%: "+action);
+    using var icon=new Bitmap(button.Width,button.Height);
+    button.DrawToBitmap(icon,button.ClientRectangle);
+    var center=icon.GetPixel(icon.Width/2,icon.Height/2);
+    var surface=icon.GetPixel(icon.Width/2,icon.Height/2-icon.Height/3);
+    Check(center.ToArgb()!=surface.ToArgb(),"project tab glyph remains visible at "+size+"%: "+action);
+   }
    Check(zoom.Visible&&zoom.Height>=font.Height,"zoom stays reachable at "+size+"%");
    Check(preview.ClientSize.Width>200&&preview.ClientSize.Height>150,"canvas remains usable at "+size+"%: "+preview.ClientSize);
    var variants=F<Button>(form,"canvasLayoutVariant");

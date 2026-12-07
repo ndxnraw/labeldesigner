@@ -28,7 +28,8 @@ public partial class MainForm {
  }
  void BuildProjectMenu() {
   PrepareFeatureMenu(projectMenu);
-  projectMenu.Items.AddRange(new ToolStripItem[]{EditorMenuItem("open"),EditorMenuItem("save"),EditorMenuItem("save-as"),new ToolStripSeparator(),
+   projectMenu.Items.AddRange(new ToolStripItem[]{EditorMenuItem("open"),EditorMenuItem("save"),EditorMenuItem("save-as"),
+    EditorMenuItem("new-project"),EditorMenuItem("close-project"),new ToolStripSeparator(),
    EditorMenuItem("templates"),
    FeatureItem("Upraviteľné polia šablóny…",HeaderIcon.AddText,ConfigureQuickPrintFields),
    EditorMenuItem("text-styles"),

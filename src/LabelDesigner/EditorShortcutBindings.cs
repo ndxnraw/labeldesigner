@@ -36,6 +36,7 @@ namespace EanEtikety {
    Keys.Control|Keys.S=>"Uložiť",
    Keys.Control|Keys.Shift|Keys.S=>"Uložiť ako",
    Keys.Control|Keys.P=>"Tlačiť",
+   Keys.Control|Keys.Tab or Keys.Control|Keys.Shift|Keys.Tab=>"prepínanie projektov",
    Keys.Control|Keys.Oemplus or Keys.Control|Keys.Shift|Keys.Oemplus or Keys.Control|Keys.Add or
    Keys.Control|Keys.OemMinus or Keys.Control|Keys.Subtract or Keys.Control|Keys.D0 or Keys.Control|Keys.NumPad0
     =>"ovládanie priblíženia",

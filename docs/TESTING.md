@@ -336,6 +336,11 @@ existing Zebra media profile, then verifies their on-disk content stays intact.
 source resolutions, origin offsets, line thickness, graphics, leading zeros,
 and PDF page size and ZPL output. It also checks unsupported commands and
 verifies that conversion and export preserve the source file contents.
+`WorkspaceUiTests` checks keyboard switching across open projects, undo
+and redo scoped to the current tab, element transfer, the active print
+rendering and PDF/ZPL exports, tab closing, and recovery of multiple
+unsaved projects. `Revision310Tests` checks independent recovery leases,
+legacy recovery files and retry after a failed recovery.
 `scripts/test-suites.json` is the list of standard .NET 10 suites.
 
 Run `scripts/test-sdk.ps1 -Suites UpdateTests,PlatformMigrationTests` for the

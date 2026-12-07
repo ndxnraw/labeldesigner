@@ -14,6 +14,13 @@ vykresľovanie a exporty. Samostatný Windows x64 ZIP obsahuje runtime.
 Existujúce projekty, šablóny a profily tlače zostávajú použiteľné offline.
 Názov produktu je naďalej Pre-release.
 
+**Otvorené projekty.** Etikety možno upravovať v samostatných kartách
+jedného okna. Ctrl+Tab a Ctrl+Shift+Tab prepínajú medzi kartami. Otvorenie
+už načítaného súboru vyberie jeho kartu. Kroky Späť a Znova, výber na
+plátne a priblíženie sa uchovávajú pre každú kartu. Rozpracované karty
+majú vlastné lokálne obnovovacie kópie. Tlač a export používajú aktívnu
+etiketu.
+
 **Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
 Hľadať možno podľa názvu príkazu, ponuky aj skratky, tiež bez diakritiky.
 Šípky menia výber a Enter spustí dostupný príkaz. Vlastné skratky

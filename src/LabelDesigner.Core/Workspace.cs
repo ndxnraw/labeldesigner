@@ -60,18 +60,117 @@ public sealed class EditHistory {
  public LabelSettings Redo(){if(!CanRedo)return null;position++;return Restore();}
 }
 public class WorkspaceOptions {public bool AutoSave=true;public int IntervalSeconds=60;public List<string> Recent=new List<string>();}
-public class RecoveryDocument {public string OriginalPath;public DateTime SavedUtc;public LabelSettings Label;}
+public class RecoveryDocument {public string OriginalPath,Title;public DateTime SavedUtc;public LabelSettings Label;}
+public sealed class WorkspaceRecovery:IDisposable {
+ readonly string path;
+ readonly FileStream lease;
+ readonly object sync=new();
+ bool disposed;
+
+ internal WorkspaceRecovery(string directory){
+  path=Path.Combine(directory,Guid.NewGuid().ToString("N")+".recovery.xml");
+  lease=OpenLease(path,FileMode.CreateNew);
+ }
+
+ internal WorkspaceRecovery(string path,FileStream lease){
+  this.path=path;
+  this.lease=lease;
+ }
+
+ internal static FileStream OpenLease(string path,FileMode mode)=>
+  new(path+".lock",mode,FileAccess.ReadWrite,FileShare.None,bufferSize:1,FileOptions.DeleteOnClose);
+
+ internal static void Validate(LabelSettings label){
+  Engine.ValidateDraft(label);
+  label.EditorReference?.ValidateImage();
+  label.Catalog?.Validate();
+ }
+
+ public void Save(LabelSettings label,string originalPath,string title=null){
+  lock(sync){
+   ObjectDisposedException.ThrowIf(disposed,this);
+   Validate(label);
+   ProjectXml.Save(path,new RecoveryDocument{OriginalPath=originalPath,Title=title,SavedUtc=DateTime.UtcNow,Label=label});
+  }
+ }
+
+ public void Clean(){
+  lock(sync){
+   ObjectDisposedException.ThrowIf(disposed,this);
+   File.Delete(path);
+  }
+ }
+
+ public void Dispose(){
+  lock(sync){
+   if(disposed)return;
+   disposed=true;
+   lease.Dispose();
+  }
+ }
+}
 public sealed class WorkspaceStore:IDisposable {
- public readonly string DirectoryPath;readonly string recoveryPath;readonly FileStream lease;public WorkspaceOptions Options;
+ // ERROR_SHARING_VIOLATION indicates that another scanner or an editor holds the lease.
+ const int SharingViolation=unchecked((int)0x80070020);
+ public readonly string DirectoryPath;readonly WorkspaceRecovery recovery;public WorkspaceOptions Options;
  public string TemplatesPath{get{return Path.Combine(DirectoryPath,"Templates");}}
  public string BlocksPath=>Path.Combine(DirectoryPath,"Blocks");
- public WorkspaceStore(string preferences){DirectoryPath=preferences+".workspace";Directory.CreateDirectory(DirectoryPath);Directory.CreateDirectory(TemplatesPath);string id=Guid.NewGuid().ToString("N");recoveryPath=Path.Combine(DirectoryPath,id+".recovery.xml");string p=Path.Combine(DirectoryPath,"options.xml");Options=File.Exists(p)?ProjectXml.Decode<WorkspaceOptions>(File.ReadAllText(p)):new WorkspaceOptions();Options.IntervalSeconds=Math.Max(10,Math.Min(3600,Options.IntervalSeconds));if(Options.Recent==null)Options.Recent=new List<string>();lease=new FileStream(recoveryPath+".lock",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None);}
+ public WorkspaceStore(string preferences){
+  DirectoryPath=Path.GetFullPath(preferences+".workspace");
+  Directory.CreateDirectory(DirectoryPath);
+  Directory.CreateDirectory(TemplatesPath);
+  string optionsPath=Path.Combine(DirectoryPath,"options.xml");
+  Options=File.Exists(optionsPath)?ProjectXml.Decode<WorkspaceOptions>(File.ReadAllText(optionsPath)):new WorkspaceOptions();
+  Options.IntervalSeconds=Math.Clamp(Options.IntervalSeconds,10,3600);
+  Options.Recent??=new List<string>();
+  recovery=CreateRecovery();
+ }
  public void SaveOptions(){ProjectXml.Save(Path.Combine(DirectoryPath,"options.xml"),Options);}
  public void Remember(string path){path=Path.GetFullPath(path);Options.Recent.RemoveAll(p=>string.Equals(p,path,StringComparison.OrdinalIgnoreCase));Options.Recent.Insert(0,path);if(Options.Recent.Count>15)Options.Recent.RemoveRange(15,Options.Recent.Count-15);SaveOptions();}
- public void Recoverable(Action<string,RecoveryDocument> found,Action<string> invalid){foreach(string p in Directory.GetFiles(DirectoryPath,"*.recovery.xml")){if(p==recoveryPath)continue;try{using(var l=new FileStream(p+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){RecoveryDocument d;try{d=ProjectXml.Decode<RecoveryDocument>(File.ReadAllText(p));Engine.ValidateDraft(d.Label);d.Label.EditorReference?.ValidateImage();d.Label.Catalog?.Validate();}catch(Exception ex){invalid(Path.GetFileName(p)+": "+ex.Message);continue;}found(p,d);}}catch(IOException){/* A running instance owns the recovery; do not touch it. */}}}
- public void SaveRecovery(LabelSettings s,string original){Engine.ValidateDraft(s);s.Catalog?.Validate();ProjectXml.Save(recoveryPath,new RecoveryDocument{OriginalPath=original,SavedUtc=DateTime.UtcNow,Label=s});}
- public void Clean(){if(File.Exists(recoveryPath))File.Delete(recoveryPath);}
- public void Dispose(){lease.Dispose();try{File.Delete(recoveryPath+".lock");}catch(IOException){}}
+ public WorkspaceRecovery CreateRecovery()=>new(DirectoryPath);
+ public void Recoverable(Action<string,RecoveryDocument> found,Action<string> invalid)=>
+  ScanRecoveries((path,recovery,document)=>{found(path,document);return false;},invalid);
+
+ // Return true after taking ownership of the existing lease and recovery file.
+ public void RecoverProjects(Func<WorkspaceRecovery,RecoveryDocument,bool> found,Action<string> invalid)=>
+  ScanRecoveries((path,recovery,document)=>found(recovery,document),invalid);
+
+ void ScanRecoveries(Func<string,WorkspaceRecovery,RecoveryDocument,bool> found,Action<string> invalid){
+  string[] paths;
+  try{paths=Directory.GetFiles(DirectoryPath,"*.recovery.xml");}
+  catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){invalid(ex.Message);return;}
+
+  foreach(string path in paths){
+   FileStream lease;
+   try{lease=WorkspaceRecovery.OpenLease(path,FileMode.OpenOrCreate);}
+   catch(IOException ex) when(ex.HResult==SharingViolation){continue;}
+   catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+    invalid(Path.GetFileName(path)+": "+ex.Message);
+    continue;
+   }
+   var recovery=new WorkspaceRecovery(path,lease);
+   bool retained=false;
+   try{
+    RecoveryDocument document;
+    try{
+     document=ProjectXml.Decode<RecoveryDocument>(File.ReadAllText(path));
+     WorkspaceRecovery.Validate(document.Label);
+    }
+    catch(FileNotFoundException){continue;} // A previous scanner may have consumed this draft.
+    catch(Exception ex){
+     invalid(Path.GetFileName(path)+": "+ex.Message);
+     continue;
+    }
+    try{retained=found(path,recovery,document);}
+    catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+     invalid(Path.GetFileName(path)+": "+ex.Message);
+    }
+   }finally{if(!retained)recovery.Dispose();}
+  }
+ }
+ public void SaveRecovery(LabelSettings s,string original)=>recovery.Save(s,original);
+ public void Clean()=>recovery.Clean();
+ public void Dispose()=>recovery.Dispose();
 }
 public class ElementMeta {
  public int Index;public bool Locked;public string Group="";public int Layer;public VisibilityRule Visibility,GroupVisibility;

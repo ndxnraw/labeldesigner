@@ -31,6 +31,19 @@ kombináciu. Použiť ju uloží pre tento počítač. Obsadená kombinácia
 zobrazí príkaz alebo účel, pre ktorý sa používa. Vlastné skratky
 fungujú pri práci mimo textových a vstupných polí.
 
+OTVORENÉ PROJEKTY
+
+Otvoriť pridá etiketu do karty. Už otvorený súbor vyberie svoju kartu.
+Ctrl+Tab prepne na ďalšiu kartu a Ctrl+Shift+Tab na predchádzajúcu.
+Ctrl+N vytvorí nový projekt, Ctrl+W zatvorí aktívnu kartu.
+Tlač aj export používajú aktívny projekt a zobrazia jeho názov.
+Prvky kopírujte cez Ctrl+C a po prepnutí vložte cez Ctrl+V.
+
+Značka pri názve označuje neuložené úpravy. Každá karta má vlastné
+kroky Späť a Znova a pri zapnutom automatickom ukladaní vlastnú
+obnovovaciu kópiu. Po neočakávanom ukončení možno obnoviť každú
+rozpracovanú etiketu do samostatnej karty.
+
 OKNÁ A TÉMA
 Vlastné okná a hlášky používajú logo ND LabelDesigner a titulok zladený
 s aktuálnou témou. Ovládanie okien zostáva natívne. Systémové dialógy

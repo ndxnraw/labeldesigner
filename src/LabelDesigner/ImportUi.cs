@@ -8,19 +8,19 @@ namespace EanEtikety {
   bool OpenImportedFile(string path)=>OpenImportedFileFrom(path,this);
 
   bool OpenImportedFileFrom(string path,Form owner) {
+   if(!CanSwitchProjects())return false;
+   path=Path.GetFullPath(path);
    string extension=Path.GetExtension(path).ToLowerInvariant();
+   if(extension!=".xml"&&extension!=".zpl"&&extension!=".prn")
+    throw new NotSupportedException(Loc.T("Nepodporovaný typ súboru. Otvorte projekt XML alebo súbor ZPL/PRN."));
+   if(FindOpenProject(path,includeSource:true) is { } existing)return ActivateProject(existing);
    if(extension==".xml"){
-    if(!ConfirmDocumentReplacement(owner))return false;
     var settings=Engine.Load(path);
     if(Array.IndexOf(Dpis,settings.Dpi)<0)throw new NotSupportedException(Loc.T("Nepodporované DPI v súbore."));
-    Apply(settings);
-    settingsPath=path;
-    UpdateWindowTitle();
+    if(!OpenProjectDocument(settings,path,null,false))return false;
     DocumentOpened();
     return true;
    }
-   if(extension!=".zpl"&&extension!=".prn")
-    throw new NotSupportedException(Loc.T("Nepodporovaný typ súboru. Otvorte projekt XML alebo súbor ZPL/PRN."));
 
    LabelSettings project;
    // Keep the source stable while the preview offers to make a byte-for-byte copy.
@@ -28,18 +28,12 @@ namespace EanEtikety {
     string source=ZplImport.ReadFile(path);
     project=ZplImport.Project(source);
     if(project==null)project=ShowZpl(path,source,owner);
-    else{
-     if(Array.IndexOf(Dpis,project.Dpi)<0)
-      throw new NotSupportedException(Loc.T("Nepodporované DPI projektu v ZPL."));
-     if(!ConfirmDocumentReplacement(owner))return false;
-    }
    }
    if(project==null)return false;
-   Apply(project);
-   settingsPath=null;
-   ResetHistory(false);
+   if(Array.IndexOf(Dpis,project.Dpi)<0)
+    throw new NotSupportedException(Loc.T("Nepodporované DPI projektu v ZPL."));
+   if(!OpenProjectDocument(project,null,Path.GetFileNameWithoutExtension(path),true,path))return false;
    workspace?.Remember(path);
-   Changed(this,EventArgs.Empty);
    status.Text=Loc.T("ZPL/PRN bol otvorený ako editovateľná etiketa. Uložiť vytvorí nový súbor .ean.xml.");
    return true;
   }
@@ -152,9 +146,7 @@ namespace EanEtikety {
     }catch(Exception ex){Report(ex.Message,true);}
    }
    var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};
-   var edit=Btn(Loc.T("Otvoriť v editore"),()=>{
-    if(ConfirmDocumentReplacement(dialog))dialog.DialogResult=DialogResult.OK;
-   },HeaderIcon.Open);
+   var edit=Btn(Loc.T("Otvoriť v editore"),()=>dialog.DialogResult=DialogResult.OK,HeaderIcon.Open);
    edit.Name="zplImportOpen";
    var saveProject=Btn(Loc.T("Uložiť nový projekt…"),()=>SaveNewFile(
     Loc.T("Nastavenie etikety (*.ean.xml)|*.ean.xml"),"ean.xml",name+".ean.xml",

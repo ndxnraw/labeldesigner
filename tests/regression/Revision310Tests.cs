@@ -2,11 +2,108 @@ using System;using System.IO;using System.IO.Compression;using System.Collection
 class Revision310Tests {
  static int count;static string dir;static void Check(bool ok,string message){count++;if(!ok)throw new Exception(message);}static void Reject(Action action,string message){bool rejected=false;try{action();}catch{rejected=true;}Check(rejected,message);}
  static readonly BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;static object Call(object o,string n,params object[] args){return o.GetType().GetMethod(n,flags).Invoke(o,args);}static T Field<T>(object o,string n){return (T)o.GetType().GetField(n,flags).GetValue(o);}
+ static void RecoveryError(string error){throw new Exception(error);}
+ static void LegacyRecovery(LabelSettings label){
+  string preferences=Path.Combine(dir,"recovery-prefs");
+  string legacyPath;
+  using(var writer=new WorkspaceStore(preferences)){
+   writer.SaveRecovery(label,null);
+   using var live=new WorkspaceStore(preferences);
+   live.Recoverable((path,document)=>Check(false,"active legacy recovery is protected by its lease"),RecoveryError);
+   legacyPath=Directory.GetFiles(writer.DirectoryPath,"*.recovery.xml")[0];
+  }
+  File.WriteAllText(legacyPath+".lock","");
+  using var reader=new WorkspaceStore(preferences);
+  int found=0;
+  reader.Recoverable((path,document)=>{
+   found++;
+   Check(document.OriginalPath==null&&document.Title==null&&document.Label.Texts[0].Text==label.Texts[0].Text,
+         "legacy recovery retains content and defaults the optional title");
+   File.Delete(path);
+  },RecoveryError);
+  Check(found==1&&!File.Exists(legacyPath+".lock"),"legacy crash recovery is discovered and releases its stale lock");
+ }
+ static void ProjectRecoveryDrafts(){
+  string preferences=Path.Combine(dir,"project-recovery-prefs");
+  using var store=new WorkspaceStore(preferences);
+  using var reader=new WorkspaceStore(preferences);
+  using var first=store.CreateRecovery();
+  using var second=store.CreateRecovery();
+  var firstLabel=LabelSettings.Default();
+  firstLabel.Texts[0].Text="First draft";
+  var secondLabel=LabelSettings.Default();
+  secondLabel.Texts[0].Text="Second draft";
+  string original=Path.Combine(dir,"source.ean.xml");
+  first.Save(firstLabel,original);
+  second.Save(secondLabel,null,"Import – žltý");
+  var invalid=ProjectXml.Clone(firstLabel);
+  invalid.Width=double.NaN;
+  Reject(()=>first.Save(invalid,original),"an invalid draft cannot replace the last recovery");
+  using(var discarded=store.CreateRecovery()){
+   discarded.Save(secondLabel,null);
+   discarded.Clean();
+  }
+  reader.Recoverable((path,document)=>Check(false,"both live project drafts remain leased"),RecoveryError);
+
+  first.Dispose();
+  int released=0;
+  reader.Recoverable((path,document)=>{
+   released++;
+   Check(document.OriginalPath==original&&document.Label.Texts[0].Text=="First draft","releasing one lease preserves its prior valid snapshot");
+   store.Recoverable((nestedPath,nestedDocument)=>Check(false,"a recovery is leased during its callback"),RecoveryError);
+  },RecoveryError);
+  Check(released==1,"releasing one project leaves the other project's lease held");
+
+  second.Dispose();
+  var drafts=new Dictionary<string,RecoveryDocument>();
+  reader.Recoverable((path,document)=>drafts.Add(path,document),RecoveryError);
+  Check(drafts.Count==2,"both project drafts survive cleaning a third draft");
+  var imported=new List<RecoveryDocument>(drafts.Values).Find(document=>document.OriginalPath==null);
+  Check(imported!=null&&imported.Label.Texts[0].Text=="Second draft"&&imported.Title=="Import – žltý",
+        "imported draft retains its own title, content and unnamed path");
+  WorkspaceRecovery retained=null;
+  reader.RecoverProjects((recovery,document)=>{
+   if(document.OriginalPath!=original)return false;
+   retained=recovery;
+   return true;
+  },RecoveryError);
+  released=0;
+  store.Recoverable((path,document)=>{
+   released++;
+   Check(document.OriginalPath==null,"the recovered tab holds the original lease");
+  },RecoveryError);
+  Check(retained!=null&&released==1,"only the unrestored draft is discoverable in a second store");
+  retained.Save(firstLabel,original);
+  Check(Directory.GetFiles(store.DirectoryPath,"*.recovery.xml").Length==2,"saving a restored tab keeps the same draft file");
+  retained.Dispose();
+  foreach(string path in drafts.Keys)File.Delete(path);
+  reader.Dispose();
+  store.Dispose();
+  Check(Directory.GetFiles(store.DirectoryPath,"*.recovery.xml.lock").Length==0,"released recovery leases leave no lock files");
+ }
+ static void RecoveryRetriesFailedRestore(){
+  using var store=new WorkspaceStore(Path.Combine(dir,"recovery-retry-prefs"));
+  using(var recovery=store.CreateRecovery())recovery.Save(LabelSettings.Default(),null);
+  string broken=Path.Combine(store.DirectoryPath,"broken.recovery.xml");
+  File.WriteAllText(broken,"<invalid/>");
+  var errors=new List<string>();
+  store.Recoverable((path,document)=>{throw new IOException("Cannot save replacement draft.");},errors.Add);
+  Check(errors.Exists(error=>error.StartsWith("broken.recovery.xml: ",StringComparison.Ordinal)),
+        "invalid draft reported without blocking other drafts");
+  Check(errors.Exists(error=>error.Contains("Cannot save replacement draft.",StringComparison.Ordinal)),
+        "restore reports a failed replacement write");
+  int recovered=0;
+  File.Delete(broken);
+  store.Recoverable((path,document)=>{recovered++;File.Delete(path);},RecoveryError);
+  Check(recovered==1,"failed restore keeps its original draft available for retry");
+ }
  [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
   var old=ProjectXml.Decode<LabelSettings>("<LabelSettings><Width>60</Width><Height>45</Height></LabelSettings>");Check(old.Layout!=null&&old.Variables.Count==0&&!old.HideBarcode,"old projects default new fields");
   var s=LabelSettings.Default();var history=new EditHistory();history.Reset(s);s.Texts[0].Text="Changed";history.Record(s);Check(history.Undo().Texts[0].Text!="Changed","undo content");Check(history.Redo().Texts[0].Text=="Changed","redo content");history.Undo();s.Width=70;history.Record(s);Check(!history.CanRedo,"new branch discards redo");
   string project=Path.Combine(dir,"unicode.ean.xml");s.Texts[0].Text="Žltý čaj – árvíztűrő";ProjectXml.Save(project,s);Check(Engine.Load(project).Texts[0].Text==s.Texts[0].Text,"atomic UTF8 XML roundtrip");
-  string preferences=Path.Combine(dir,"recovery-prefs");using(var store=new WorkspaceStore(preferences)){store.SaveRecovery(s,null);using(var live=new WorkspaceStore(preferences)){int found=0;live.Recoverable((p,d)=>found++,e=>{throw new Exception(e);});Check(found==0,"active recovery protected by lease");}}using(var store=new WorkspaceStore(preferences)){int found=0;store.Recoverable((p,d)=>{found++;Check(d.OriginalPath==null&&d.Label.Texts[0].Text==s.Texts[0].Text,"unnamed recovery content");File.Delete(p);},e=>{throw new Exception(e);});Check(found==1,"crash recovery discovered");}
+  LegacyRecovery(s);
+  ProjectRecoveryDrafts();
+  RecoveryRetriesFailedRestore();
   var csv=BatchData.CsvText("EAN;Name;Qty\r\n00123;\"Čaj; zelený\";2\r\n00045;\"two\r\nlines\";1",';');Check(csv.Rows.Count==3&&csv.Rows[1][0]=="00123"&&csv.Rows[2][1].Contains("\r\n"),"CSV zeros delimiters multiline unicode");Reject(()=>BatchData.CsvText("\"open",';'),"malformed CSV rejected");
   s=LabelSettings.Default();s.Kind=128;s.Ean="{serial}";s.Variables.Add(new VariableField{Name="serial",Start=7,Step=2,Digits=5});s.Variables.Add(new VariableField{Name="date",Type="Date",Days=3});s.Texts[0].Text="{date}";var instant=new DateTime(2026,10,7);var record=BatchData.Record(s,new string[0],new List<ColumnBinding>(),-1,1,2,instant);Check(record.Error==null&&record.Label.Ean=="00009"&&record.Label.Texts[0].Text=="2026-10-10","frozen variables");Check(BatchData.Record(s,new string[0],new List<ColumnBinding>(),-1,1,2,instant).Label.Ean==record.Label.Ean,"preview does not advance sequence");
   var invalid=BatchData.Record(s,new[]{"0"},new List<ColumnBinding>(),0,0,1,instant);Check(invalid.Error!=null,"invalid quantity explicit");Reject(()=>OutputPlan.Create(new List<BatchRecord>{invalid},s),"bad row blocks output");

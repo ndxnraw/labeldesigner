@@ -1527,3 +1527,9 @@ Rámček ZPL má nulový rozmer alebo hrúbku.	The ZPL box has a zero dimension 
 Nastavenia tlačiarne zo ZPL sa do projektu neprenášajú.	The project uses its own printer settings.	Nastavení tiskárny ze ZPL se do projektu nepřenáší.	A projekt a saját nyomtatóbeállításait használja.
 Šírka textu je prispôsobená písmu Arial.	Text width is adjusted for Arial.	Šířka textu je přizpůsobena písmu Arial.	A szöveg szélessége az Arial betűtípushoz igazodik.
 Text ZPL sa pri náhradnom písme nezmestí na etiketu.	The ZPL text will not fit the label with the substitute font.	Při náhradním písmu se text ZPL nevejde na etiketu.	A ZPL-szöveg a helyettesítő betűtípussal nem fér el a címkén.
+Otvorené projekty	Open projects	Otevřené projekty	Megnyitott projektek
+Nový projekt	New project	Nový projekt	Új projekt
+Zatvoriť aktívny projekt	Close active project	Zavřít aktivní projekt	Az aktív projekt bezárása
+Neuložené zmeny	Unsaved changes	Neuložené změny	Nem mentett módosítások
+prepínanie projektov	switching projects	přepínání projektů	projektváltás
+Tento súbor je otvorený v inej karte.	This file is open in another tab.	Tento soubor je otevřený na jiné kartě.	Ez a fájl egy másik lapon van megnyitva.
