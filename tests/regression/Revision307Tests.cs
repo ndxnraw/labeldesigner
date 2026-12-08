@@ -52,8 +52,16 @@ class Revision307Tests {
   var zpl=Path.Combine(dir,"editable.prn");Engine.Zpl(zpl,(LabelSettings)Call(form,"Read"));Call(form,"OpenImportedFile",zpl);Near(preview.Element(0).Rotation,89.25,"PRN still opens editable metadata");
   string source=File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot,"src","LabelDesigner","App.cs"));
   Check(source.IndexOf("nlbl",StringComparison.OrdinalIgnoreCase)<0,"open filter and help omit NLBL");
-  string key="Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml";
-  foreach(string language in Loc.Codes){Loc.Language=language;string filter=Loc.T(key);Check(filter.IndexOf("nlbl",StringComparison.OrdinalIgnoreCase)<0&&filter.Contains("*.prn"),"localized filter formats");if(language!="sk")Check(filter!=key,"filter translation exists");}Loc.Language="sk";
+  string key="Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml";
+  Check(source.Contains("Loc.T(\""+key+"\")",StringComparison.Ordinal),"the open dialog uses the tested filter");
+  foreach(string language in Loc.Codes){
+   Loc.Language=language;
+   string filter=Loc.T(key);
+   Check(filter.IndexOf("nlbl",StringComparison.OrdinalIgnoreCase)<0&&filter.Contains("*.prn")&&
+    filter.Split('|')[1].EndsWith(";*.pdf",StringComparison.Ordinal)&&filter.Contains("|PDF (*.pdf)|*.pdf|",StringComparison.Ordinal),"localized filter includes PRN and PDF");
+   if(language!="sk")Check(filter!=key,"filter translation exists");
+  }
+  Loc.Language="sk";
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }}
  [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Maths();Ui();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" checks: cardinal snapping and boundaries, wrap, Shift, actual mouse gestures at three zooms for text/barcode/symbol, Escape, exact manual angle, persistence, NLBL rejection without draft changes, XML/PRN import, localized filters.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}

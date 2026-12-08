@@ -19,7 +19,7 @@ cd LabelDesigner
 git status --short
 ```
 
-Expect 32 successful suites in `build/sdk-test-results/net10.0-windows/`
+Expect 32 successful suites in `build/sdk-test-results/net10.0-windows10.0.17763.0/`
 and one self-contained Windows x64 ZIP, `SHA256SUMS-NET10.txt` and
 `UPDATE-INDEX.xml` in `build/packages/`. The extracted application must
 pass its self-test and Git status must be clean.

@@ -14,7 +14,111 @@ class ImportTests {
  static void Reject(string text){bool rejected=false;try{string n;using(var b=ZplImport.Render(text,300,60,45,out n)){} }catch{rejected=true;}Assert(rejected,"Expected rejection: "+text);}
  static object Call(object o,string n,params object[] p){return o.GetType().GetMethod(n,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(o,p);}
  static void Snap(Form form,string name){using(var b=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(b,new Rectangle(Point.Empty,b.Size));b.Save(Path.Combine(folder,name+".png"));}}
- [STAThread]static void Main(string[] args){folder=args[0];Directory.CreateDirectory(folder);try{EditableConversion();Run();File.WriteAllText(Path.Combine(folder,"passed.txt"),"PASS: ZPL/PRN conversion, DPI and geometry, leading zeros, PDF/ZPL output, editable project reopening, current/legacy graphics and preview, unsupported input and unchanged editor state.");}catch(Exception ex){File.WriteAllText(Path.Combine(folder,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){folder=args[0];Directory.CreateDirectory(folder);try{PdfImport();EditableConversion();Run();File.WriteAllText(Path.Combine(folder,"passed.txt"),"PASS: PDF import from A4 and rotated pages, locked printable crop, PDF and Windows print geometry, ZPL/PRN conversion, DPI and geometry, leading zeros, PDF/ZPL output, editable project reopening, current/legacy graphics and preview, unsupported input and unchanged editor state.");}catch(Exception ex){File.WriteAllText(Path.Combine(folder,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ static void WritePdfFixture(string path){
+  string Points(double mm)=>(mm*72/25.4).ToString("0.00000",CultureInfo.InvariantCulture);
+  string Box(double x,double y,double width,double height,string color)=>
+   $"{color} rg {Points(x)} {Points(297-y-height)} {Points(width)} {Points(height)} re f\n";
+  string ink=Box(28,48,8,8,"1 0 0")+Box(66,65,8,8,"0 0 1")+Box(3,3,8,8,"0 1 0");
+  string page=$"/Type /Page /Parent 2 0 R /MediaBox [0 0 {Points(210)} {Points(297)}] /Resources << >> /Contents 5 0 R";
+  string[] objects={"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>",
+   $"<< {page} >>",$"<< {page} /Rotate 90 >>",$"<< /Length {ink.Length} >>\nstream\n{ink}endstream"};
+  var output=new StringBuilder("%PDF-1.4\n");
+  var offsets=new int[objects.Length];
+  for(int i=0;i<objects.Length;i++){
+   offsets[i]=output.Length;
+   output.Append($"{i+1} 0 obj\n{objects[i]}\nendobj\n");
+  }
+  int xref=output.Length;
+  output.Append($"xref\n0 {objects.Length+1}\n0000000000 65535 f \n");
+  foreach(int offset in offsets)output.Append(offset.ToString("D10",CultureInfo.InvariantCulture)).Append(" 00000 n \n");
+  output.Append($"trailer\n<< /Size {objects.Length+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+  File.WriteAllText(path,output.ToString(),Encoding.ASCII);
+ }
+ static void PdfImport(){
+  bool Near(double a,double b)=>Math.Abs(a-b)<.02;
+  bool Match(Color a,Color b)=>Math.Abs(a.R-b.R)<24&&Math.Abs(a.G-b.G)<24&&Math.Abs(a.B-b.B)<24;
+  void Marks(Bitmap image,SizeF mm,PointF red,PointF blue,string context){
+   Color At(PointF point)=>image.GetPixel((int)(point.X*image.Width/mm.Width),(int)(point.Y*image.Height/mm.Height));
+   Assert(Match(At(red),Color.Red)&&Match(At(blue),Color.Blue),context+" keeps both marks at their physical locations");
+   Assert(Match(At(new PointF(mm.Width*.5f,mm.Height*.5f)),Color.White),context+" keeps unprinted areas white");
+  }
+  string sourcePath=Path.Combine(folder,"label-sheet.pdf");
+  WritePdfFixture(sourcePath);
+  byte[] original=File.ReadAllBytes(sourcePath);
+  var pdf=PdfLabelSource.Open(sourcePath);
+  Assert(pdf.PageCount==2,"both PDF pages are available");
+  var portrait=pdf.PageSizeMm(0);
+  var landscape=pdf.PageSizeMm(1);
+  Assert(Near(portrait.Width,210)&&Near(portrait.Height,297)&&Near(landscape.Width,297)&&Near(landscape.Height,210),"real page size follows rotation");
+  using(var preview=pdf.RenderPreview(0))Marks(preview,portrait,new PointF(32,52),new PointF(70,69),"portrait preview");
+  using(var preview=pdf.RenderPreview(1))Marks(preview,landscape,new PointF(245,32),new PointF(228,70),"rotated preview");
+  var a4=pdf.CreateLabel(0,new RectangleF(PointF.Empty,portrait),300);
+  using(var document=new LabelPrintDocument(a4))
+  using(var printPreview=document.CreatePreview(0,portrait))
+   Assert(printPreview.Width>0&&printPreview.Height>0,"full A4 PDF artwork can be previewed for printing");
+
+  var crops=new[]{new RectangleF(20,40,60,45),new RectangleF(215,21,47,63)};
+  var reds=new[]{new PointF(12,12),new PointF(30,11)};
+  var blues=new[]{new PointF(50,29),new PointF(13,49)};
+  for(int page=0;page<crops.Length;page++){
+   var crop=crops[page];
+   var label=pdf.CreateLabel(page,crop,300);
+   var layer=label.Symbols.Single();
+   Assert(label.HideBarcode&&label.Texts.Count==0&&Elements.Locked(label,-3)&&Elements.Layer(label,-3)<0&&label.EditorReference==null,
+    "the PDF is an embedded, locked printable image below editable elements");
+   Assert(Near(label.Width,crop.Width)&&Near(label.Height,crop.Height)&&Near(layer.Width,crop.Width)&&Near(layer.Height,crop.Height)&&
+    layer.X==0&&layer.Y==0&&Math.Abs(layer.Image.PixelWidth-crop.Width*300/25.4)<2,
+    $"crop {crop.Width} × {crop.Height} mm produced {layer.Width} × {layer.Height} mm, {layer.Image.PixelWidth} × {layer.Image.PixelHeight} px");
+   string projectPath=Path.Combine(folder,$"pdf-crop-{page}.ean.xml");
+   Engine.Save(projectPath,label);
+   var reopened=Engine.Load(projectPath);
+   Assert(Elements.Locked(reopened,-3)&&reopened.Symbols.Single().Image.Data==layer.Image.Data,"XML retains the artwork and its lock");
+   reopened.Texts.Add(new TextItem{Text="LOT 042",X=3,Y=crop.Height-9,Width=30,Height=7,Size=11});
+   using(var scene=VectorArt.Build(reopened)){
+    Assert(scene.Shapes[0].Element==-3&&scene.Shapes[0].Bitmap!=null&&
+     scene.Shapes.Last().Element==0&&scene.Shapes.Last().Path.PointCount>0,"editable text draws above the locked PDF artwork");
+   }
+   using(var print=new LabelPrintDocument(reopened)){
+    Assert(Near(print.WidthMm,crop.Width)&&Near(print.HeightMm,crop.Height),"physical print page follows the crop");
+    const int pixelsPerMm=10;
+    using var paper=new Bitmap((int)crop.Width*pixelsPerMm,(int)crop.Height*pixelsPerMm);
+    paper.SetResolution(pixelsPerMm*25.4f,pixelsPerMm*25.4f);
+    using(var graphics=Graphics.FromImage(paper)){
+     graphics.Clear(Color.White);
+     print.RenderPrinterPage(graphics,0,new RectangleF(0,0,crop.Width/.254f,crop.Height/.254f),0,0,false);
+    }
+    Marks(paper,crop.Size,reds[page],blues[page],"Windows print renderer");
+    paper.Save(Path.Combine(folder,$"pdf-crop-{page}-print.png"));
+   }
+   string outputPath=Path.Combine(folder,$"pdf-crop-{page}-export.pdf");
+   Engine.Pdf(outputPath,reopened);
+   var exported=PdfLabelSource.Open(outputPath);
+   var exportedSize=exported.PageSizeMm(0);
+   Assert(exported.PageCount==1&&Near(exportedSize.Width,crop.Width)&&Near(exportedSize.Height,crop.Height),"exported PDF retains the exact crop dimensions");
+   using var preview=exported.RenderPreview(0);
+   Marks(preview,crop.Size,reds[page],blues[page],"exported PDF");
+   preview.Save(Path.Combine(folder,$"pdf-crop-{page}-export.png"));
+  }
+  Assert(original.SequenceEqual(File.ReadAllBytes(sourcePath)),"PDF source is unchanged by import and output");
+  bool outside=false;
+  try{pdf.CreateLabel(0,new RectangleF(180,270,60,45),300);}
+  catch(ArgumentException){outside=true;}
+  Assert(outside,"a selection outside the page is rejected before rendering");
+
+  string widePath=Path.Combine(folder,"large-pdf-page.pdf");
+  var wideSource=new LabelSettings{Width=350,Height=330,HideBarcode=true};
+  wideSource.Texts.Add(new TextItem{Text="Large sheet",X=30,Y=35,Width=40,Height=10,Size=15});
+  Engine.Pdf(widePath,wideSource);
+  var largeCrop=new RectangleF(20,25,300,300);
+  var wide=PdfLabelSource.Open(widePath).CreateLabel(0,largeCrop,600);
+  Engine.Validate(wide);
+  Assert(wide.Dpi==300&&wide.Width==300&&wide.Height==300,
+   "a large crop retains its physical size at a supported project resolution");
+  using(var document=new LabelPrintDocument(wide))
+  using(var printPreview=document.CreatePreview(0,largeCrop.Size))
+   Assert(printPreview.Width>0&&printPreview.Height>0,"large PDF artwork can be previewed for printing");
+ }
  static void EditableConversion(){
   string source="^XA^PW600^LL450^CI28^LH10,10^MD10"+
    "^FO20,20^A0N,30,30^FH^FD_C5_BDlt_C3_BD k_C3_B4_C5_88^FS"+

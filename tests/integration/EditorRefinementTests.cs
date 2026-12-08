@@ -1,5 +1,68 @@
 using System;using System.IO;using System.Linq;using System.Drawing;using System.Windows.Forms;using System.Reflection;using EanEtikety;
 class EditorRefinementTests {
+ static void EditablePdfImport(string dir){
+  using var owner=new MainForm(Path.Combine(dir,"pdf-import-editor.xml"));
+  owner.StartPosition=FormStartPosition.Manual;
+  owner.Location=new Point(-20000,-20000);
+  owner.Show();
+  string source=Path.Combine(dir,"source-a4-labels.pdf");
+  var a4=new LabelSettings{Width=210,Height=297,Copies=2,HideBarcode=true};
+  a4.Texts.Add(new TextItem{Text="PDF artwork",X=35,Y=45,Width=40,Height=10,Size=15});
+  SceneOutput.Pdf(source,OutputPlan.Create(a4));
+  byte[] original=File.ReadAllBytes(source);
+  var starting=ProjectXml.Encode((LabelSettings)Call(owner,"Read"));
+  string output=Path.Combine(dir,"pdf-label-project.ean.xml");
+  typeof(MainForm).GetField("showExportSave",BindingFlags.Instance|BindingFlags.NonPublic)
+   .SetValue(owner,(Func<SaveFileDialog,IWin32Window,DialogResult>)((picker,parent)=>{
+    picker.FileName=output;
+    return DialogResult.OK;
+   }));
+  T Find<T>(Form dialog,string name) where T:Control=>(T)dialog.Controls.Find(name,true).Single();
+  void CheckLabel(LabelSettings label,string purpose){
+   Check(Math.Abs(label.Width-60)<.01&&Math.Abs(label.Height-45)<.01&&label.HideBarcode&&
+    label.Symbols.Count==1&&label.Symbols[0].Image!=null&&Elements.Locked(label,-3),purpose);
+  }
+  Drive(owner,"pdfImportPreview",dialog=>{
+   var page=Find<NumericUpDown>(dialog,"pdfImportPage");
+   Check(page.Value==1&&page.Maximum==2,"PDF dialog opens a two-page A4 document on page one");
+   page.Value=2;
+   var preview=Find<Control>(dialog,"pdfImportPreview");
+   var paper=(RectangleF)Call(preview,"Paper");
+   Point At(float x,float y)=>Point.Round(new PointF(paper.X+paper.Width*x/210,paper.Y+paper.Height*y/297));
+   var dragStart=At(28,38);
+   var dragEnd=At(91,86);
+   Call(preview,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,dragStart.X,dragStart.Y,0));
+   Call(preview,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,dragEnd.X,dragEnd.Y,0));
+   Check(Math.Abs(Find<NumericUpDown>(dialog,"pdfImportCropWidth").Value-63)<2&&
+    Math.Abs(Find<NumericUpDown>(dialog,"pdfImportCropHeight").Value-48)<2,"dragging on the PDF preview sets the physical crop");
+   Find<NumericUpDown>(dialog,"pdfImportCropWidth").Value=60;
+   Find<NumericUpDown>(dialog,"pdfImportCropHeight").Value=45;
+   Find<NumericUpDown>(dialog,"pdfImportCropX").Value=30;
+   Find<NumericUpDown>(dialog,"pdfImportCropY").Value=40;
+   Check(Find<NumericUpDown>(dialog,"pdfImportCropX").Value==30&&Find<NumericUpDown>(dialog,"pdfImportCropY").Value==40,
+    "A4 crop accepts an origin and paper dimensions in millimetres");
+   Find<Button>(dialog,"pdfImportSaveProject").PerformClick();
+   CheckLabel(Engine.Load(output),"PDF crop saves a real-size project with locked artwork");
+   Drive(owner,"libraryTemplateName",template=>{
+    Find<TextBox>(template,"libraryTemplateName").Text="Crop from A4 PDF";
+    ((Button)template.AcceptButton).PerformClick();
+   },()=>{Find<Button>(dialog,"pdfImportSaveTemplate").PerformClick();return null;});
+   string templatePath=Path.Combine(F<WorkspaceStore>(owner,"workspace").TemplatesPath,"Crop from A4 PDF.ean.xml");
+   var libraryLabel=Engine.Load(templatePath);
+   CheckLabel(libraryLabel,"PDF import saves the same crop in the template library");
+   Check(libraryLabel.Symbols[0].Image.Data==Engine.Load(output).Symbols[0].Image.Data,
+    "project and template embed the same selected PDF artwork");
+   Check(ProjectXml.Encode((LabelSettings)Call(owner,"Read"))==starting,"saving PDF import leaves the active project intact");
+   Snapshot(dialog,Path.Combine(dir,"pdf-import-crop.png"));
+   Find<Button>(dialog,"pdfImportOpen").PerformClick();
+  },()=>Call(owner,"OpenImportedFile",source),dialog=>Find<Button>(dialog,"pdfImportOpen").Enabled);
+  var opened=(LabelSettings)Call(owner,"Read");
+  CheckLabel(opened,"PDF crop opens as a new real-size editor document");
+  Check(F<string>(owner,"settingsPath")==null&&F<bool>(owner,"dirty")&&File.ReadAllBytes(source).SequenceEqual(original),
+   "editing the imported graphics leaves the source PDF unchanged");
+  Call(owner,"Apply",LabelSettings.Default());
+  owner.Close();
+ }
  static void EditableZplImport(string dir){
   using var owner=new MainForm(Path.Combine(dir,"zpl-import-editor.xml"));
   owner.StartPosition=FormStartPosition.Manual;
@@ -1013,7 +1076,7 @@ class EditorRefinementTests {
   owner.Close();
  }
 
- static object Drive(Form owner,string control,Action<Form> work,Func<object> show){
+ static object Drive(Form owner,string control,Action<Form> work,Func<object> show,Func<Form,bool> ready=null){
   Exception failure=null;bool handled=false;
   var expires=DateTime.UtcNow.AddSeconds(40);
   using var clock=new Timer{Interval=60};
@@ -1027,7 +1090,7 @@ class EditorRefinementTests {
    }
    if(handled)return;
    foreach(var dialog in dialogs){
-    if(dialog.Controls.Find(control,true).Length==0)continue;
+    if(dialog.Controls.Find(control,true).Length==0||ready!=null&&!ready(dialog))continue;
     handled=true;
     try{work(dialog);}
     catch(Exception ex){failure=ex;}
@@ -2776,5 +2839,5 @@ class EditorRefinementTests {
   }
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
- [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditableZplImport(args[0]);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditablePdfImport(args[0]);EditableZplImport(args[0]);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

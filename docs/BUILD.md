@@ -12,14 +12,16 @@ the shared core, the tests and the vendored ZXing sources.
 .\scripts\test-update-packages.ps1
 ```
 
-The only target is `net10.0-windows`. Build output is in
-`build/sdk-bin/<project>/Release/net10.0-windows/`. The SDK output uses the
-installed .NET 10 Desktop runtime. Run the extracted ZIP for standalone use.
+The only target is `net10.0-windows10.0.17763.0`. Build output is in
+`build/sdk-bin/<project>/Release/net10.0-windows10.0.17763.0/`. The .NET SDK
+restores the Windows SDK projection for the built-in Windows PDF renderer.
+The SDK output uses the installed .NET 10 Desktop runtime. Run the extracted
+ZIP for standalone use.
 
 Packaging publishes the Windows x64 runtime and application from source.
 Microsoft runtime packs must be available during the first publish. A populated
-package cache permits builds and packaging offline. The application, including
-editing, printing, project and template loading and export, works offline.
+package cache permits builds and packaging offline. Editing, PDF import,
+printing, project and template loading and export work offline.
 
 The release uses three files in `build/packages/`.
 

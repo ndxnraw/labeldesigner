@@ -538,7 +538,7 @@ QR, Data Matrix, Aztec, PDF417, GS1 QR a GS1 Data Matrix sú podporované.
 Pridať kód… otvorí katalóg s vyhľadávaním, kategóriami a príkladmi.
 Podrobné pravidlá a limity údajov nájdete v BARCODE_CATALOG.md.
 
-Otvoriť podporuje projekty XML a ZPL/PRN. Vlastné ZPL s projektovými údajmi
+Otvoriť podporuje projekty XML, ZPL/PRN a PDF. Vlastné ZPL s projektovými údajmi
 sa otvorí priamo v editore. Pri ZPL z iného programu vyberte DPI pôvodnej
 tlačiarne a porovnajte náhľady. Rozmery v bodoch sa podľa DPI prepočítajú
 na milimetre. Ak v súbore chýba šírka alebo výška, použije sa príslušný
@@ -550,6 +550,23 @@ grafikou GFA. Písmo a popisy kódov používa v približnej podobe. Pri
 nepodporovanom príkaze ostane dostupný zdrojový kód a uloženie jeho kópie.
 Pôvodný ZPL/PRN zostane zachovaný. Výsledok môžete otvoriť v editore, uložiť
 do nového súboru .ean.xml alebo pridať do knižnice šablón.
+
+IMPORT ETIKETY Z PDF
+
+V ponuke Projekt vyberte Otvoriť a načítajte súbor PDF. Zvoľte stranu
+a vyznačte výrez ťahaním v náhľade alebo zadaním polohy a rozmerov
+v milimetroch. Rozmery výrezu určia rozmery etikety. Celá strana ako
+výrez obnoví pôvodný výber. Otočená strana sa v náhľade zobrazí v
+orientácii uloženej v PDF.
+
+Výrez sa vloží do etikety ako zamknutá tlačiteľná grafika PNG. Nad ňu
+môžete pridať upraviteľné texty, kódy a premenné. Príkazy v dialógu
+otvoria nový projekt, uložia súbor .ean.xml alebo vytvoria šablónu
+v knižnici. Projekt obsahuje grafiku a dá sa tlačiť aj exportovať na
+počítači bez pôvodného PDF. Import funguje offline.
+Pri veľkom výreze sa hustota grafiky prispôsobí limitu obrázka. Ak
+rozlíšenie aktívneho projektu presahuje limit nového výrezu, importovaná
+etiketa použije 300 DPI. Jej šírka a výška v milimetroch sa zachovajú.
 
 Exportovať ponúka PDF, Word, ZPL a SVG. SVG má transparentné pozadie.
 Word obsahuje samostatné SVG časti s PNG alternatívami pre staršie čítačky.

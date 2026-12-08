@@ -1,5 +1,7 @@
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
+[xml]$buildProperties=Get-Content -LiteralPath (Join-Path $repoRoot 'Directory.Build.props') -Raw
+$targetFramework=[string]$buildProperties.Project.PropertyGroup.TargetFramework
 if(!(Get-Command Get-FileHash -ErrorAction SilentlyContinue)){
  Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1')
 }

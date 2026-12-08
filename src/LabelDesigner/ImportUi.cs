@@ -11,9 +11,10 @@ namespace EanEtikety {
    if(!CanSwitchProjects())return false;
    path=Path.GetFullPath(path);
    string extension=Path.GetExtension(path).ToLowerInvariant();
-   if(extension!=".xml"&&extension!=".zpl"&&extension!=".prn")
-    throw new NotSupportedException(Loc.T("Nepodporovaný typ súboru. Otvorte projekt XML alebo súbor ZPL/PRN."));
-   if(FindOpenProject(path,includeSource:true) is { } existing)return ActivateProject(existing);
+   bool pdf=extension==".pdf";
+   if(!pdf&&extension!=".xml"&&extension!=".zpl"&&extension!=".prn")
+    throw new NotSupportedException(Loc.T("Nepodporovaný typ súboru. Otvorte projekt XML, ZPL/PRN alebo PDF."));
+   if(!pdf&&FindOpenProject(path,includeSource:true) is { } existing)return ActivateProject(existing);
    if(extension==".xml"){
     var settings=Engine.Load(path);
     if(Array.IndexOf(Dpis,settings.Dpi)<0)throw new NotSupportedException(Loc.T("Nepodporované DPI v súbore."));
@@ -23,18 +24,24 @@ namespace EanEtikety {
    }
 
    LabelSettings project;
-   // Keep the source stable while the preview offers to make a byte-for-byte copy.
-   using(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+   if(pdf)project=ShowPdf(path,owner);
+   else{
+    // Keep the source stable while the preview offers a byte-for-byte copy.
+    using var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);
     string source=ZplImport.ReadFile(path);
-    project=ZplImport.Project(source);
-    if(project==null)project=ShowZpl(path,source,owner);
+    project=ZplImport.Project(source)??ShowZpl(path,source,owner);
    }
    if(project==null)return false;
    if(Array.IndexOf(Dpis,project.Dpi)<0)
     throw new NotSupportedException(Loc.T("Nepodporované DPI projektu v ZPL."));
-   if(!OpenProjectDocument(project,null,Path.GetFileNameWithoutExtension(path),true,path))return false;
+   string name=Path.GetFileNameWithoutExtension(path),title=name;
+   if(pdf){
+    for(int number=2;openProjects.Exists(tab=>tab.Path==null&&tab.Title==title);number++)title=name+" "+number;
+   }
+   if(!OpenProjectDocument(project,null,title,true,path))return false;
    workspace?.Remember(path);
-   status.Text=Loc.T("ZPL/PRN bol otvorený ako editovateľná etiketa. Uložiť vytvorí nový súbor .ean.xml.");
+   status.Text=Loc.T(pdf?"Výrez PDF bol otvorený ako etiketa so zamknutou grafikou.":
+    "ZPL/PRN bol otvorený ako editovateľná etiketa. Uložiť vytvorí nový súbor .ean.xml.");
    return true;
   }
 

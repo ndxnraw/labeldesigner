@@ -73,7 +73,7 @@ Jazyk	Language	Jazyk	Nyelv
 Uložiť nastavenia spustenia	Save startup settings	Uložit nastavení spuštění	Indítási beállítások mentése
 Nastavenia spustenia uložené: 	Startup settings saved: 	Nastavení spuštění uloženo: 	Indítási beállítások mentve: 
 Neplatné nastavenia spustenia.	Invalid startup settings.	Neplatné nastavení spuštění.	Érvénytelen indítási beállítások.
-Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml	Supported files (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Label project (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml	Podporované soubory (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Nastavení etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml	Támogatott fájlok (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Címkeprojekt (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml
+Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml	Supported files (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Label project (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml	Podporované soubory (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Nastavení etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml	Támogatott fájlok (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Címkeprojekt (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml
 Nepodporované DPI projektu v ZPL.	Unsupported project DPI in ZPL.	Nepodporované DPI projektu v ZPL.	Nem támogatott projekt-DPI a ZPL-ben.
 ZPL/PRN bol otvorený ako editovateľná etiketa. Uložiť vytvorí nový súbor .ean.xml.	ZPL/PRN opened as an editable label. Save creates a new .ean.xml file.	ZPL/PRN byl otevřen jako upravitelná etiketa. Uložit vytvoří nový soubor .ean.xml.	A ZPL/PRN szerkeszthető címkeként nyílt meg. A Mentés új .ean.xml fájlt hoz létre.
 Nepodporované DPI v súbore.	Unsupported DPI in file.	Nepodporované DPI v souboru.	Nem támogatott DPI a fájlban.
@@ -339,7 +339,7 @@ Resetovať rotáciu	Reset rotation	Resetovat rotaci	Forgatás visszaállítása
 Otáčanie: kruhový úchyt nad prvkom. Pri uhloch 0°, 90°, 180° a 270° sa prvok prichytí v tolerancii 3°. Shift prichytáva po 15°. Esc zruší rozpracovanú zmenu. Uhol zadáte aj vo vlastnostiach alebo cez pravé tlačidlo myši. Ctrl+] a Ctrl+[ otáčajú o 90°.	Rotate using the round handle above an element. Angles 0°, 90°, 180° and 270° snap within 3°. Shift snaps to 15°. Esc cancels the interaction. Enter an angle in properties or use the context menu. Ctrl+] and Ctrl+[ rotate by 90°.	Otáčení: kruhový úchyt nad prvkem. U úhlů 0°, 90°, 180° a 270° se prvek přichytí v toleranci 3°. Shift přichytává po 15°. Esc zruší rozpracovanou změnu. Úhel zadáte i ve vlastnostech nebo pravým tlačítkem myši. Ctrl+] a Ctrl+[ otáčejí o 90°.	Forgatás a kijelölt elem feletti kerek fogantyúval. A 0°, 90°, 180° és 270° szögekhez 3° tűréssel illeszt. A Shift 15°-os lépésekre illeszt. Az Esc visszavonja a műveletet. A szög a tulajdonságoknál és a helyi menüben is megadható. Ctrl+] és Ctrl+[ 90°-kal forgat.
 
 Rotácia (°)	Rotation (°)	Rotace (°)	Forgatás (°)
-Nepodporovaný typ súboru. Otvorte projekt XML alebo súbor ZPL/PRN.	Unsupported file type. Open an XML project or a ZPL/PRN file.	Nepodporovaný typ souboru. Otevřete projekt XML nebo soubor ZPL/PRN.	Nem támogatott fájltípus. Nyisson meg XML-projektet vagy ZPL/PRN-fájlt.
+Nepodporovaný typ súboru. Otvorte projekt XML, ZPL/PRN alebo PDF.	Unsupported file type. Open an XML project, a ZPL/PRN file or a PDF.	Nepodporovaný typ souboru. Otevřete projekt XML, ZPL/PRN nebo PDF.	Nem támogatott fájltípus. Nyisson meg XML-, ZPL/PRN- vagy PDF-fájlt.
 Späť	Undo	Zpět	Visszavonás
 Znova	Redo	Znovu	Újra
 Nástroje	Tools	Nástroje	Eszközök
@@ -1556,3 +1556,20 @@ Neplatný výber voľných políčok.	Invalid selection of free slots.	Neplatný
 Políčko {0} · {1}	Slot {0} · {1}	Políčko {0} · {1}	{0}. hely · {1}
 Voľné políčko	Free slot	Volné políčko	Szabad hely
 Preskočené políčko	Skipped slot	Přeskočené políčko	Kihagyott hely
+Import etikety z PDF	Import a label from PDF	Import etikety z PDF	Címke importálása PDF-ből
+Načítavam PDF…	Opening PDF…	Načítám PDF…	PDF megnyitása…
+Načítavam stranu PDF…	Loading PDF page…	Načítám stranu PDF…	PDF-oldal betöltése…
+Pripravujem výrez PDF…	Preparing PDF crop…	Připravuji výřez PDF…	PDF-kivágás előkészítése…
+Náhľad PDF	PDF preview	Náhled PDF	PDF előnézete
+Ťahaním po náhľade vyberte výrez. Polohu a rozmery môžete zadať aj v milimetroch.	Drag in the preview to select a crop. You can also enter its position and size in millimetres.	Tažením v náhledu vyberte výřez. Polohu a rozměry můžete zadat také v milimetrech.	Húzással jelöljön ki egy kivágást az előnézetben. A helyzet és a méret milliméterben is megadható.
+Strana {0} z {1} · {2}	Page {0} of {1} · {2}	Strana {0} z {1} · {2}	{0}. oldal / {1} · {2}
+Celá strana ako výrez	Use full page	Použít celou stranu	Teljes oldal használata
+Výrez X (mm)	Crop X (mm)	Výřez X (mm)	Kivágás X (mm)
+Výrez Y (mm)	Crop Y (mm)	Výřez Y (mm)	Kivágás Y (mm)
+Šírka výrezu (mm)	Crop width (mm)	Šířka výřezu (mm)	Kivágás szélessége (mm)
+Výška výrezu (mm)	Crop height (mm)	Výška výřezu (mm)	Kivágás magassága (mm)
+Výrez musí byť vnútri strany a jeho rozmery musia byť od 10 do 500 mm.	The crop must fit on the page and measure 10 to 500 mm in each direction.	Výřez musí být uvnitř strany a jeho rozměry musí být od 10 do 500 mm.	A kivágásnak az oldalon belül kell lennie, méretének pedig mindkét irányban 10 és 500 mm közé kell esnie.
+PDF sa nepodarilo otvoriť. Skontrolujte súbor a jeho ochranu.	Could not open the PDF. Check the file and its protection settings.	PDF se nepodařilo otevřít. Zkontrolujte soubor a jeho ochranu.	A PDF megnyitása sikertelen. Ellenőrizze a fájlt és annak védelmi beállításait.
+PDF neobsahuje žiadnu stranu.	The PDF contains no pages.	PDF neobsahuje žádnou stranu.	A PDF nem tartalmaz oldalakat.
+Strana PDF má neplatné rozmery.	The PDF page has invalid dimensions.	Strana PDF má neplatné rozměry.	A PDF-oldal mérete érvénytelen.
+Výrez PDF bol otvorený ako etiketa so zamknutou grafikou.	The PDF crop opened as a label with locked artwork.	Výřez PDF byl otevřen jako etiketa se zamknutou grafikou.	A PDF-kivágás zárolt grafikát tartalmazó címkeként nyílt meg.

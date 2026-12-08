@@ -85,7 +85,7 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&
   if(settingsPath==null)SaveDocumentAs(owner);else Save();
   return !dirty;
  }
- void Open(){using(var d=new OpenFileDialog{Filter=Loc.T("Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn)|*.ean.xml;*.xml;*.zpl;*.prn|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|XML (*.xml)|*.xml")})if(d.ShowDialog(this)==DialogResult.OK)try{OpenImportedFile(d.FileName);}catch(Exception ex){Error(ex);}}
+ void Open(){using(var d=new OpenFileDialog{Filter=Loc.T("Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml")})if(d.ShowDialog(this)==DialogResult.OK)try{OpenImportedFile(d.FileName);}catch(Exception ex){Error(ex);}}
  void SaveDocument(string path){
   path=Path.GetFullPath(path);
   CheckProjectSavePath(path,activeProject);
@@ -133,9 +133,12 @@ Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(f
  static void Reject(Action a,string what){bool rejected=false;try{a();}catch{rejected=true;}Assert(rejected,what);}
  static void SelfTest(string folder){Directory.CreateDirectory(folder);Assert(Engine.Normalize("400638133393",13)=="4006381333931","EAN13 checksum");Assert(Engine.Normalize("9638507",8)=="96385074","EAN8 checksum");Assert(Engine.Normalize("000000000000",13)=="0000000000000","leading zeros");Reject(delegate{Engine.Normalize("4006381333932",13);},"wrong checksum");Reject(delegate{Engine.Normalize("123A567",8);},"letters");Reject(delegate{Engine.Normalize("１２３４５６７",8);},"unicode digits");Assert(Engine.Bits("4006381333931",13).Length==95,"95 modules");Assert(Engine.Bits("96385074",8).Length==67,"67 modules");var s=LabelSettings.Default();Assert(Engine.Normalize(s.Ean,13)==s.Ean,"default valid");
   foreach(int k in new[]{13,8}){s.Kind=k;s.Ean=k==13?"4006381333931":"96385074";using(var b=Engine.Render(s))b.Save(Path.Combine(folder,"ean"+k+".png"));Engine.Pdf(Path.Combine(folder,"ean"+k+".pdf"),s);Engine.Docx(Path.Combine(folder,"ean"+k+".docx"),s);Engine.Zpl(Path.Combine(folder,"ean"+k+".zpl"),s);}
+  var sourcePdf=PdfLabelSource.Open(Path.Combine(folder,"ean13.pdf"));
+  var imported=sourcePdf.CreateLabel(0,new RectangleF(5,5,50,35),300);
+  Assert(sourcePdf.PageCount==1&&imported.Width==50&&imported.Height==35&&Elements.Locked(imported,-3),"offline PDF import at actual size");
   s.Kind=13;s.Ean="4006381333931";s.Sheet=true;s.Copies=25;Assert(Engine.Columns(s)==3&&Engine.Rows(s)==5,"A4 grid");Engine.Pdf(Path.Combine(folder,"sheet.pdf"),s);Engine.Docx(Path.Combine(folder,"sheet.docx"),s);Engine.Save(Path.Combine(folder,"settings.ean.xml"),s);Assert(Engine.Load(Path.Combine(folder,"settings.ean.xml")).Copies==25,"settings roundtrip");s.Width=10;Engine.Validate(s);Assert(Engine.Warnings(s).Count>0,"overflow warning");s=LabelSettings.Default();s.Dpi=203.2;Engine.Zpl(Path.Combine(folder,"203dpi.zpl"),s);using(var b=Engine.Render(s)){Assert(b.Width==480&&b.Height==360,"8dots per mm");}
   s=LabelSettings.Default();s.Width=210;s.Height=100;s.Dpi=600;Engine.Zpl(Path.Combine(folder,"large.zpl"),s);using(var b=Engine.Render(s))b.Save(Path.Combine(folder,"large.png"));
-  using(var form=new MainForm(Path.Combine(folder,"self-test-startup.xml")))form.CapturePreview(Path.Combine(folder,"app.png"));File.WriteAllText(Path.Combine(folder,"passed.txt"),"EAN checksum, leading zeros, invalid data, module lengths, label boundaries, A4 pagination, XML roundtrip, PDF/DOCX/ZPL generation and UI rendering passed.");
+  using(var form=new MainForm(Path.Combine(folder,"self-test-startup.xml")))form.CapturePreview(Path.Combine(folder,"app.png"));File.WriteAllText(Path.Combine(folder,"passed.txt"),"EAN checksum, leading zeros, invalid data, module lengths, label boundaries, A4 pagination, XML roundtrip, PDF/DOCX/ZPL generation, offline PDF import and UI rendering passed.");
  }
 }
 }

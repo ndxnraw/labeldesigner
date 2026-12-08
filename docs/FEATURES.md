@@ -362,6 +362,10 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   Výsledok možno otvoriť v editore, uložiť ako nový projekt alebo pridať
   do knižnice šablón. Porovnanie označuje približné písmo a použité
   náhradné rozmery. Prevod jednej etikety prebieha offline.
+- **Import PDF:** vyberte stranu a výrez v náhľade alebo v milimetroch.
+  PDF sa vykreslí offline v orientácii strany. Vybraný výrez sa uloží
+  ako zamknutá tlačiteľná grafika a určuje rozmery etikety. Grafiku s
+  novými editovateľnými prvkami môžete uložiť do projektu alebo šablóny.
 - **Obrázky:** PNG, JPEG a podporovaná vektorová podmnožina SVG, uloženie priamo
   v projekte, rotácia, presun, veľkosť, pomer strán a percentuálny výrez.
   Obrázok zo schránky vložíte aj cez Ctrl+V na plátne. Dvojklik otvorí

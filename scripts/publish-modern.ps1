@@ -11,7 +11,7 @@ if(Test-Path -LiteralPath $published){
 }
 & $dotnet publish (Join-Path $repoRoot 'src/LabelDesigner/LabelDesigner.csproj') -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false --disable-build-servers --nologo -o $published
 if($LASTEXITCODE -ne 0){throw '.NET 10 publish failed.'}
-foreach($name in @('ND-LabelDesigner.exe','ND-LabelDesigner.dll','LabelDesigner.Core.dll','zxing.dll','ND-LabelDesigner.runtimeconfig.json','coreclr.dll','System.Private.CoreLib.dll')){if(!(Test-Path (Join-Path $published $name))){throw "Incomplete self-contained output: $name"}}
+foreach($name in @('ND-LabelDesigner.exe','ND-LabelDesigner.dll','LabelDesigner.Core.dll','zxing.dll','ND-LabelDesigner.runtimeconfig.json','coreclr.dll','System.Private.CoreLib.dll','Microsoft.Windows.SDK.NET.dll','WinRT.Runtime.dll')){if(!(Test-Path (Join-Path $published $name))){throw "Incomplete self-contained output: $name"}}
 $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $published 'ND-LabelDesigner.exe'))
 if($version.ProductVersion -cne 'Pre-release'){throw 'Incorrect modern product version.'}
 & (Join-Path $PSScriptRoot 'test-published.ps1') -ApplicationDirectory $published -SelfContained

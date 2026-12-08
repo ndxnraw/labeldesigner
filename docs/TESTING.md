@@ -9,7 +9,7 @@ From the checkout root:
 This rebuilds ZXing, shared Core and the app, compiles and runs all 32 registered suites. Each must exit
 successfully and produce `passed.txt`. Failures return a nonzero status. Test binaries
 go to `build/sdk-bin/RegressionTests/`. Timestamped reports, screenshots and exports go to
-`build/sdk-test-results/net10.0-windows/`.
+`build/sdk-test-results/net10.0-windows10.0.17763.0/`.
 
 `tests/regression/` covers UI, rotation, GS1, symbols, startup preferences, rendering
 and compatibility. `tests/integration/` covers import and output formats.
@@ -336,6 +336,10 @@ existing Zebra media profile, then verifies their on-disk content stays intact.
 source resolutions, origin offsets, line thickness, graphics, leading zeros,
 and PDF page size and ZPL output. It also checks unsupported commands and
 verifies that conversion and export preserve the source file contents.
+It also imports PDF crops from A4 and a rotated page and checks the physical
+dimensions and artwork in the Windows print renderer and exported PDF.
+`EditorRefinementTests` opens the PDF import dialog, selects a page and crop,
+and checks opening in the editor and saving both a project and a template.
 `WorkspaceUiTests` checks keyboard switching across open projects, undo
 and redo scoped to the current tab, element transfer, the active print
 rendering and PDF/ZPL exports, tab closing, and recovery of multiple
