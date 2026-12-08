@@ -43,6 +43,7 @@ public static class Engine {
   if(s==null||s.Layout==null||s.Variables==null||s.Metadata==null||s.Batch==null||s.Batch.Bindings==null||s.ApplicationIdentifiers==null)throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));
   s.EditorReference?.ValidateSettings();
   s.Safety?.Validate();
+  s.CutContour?.Validate();
   NamedTextStyle.Validate(s);
   if(draft){LabelScenario.Validate(s.Scenarios);LabelLayoutVariant.Validate(s);TemplateInput.ValidateAll(s.Inputs);s.CatalogLink?.Validate(s.Inputs);}
   if((s.Unit!="mm"&&s.Unit!="cm")||Array.IndexOf(MoreBarcodes.Kinds,s.Kind)<0||!DraftText(s.Ean,4000))throw new InvalidDataException(Loc.T("Neplatná štruktúra projektu."));

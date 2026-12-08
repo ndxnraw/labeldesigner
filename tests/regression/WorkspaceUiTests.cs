@@ -90,10 +90,74 @@ class WorkspaceUiTests {
   WithDialogs(main,()=>Call(main,"Export",format));
   Check(File.Exists(path),format+" export was saved");
  }
+ static void CutContourEditor(){
+  using var main=CreateEditor(Path.Combine(dir,"cut-contour-prefs.xml"));
+  main.Show();
+  var label=new LabelSettings{Width=60,Height=40,HideBarcode=true};
+  label.Texts.Add(new TextItem{Text="Corner",X=2,Y=3,Width=16,Height=8,Size=10});
+  Call(main,"Apply",label);
+  var preview=Field<PreviewPanel>(main,"preview");
+  preview.SelectElement(-2);
+  Application.DoEvents();
+  using var plain=new Bitmap(preview.Width,preview.Height);
+  preview.DrawToBitmap(plain,new Rectangle(Point.Empty,plain.Size));
+  bool opened=false;
+  WithDialogs(main,()=>{
+   var command=Call(main,"FindEditorCommand","cut-contour");
+   Call(main,"RunEditorCommand",command);
+  },dialog=>{
+   Check(dialog.Name=="cutContourDialog","the editor command opens the cut contour settings");
+   opened=true;
+   var options=(ComboBox)dialog.Controls.Find("cutContourShape",true).Single();
+   options.SelectedIndex=2;
+   var safe=(NumericUpDown)dialog.Controls.Find("cutContourSafeInset",true).Single();
+   safe.Value=2;
+   var apply=(Button)dialog.Controls.Find("cutContourApply",true).Single();
+   Check(apply.Enabled&&safe.AccessibleName.Length>0,"the oval inset is editable and keyboard-accessible");
+   apply.PerformClick();
+   return dialog.DialogResult;
+  });
+  Check(opened&&ActiveLabel(main).CutContour is {Shape:LabelCutShape.Oval,SafeInset:2},"cut shape and inset enter the active document");
+  var contourIssue=Field<System.Collections.Generic.List<LabelIssue>>(main,"labelIssues").Single(issue=>issue.Element==0);
+  Check(!contourIssue.Blocking,"outline spill is a warning in the editor");
+  Field<IssueView>(main,"problemView").SelectFirst(issue=>issue.Message==contourIssue.Message);
+  Check(preview.SelectedIndex==0&&preview.ProblemElements.Contains(0),"the contour warning selects the affected element");
+  preview.SelectElement(-2);
+  Application.DoEvents();
+  using var guided=new Bitmap(preview.Width,preview.Height);
+  preview.DrawToBitmap(guided,new Rectangle(Point.Empty,guided.Size));
+  guided.Save(Path.Combine(dir,"cut-contour-editor.png"));
+  var sheet=Rectangle.Intersect(preview.LabelRectangle(),new Rectangle(Point.Empty,plain.Size));
+  int changed=0;
+  for(int x=sheet.Left+sheet.Width/2;x<sheet.Right-2&&changed<16;x++)
+   for(int y=sheet.Top+2;y<sheet.Bottom-2&&changed<16;y++)
+    if(plain.GetPixel(x,y).ToArgb()!=guided.GetPixel(x,y).ToArgb())changed++;
+  Check(changed==16,"the empty right half of the editor canvas shows the cut and safe guides");
+  Call(main,"StepHistory",false);
+  Check(ActiveLabel(main).CutContour==null,"undo removes the cut contour");
+  Call(main,"StepHistory",true);
+  Check(ActiveLabel(main).CutContour is {Shape:LabelCutShape.Oval,SafeInset:2},"redo restores the cut contour");
+  label.Width=24;label.Height=14;
+  label.CutContour=new LabelCutContour{Shape=LabelCutShape.RoundedRectangle,CornerRadius=12,SafeInset=1};
+  Call(main,"Apply",label);
+  WithDialogs(main,()=>Call(main,"EditCutContour"),dialog=>{
+   var radius=(NumericUpDown)dialog.Controls.Find("cutContourRadius",true).Single();
+   Check(radius.Value==12,"editing a smaller label keeps the stored corner radius");
+   ((NumericUpDown)dialog.Controls.Find("cutContourSafeInset",true).Single()).Value=2;
+   ((Button)dialog.Controls.Find("cutContourApply",true).Single()).PerformClick();
+   return dialog.DialogResult;
+  });
+  Check(ActiveLabel(main).CutContour is {CornerRadius:12,SafeInset:2},"applying a new inset preserves the configured radius for a larger format");
+  WithDialogs(main,main.Close,_=>DialogResult.No);
+ }
  static void SharedProjectSheet(){
-  var first=WriteProject("sheet-first","First",50,30,5);
+  var first=WriteProject("sheet-first","First",50,30,10);
   var second=WriteProject("sheet-second","Second",50,30,15);
+  var oval=Engine.Load(first);
+  oval.CutContour=new LabelCutContour{Shape=LabelCutShape.Oval,SafeInset=1};
+  Engine.Save(first,oval);
   var stock=Engine.Load(second);
+  stock.CutContour=new LabelCutContour{Shape=LabelCutShape.RoundedRectangle,CornerRadius=5,SafeInset=2};
   stock.PageWidth=180;stock.PageHeight=90;stock.UsePaper=false;stock.PaperPreset="Label";
   stock.Layout.Enabled=true;stock.Layout.Columns=3;stock.Layout.Rows=2;stock.Layout.FirstSlot=1;
   Engine.Save(second,stock);
@@ -157,6 +221,17 @@ class WorkspaceUiTests {
         Check(!Field<NumericUpDown>(panel,"scaleX").Enabled&&!Field<Button>(panel,"saveMediaProfile").Enabled,"sheet keeps its scale and protects saved media calibration settings");
         var plan=Field<OutputPlan>(panel,"outputPlan");
         Check(plan.Placements.Select(p=>p.Slot).SequenceEqual(new[]{2,5,6})&&plan.Placements[0].Label.Texts[0].Text=="Unsaved first"&&plan.Placements[1].Label.Texts[0].Text=="Second","printing uses the same slots and captures unsaved content");
+        Check(plan.Placements[0].Label.CutContour.Shape==LabelCutShape.Oval&&plan.Placements[1].Label.CutContour.Shape==LabelCutShape.RoundedRectangle,
+         "each selected tab retains its own cut contour for preflight");
+        var plainPlan=new OutputPlan{Width=plan.Width,Height=plan.Height};
+        foreach(var p in plan.Placements){
+         var artwork=ProjectXml.Clone(p.Label);
+         artwork.CutContour=null;
+         plainPlan.Placements.Add(new OutputPlacement{Page=p.Page,Record=p.Record,Slot=p.Slot,Bounds=p.Bounds,Label=artwork});
+        }
+        string plainPdf=Path.Combine(dir,"shared-sheet-without-editor-guides.pdf");
+        SceneOutput.Pdf(plainPdf,plainPlan);
+        Check(File.ReadAllBytes(output).SequenceEqual(File.ReadAllBytes(plainPdf)),"shared PDF is identical without the editor cut guides");
         using var doc=new LabelPrintDocument(Field<LabelSettings>(panel,"snapshot"),plan);
         using var bitmap=new Bitmap(720,360);
         bitmap.SetResolution(101.6f,101.6f);
@@ -322,7 +397,7 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

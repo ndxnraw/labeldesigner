@@ -159,6 +159,89 @@ class Revision310Tests {
   format.PageWidth=180;
   Reject(()=>OutputPlan.ProjectSheetCells(format),"a grid wider than its paper is rejected");
  }
+ static void CutContours(){
+  static bool Near(double a,double b)=>Math.Abs(a-b)<.01;
+  static RectangleF Bounds(PointF[] points){
+   using var path=new System.Drawing.Drawing2D.GraphicsPath();
+   path.AddPolygon(points);
+   return path.GetBounds();
+  }
+  static double Diagonal(PointF[] points,PointF center){
+   double maximum=double.NegativeInfinity;
+   foreach(var point in points)maximum=Math.Max(maximum,(point.X-center.X+point.Y-center.Y)/Math.Sqrt(2));
+   return maximum;
+  }
+  var shape=new LabelCutContour{Shape=LabelCutShape.Circle,SafeInset=5};
+  var label=new LabelSettings{Width=60,Height=40,HideBarcode=true,CutContour=shape};
+  Check(Bounds(shape.Outline(label))==new RectangleF(10,0,40,40)&&
+    Bounds(shape.Outline(label,true))==new RectangleF(15,5,30,30),"circle is centered on rectangular media and the inset uses millimetres");
+  label.Texts.AddRange(new[]{new TextItem{Text="Fits",X=25,Y=15,Width=10,Height=10},
+   new TextItem{Text="Outside",X=10,Y=2,Width=3,Height=3},new TextItem{Text="Margin",X=13,Y=18,Width=3,Height=4}});
+  string outside=Loc.T("{0} presahuje obrys výseku."),margin=Loc.T("{0} zasahuje do bezpečného odstupu od výseku.");
+  bool Kind(LabelIssue issue,string text)=>issue.Message.EndsWith(text[3..],StringComparison.Ordinal);
+  var issues=LabelChecks.Inspect(label);
+  Check(issues.Exists(issue=>issue.Element==1&&!issue.Blocking&&Kind(issue,outside))&&
+    issues.Exists(issue=>issue.Element==2&&!issue.Blocking&&Kind(issue,margin))&&
+    !issues.Exists(issue=>issue.Element==0&&(Kind(issue,outside)||Kind(issue,margin))),"circle reports frames outside the cut and inside its safety band separately");
+  shape.SafeInset=20;
+  Check(shape.Outline(label,true).Length==0&&LabelChecks.Inspect(label).Exists(issue=>!issue.Blocking&&
+    issue.Message==Loc.T("Bezpečný odstup zaberá celý výsek.")),"an inset equal to the inradius leaves no safe area");
+
+  var rotated=new LabelSettings{Width=50,Height=50,HideBarcode=true,CutContour=new LabelCutContour{Shape=LabelCutShape.Circle}};
+  rotated.Texts.Add(new TextItem{Text="Rotated",X=36,Y=19,Width=12,Height=12});
+  Check(!LabelChecks.Inspect(rotated).Exists(issue=>Kind(issue,outside)),"the unrotated frame stays within the circle");
+  rotated.Texts[0].Rotation=45;
+  Check(LabelChecks.Inspect(rotated).Exists(issue=>issue.Element==0&&Kind(issue,outside)),"rotation is applied before checking frame corners");
+  rotated.Texts.Insert(0,new TextItem{Text="Hidden",X=18,Y=18,Width=12,Height=10});
+  Elements.Meta(rotated,0).Visibility=new VisibilityRule{Field=1,Mode=VisibilityMode.EqualsValue,Value="Show"};
+  Check(LabelChecks.Inspect(rotated).Exists(issue=>issue.Element==1&&
+    issue.Message==string.Format(outside,QuickPrint.Name(rotated,1))),"a hidden preceding element does not change the warning's element name");
+
+  var oval=new LabelSettings{Width=80,Height=20,CutContour=new LabelCutContour{Shape=LabelCutShape.Oval,SafeInset=2}};
+  // Below the minimum radius of curvature, each shifted tangent touches the inset oval.
+  double expected=Math.Sqrt((40*40+10*10)/2d)-2;
+  Check(Near(Diagonal(oval.CutContour.Outline(oval,true),new PointF(40,10)),expected),
+    "an eccentric oval is inset along physical normals, including on the diagonal");
+  oval.CutContour.SafeInset=9.9;
+  var narrow=Bounds(oval.CutContour.Outline(oval,true));
+  Check(narrow.Width>0&&Near(narrow.Height,.2),"a deep inset retains the small central area of the eccentric oval");
+  oval.Width=oval.Height=40.001;
+  oval.CutContour.SafeInset=20;
+  Check(oval.CutContour.Outline(oval,true).Length>=3,"a tiny valid oval inset remains drawable");
+  var rounded=new LabelSettings{Width=60,Height=40,CutContour=new LabelCutContour{
+   Shape=LabelCutShape.RoundedRectangle,CornerRadius=12,SafeInset=5}};
+  Check(Bounds(rounded.CutContour.Outline(rounded,true))==new RectangleF(5,5,50,30)&&
+    Near(Diagonal(rounded.CutContour.Outline(rounded,true),new PointF(30,20)),26/Math.Sqrt(2)+7),
+    "rounded rectangle inset moves the straight edges and reduces the corner radius");
+  rounded.Width=24;rounded.Height=14;
+  Check(Bounds(rounded.CutContour.Outline(rounded))==new RectangleF(0,0,24,14)&&
+    Near(Diagonal(rounded.CutContour.Outline(rounded),new PointF(12,7)),5/Math.Sqrt(2)+7),
+    "rounded corner radius fits a smaller label");
+  var bad=rounded.CutContour.Copy();bad.CornerRadius=double.NaN;
+  Reject(bad.Validate,"nonfinite contour geometry is rejected");
+  Check(rounded.CutContour.CornerRadius==12,"changing a copy leaves the project geometry intact");
+
+  shape.SafeInset=5;
+  var path=Path.Combine(dir,"cut-contour.ean.xml");
+  Engine.Save(path,label);
+  label=Engine.Load(path);
+  Check(label.CutContour.Shape==LabelCutShape.Circle&&label.CutContour.SafeInset==5,"cut contour survives project save and load");
+  var unmarked=ProjectXml.Clone(label);unmarked.CutContour=null;
+  var stock=new LabelSettings{Width=60,Height=40,PageWidth=210,PageHeight=297,
+   Layout=new SheetLayout{Enabled=true,Columns=3,Rows=2,Left=10,Top=15,HorizontalGap=2,VerticalGap=2}};
+  var date=new DateTime(2026,12,8);
+  var plan=OutputPlan.CreateProjectSheet(new[]{new ProjectSheetSource("Cut label",label,1)},stock,new[]{2},date);
+  var plain=OutputPlan.CreateProjectSheet(new[]{new ProjectSheetSource("Cut label",unmarked,1)},stock,new[]{2},date);
+  var report=PreflightReport.Inspect(plan);
+  Check(plan.Placements[0].Bounds==new RectangleF(72,15,60,40)&&
+    report.Issues.Exists(issue=>issue.Record==1&&issue.Page==1&&issue.Element==1&&Kind(issue,outside)),
+    "shared print sheet keeps the original millimetre placement and identifies cut warnings in preflight");
+  Check(!report.CanProceed(false)&&report.CanProceed(true),"shared output accepts the cut warnings after review");
+  string with=Path.Combine(dir,"cut-sheet.pdf"),without=Path.Combine(dir,"uncut-sheet.pdf");
+  SceneOutput.Pdf(with,plan);SceneOutput.Pdf(without,plain);
+  Check(File.ReadAllText(with)==File.ReadAllText(without)&&File.ReadAllText(with).Contains("72 15 60 40 re W n"),
+    "the actual-size PDF is identical whether editor cut guides are configured or absent");
+ }
  [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
   var old=ProjectXml.Decode<LabelSettings>("<LabelSettings><Width>60</Width><Height>45</Height></LabelSettings>");Check(old.Layout!=null&&old.Variables.Count==0&&!old.HideBarcode,"old projects default new fields");
   var s=LabelSettings.Default();var history=new EditHistory();history.Reset(s);s.Texts[0].Text="Changed";history.Record(s);Check(history.Undo().Texts[0].Text!="Changed","undo content");Check(history.Redo().Texts[0].Text=="Changed","redo content");history.Undo();s.Width=70;history.Record(s);Check(!history.CanRedo,"new branch discards redo");
@@ -172,6 +255,7 @@ class Revision310Tests {
   s=LabelSettings.Default();s.UsePaper=true;s.PageWidth=210;s.PageHeight=297;s.Layout=new SheetLayout{Enabled=true,Columns=3,Rows=5,FirstSlot=14,Count=3};var plan=OutputPlan.Create(s);Check(plan.PageCount==2&&plan.Placements.Count==3,"first unused slot multipage");Check(Math.Abs(plan.Placements[0].Bounds.X-134)<.001&&plan.Placements[1].Bounds.X==10,"sheet positions");using(var doc=new LabelPrintDocument(s,plan)){Check(doc.PageCount==plan.PageCount&&doc.LabelBounds(0)==plan.Placements[0].Bounds,"print shares placements");using(var bitmap=new Bitmap(1000,1500))using(var g=Graphics.FromImage(bitmap)){Check(doc.RenderPage(g,0)==1&&doc.RenderPage(g,1)==2,"print counts per page");}doc.OffsetX=-1.5;doc.OffsetY=2;var b=doc.LabelBounds(0);Check(b.Width==s.Width&&b.Height==s.Height&&Math.Abs(b.X-132.5)<.001,"calibration translates without scale");}
   var multi=new List<BatchRecord>{new BatchRecord{Label=s,Count=1},new BatchRecord{Label=ProjectXml.Clone(s),Count=2}};multi[1].Label.Texts[0].Text="Second";plan=OutputPlan.Create(multi,s);Check(plan.Placements[1].Label.Texts[0].Text=="Second","mixed products sheet");
   ProjectSheetPlacement();
+  CutContours();
   foreach(string type in new[]{"QR","Data Matrix"}){var label=LabelSettings.Default();label.HideBarcode=true;label.Texts.Clear();label.Symbols.Add(new SymbolItem{X=5,Y=5,Width=30,Height=30,Matrix=new MatrixContent{Type=type,Data="Žltý čaj 000123"}});using(var scene=VectorArt.Build(label))using(var bitmap=JobOutput.Raster(scene,300)){var reader=new ZXing.BarcodeReader{AutoRotate=true};var decoded=reader.Decode(bitmap);Check(decoded!=null&&decoded.Text=="Žltý čaj 000123",type+" rendered roundtrip");bitmap.Save(Path.Combine(dir,type.Replace(" ","")+".png"));}}
   string imageFile=Path.Combine(dir,"logo.png");using(var bitmap=new Bitmap(40,20))using(var g=Graphics.FromImage(bitmap)){g.Clear(Color.Transparent);g.FillRectangle(Brushes.Red,0,0,20,20);bitmap.Save(imageFile,ImageFormat.Png);}var content=Assets.Import(imageFile);s=LabelSettings.Default();s.Symbols.Add(new SymbolItem{X=2,Y=20,Width=20,Height=10,Rotation=45,Image=content});File.Delete(imageFile);s=ProjectXml.Clone(s);using(var scene=VectorArt.Build(s)){Check(scene.Shapes.Exists(sh=>sh.Bitmap!=null),"image embedded independent of original");string svg=SceneOutput.Svg(scene,new RectangleF(0,0,60,45));Check(svg.Contains("data:image/png;base64,")&&svg.Contains("rotate(45"),"SVG embedded rotated raster");}
   using(var svg=SafeSvg.Read("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='#ff0000' d='M0 0 L20 0 L10 20 Z'/></svg>"))Check(svg.Shapes.Count==1&&svg.Shapes[0].Fill.R==255,"SVG vector geometry color");Reject(()=>SafeSvg.Read("<!DOCTYPE svg [<!ENTITY x SYSTEM 'file:///secret'>]><svg>&x;</svg>"),"SVG DTD rejected");Reject(()=>SafeSvg.Read("<svg><image href='https://example.com/image.png'/></svg>"),"SVG external resource rejected");

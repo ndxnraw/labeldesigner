@@ -103,7 +103,16 @@ public static class LabelChecks {
    if(index>=0&&!TextFits(NamedTextStyle.EffectiveText(s,index),s.Dpi))add(index,false,Loc.T("Text sa nezmestí do poľa"));
   }
   foreach(int code in codes){ElementEdit e;try{e=ElementTransform.Get(s,code);}catch{continue;}double left=.08*e.Width,right=left,vertical=0;try{CheckShapeCodeOverlaps(s,e,shapes,add);if(code<=-3&&s.Symbols[-3-code].Matrix!=null){var content=s.Symbols[-3-code].Matrix;var matrix=Assets.Matrix(content);double step=Math.Floor(Math.Min(e.Width/matrix.Width,e.Height/matrix.Height)*s.Dpi/25.4)*25.4/s.Dpi;double margin=content.Type=="QR"||content.Type=="GS1 QR"?4:content.Type=="Aztec"||content.Type=="PDF417"?2:1;left=right=(e.Width-step*matrix.Width)/2+margin*step;vertical=(e.Height-step*matrix.Height)/2+margin*step;}else{var data=code==-1?s:s.Symbols[-3-code].Code.Settings();double scale=e.Width/data.BarWidth,step=Engine.Module(data)*25.4/data.Dpi*scale,padding=(e.Width-Engine.Modules(data)*step)/2;left=padding+Engine.Quiet(data.Kind)*step;right=padding+(data.Kind==13?7:Engine.Quiet(data.Kind))*step;}}catch{continue;}var strips=new List<RectangleF>{new RectangleF((float)e.X,(float)e.Y,(float)left,(float)e.Height),new RectangleF((float)(e.X+e.Width-right),(float)e.Y,(float)right,(float)e.Height)};if(vertical>0){strips.Add(new RectangleF((float)e.X,(float)e.Y,(float)e.Width,(float)vertical));strips.Add(new RectangleF((float)e.X,(float)(e.Y+e.Height-vertical),(float)e.Width,(float)vertical));}foreach(int other in Elements.Indices(s)){if(other==code)continue;try{var symbol=other<=-3?s.Symbols[-3-other]:null;if(symbol!=null&&symbol.Shape!=null)continue;using(var objectPath=new GraphicsPath()){objectPath.AddPolygon(ElementTransform.Corners(ElementTransform.Get(s,other)));foreach(var strip in strips)using(var quietPath=new GraphicsPath()){quietPath.AddRectangle(strip);using(var m=ElementTransform.Matrix(e.Rotation,ElementTransform.Center(e)))quietPath.Transform(m);using(var region=new Region(quietPath)){region.Intersect(objectPath);using(var identity=new Matrix())if(region.GetRegionScans(identity).Length>0){add(other,false,Loc.T("Prvok zasahuje do voľného priestoru kódu"));break;}}}}}catch(ArgumentException){}}
-  }if(Elements.Indices(s).Count==0)add(-2,true,Loc.T("Dokument neobsahuje nič na tlač."));try{s.Safety?.Validate();s.Safety?.Inspect(s,result);Engine.Validate(s);}catch(OperationCanceledException){throw;}catch(Exception ex){if(!result.Exists(i=>i.Message==ex.Message))add(-2,true,ex.Message);}return result;
+  }if(Elements.Indices(s).Count==0)add(-2,true,Loc.T("Dokument neobsahuje nič na tlač."));
+  try{
+   s.Safety?.Validate();
+   s.Safety?.Inspect(s,result);
+   s.CutContour?.Validate();
+   s.CutContour?.Inspect(s,result);
+   Engine.Validate(s);
+  }catch(OperationCanceledException){throw;}
+  catch(Exception ex){if(!result.Exists(i=>i.Message==ex.Message))add(-2,true,ex.Message);}
+  return result;
  }
 }
 

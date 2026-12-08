@@ -20,6 +20,7 @@ public class LabelSettings {
  public LabelLanguages Languages;
  public EditorReference EditorReference;
  public LabelSafetyZones Safety;
+ public LabelCutContour CutContour;
  public List<VerticalStack> VerticalStacks=new();
  public bool ShouldSerializeVerticalStacks()=>VerticalStacks?.Count>0;
  internal List<LabelIssue> StackIssues;

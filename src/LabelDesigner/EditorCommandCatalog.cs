@@ -44,6 +44,7 @@ namespace EanEtikety {
     new("left-panel","Ľavý panel",view,HeaderIcon.Panels,()=>SetStudioPanel(0,studioBody.ColumnStyles[0].Width==0)),
     new("properties","Vlastnosti","Príkazy editora",HeaderIcon.Panels,FocusInspector,Default:Keys.F4),
     new("check","Kontrola",view,HeaderIcon.Check,FocusProblems,Default:Keys.F8),
+    new("cut-contour","Obrys výseku…",view,HeaderIcon.Panels,EditCutContour),
     new("fit-canvas","Prispôsobiť",view,HeaderIcon.Zoom,()=>preview.ViewZoom=0,Default:Keys.Control|Keys.D0),
     new("scenarios","Testovacie scenáre…",view,HeaderIcon.Data,ManageScenarios),
     new("variants",LayoutVariantsTitle,view,HeaderIcon.Panels,ManageLayoutVariants),

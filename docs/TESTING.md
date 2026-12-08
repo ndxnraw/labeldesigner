@@ -346,6 +346,9 @@ rendering and PDF/ZPL exports, tab closing, and recovery of multiple
 unsaved projects. It also opens the shared print sheet from two tabs, changes
 quantities and available slots, verifies the PDF page dimensions and tests the
 Windows print renderer against a bitmap for the same partially used sheet.
+It also checks the cut contour dialog, editor guides, issue navigation and
+undo. The shared-sheet PDF matches an export of the same artwork with the
+cut contour settings removed.
 `Revision310Tests` checks independent recovery leases, legacy recovery files,
 retry after a failed recovery, sheet capacity and physical slot geometry in PDF.
 `scripts/test-suites.json` is the list of standard .NET 10 suites.

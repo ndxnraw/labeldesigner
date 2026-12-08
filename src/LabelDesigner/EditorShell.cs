@@ -40,6 +40,7 @@ namespace EanEtikety {
    AddCanvasViewOptions(viewMenu);
    AddEditorReferenceMenu(viewMenu);
    AddSafetyZoneMenu(viewMenu);
+   viewMenu.Items.Add(EditorMenuItem("cut-contour"));
    viewMenu.Opening+=delegate{
     ((ToolStripMenuItem)viewMenu.Items[0]).Checked=studioBody.ColumnStyles[0].Width>0;
     ((ToolStripMenuItem)viewMenu.Items[0]).ShortcutKeyDisplayString=CommandShortcutCaption(leftPanel);

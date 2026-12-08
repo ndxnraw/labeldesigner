@@ -186,6 +186,23 @@ predtlačová kontrola upozorňujú na zásahy rámov viditeľných prvkov vrát
 otočených. Výber upozornenia v editore zvýrazní prvok aj príslušnú zónu.
 Vodiace značky a názvy zón sa zobrazujú iba na plátne editora.
 
+OBRYS VÝSEKU ETIKETY
+
+V ponuke Zobrazenie → Obrys výseku… vyberte kruh, ovál alebo
+zaoblený obdĺžnik. Kruh je vystredený a jeho priemer určuje kratšia
+strana etikety. Ovál vyplní plátno. Pri zaoblení nastavte polomer
+rohov v milimetroch. Pri menšom formáte sa môže použiť menší polomer.
+Po zväčšení formátu sa znovu uplatní uložená hodnota.
+
+Plná čiara na plátne vyznačuje výsek. Prerušovaná čiara vyznačuje
+bezpečný odstup od jeho hrany v milimetroch. Panel Kontrola a kontrola
+pred tlačou upozornia, keď rám viditeľného prvku presiahne výsek alebo
+zasiahne do odstupu. Výber upozornenia v editore označí prvok.
+
+Tvar a odstup sa ukladajú do projektu a šablóny. Vodiace čiary sa
+zobrazujú iba na plátne editora. Tlač, spoločný hárok aj PDF používajú
+tlačové prvky etikety v rozmeroch nastaveného média.
+
 REFERENČNÝ PODKLAD NA PLÁTNE
 
 V ponuke Zobrazenie otvorte Referenčný podklad a načítajte PNG alebo JPEG.

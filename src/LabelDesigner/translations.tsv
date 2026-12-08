@@ -1573,3 +1573,19 @@ PDF sa nepodarilo otvoriť. Skontrolujte súbor a jeho ochranu.	Could not open t
 PDF neobsahuje žiadnu stranu.	The PDF contains no pages.	PDF neobsahuje žádnou stranu.	A PDF nem tartalmaz oldalakat.
 Strana PDF má neplatné rozmery.	The PDF page has invalid dimensions.	Strana PDF má neplatné rozměry.	A PDF-oldal mérete érvénytelen.
 Výrez PDF bol otvorený ako etiketa so zamknutou grafikou.	The PDF crop opened as a label with locked artwork.	Výřez PDF byl otevřen jako etiketa se zamknutou grafikou.	A PDF-kivágás zárolt grafikát tartalmazó címkeként nyílt meg.
+Obrys výseku…	Die-cut outline…	Obrys výseku…	Kivágási körvonal…
+Tvar výseku	Die-cut shape	Tvar výseku	Kivágás alakja
+Bez obrysu	No outline	Bez obrysu	Körvonal nélkül
+Kruh	Circle	Kruh	Kör
+Ovál	Oval	Ovál	Ovális
+Zaoblený obdĺžnik	Rounded rectangle	Zaoblený obdélník	Lekerekített téglalap
+Polomer rohov (mm)	Corner radius (mm)	Poloměr rohů (mm)	Saroksugár (mm)
+Bezpečný odstup (mm)	Safety inset (mm)	Bezpečný odstup (mm)	Biztonsági távolság (mm)
+Kruh sa vycentruje podľa kratšej strany etikety.	The circle is centered and its diameter matches the shorter label side.	Kruh se vycentruje podle kratší strany etikety.	A kör középre kerül, átmérője a címke rövidebb oldalával egyezik meg.
+Bezpečný odstup musí byť menší než polovica kratšej strany etikety.	The safety inset must be less than half the shorter label side.	Bezpečný odstup musí být menší než polovina kratší strany etikety.	A biztonsági távolságnak kisebbnek kell lennie a címke rövidebb oldalának felénél.
+Plná čiara označuje výsek. Prerušovaná čiara označuje bezpečný odstup.	The solid line marks the die-cut outline. The dashed line marks the safety inset.	Plná čára označuje výsek. Přerušovaná čára označuje bezpečný odstup.	A folytonos vonal a kivágás körvonalát jelöli. A szaggatott vonal a biztonsági távolságot jelöli.
+Neplatné nastavenie tvaru výseku.	Invalid die-cut shape settings.	Neplatné nastavení tvaru výseku.	Érvénytelen kivágásalak-beállítás.
+Bezpečný odstup zaberá celý výsek.	The safety inset leaves no room within the die cut.	Bezpečný odstup zabírá celý výsek.	A biztonsági távolság kitölti a teljes kivágást.
+{0} presahuje obrys výseku.	{0} extends beyond the die-cut outline.	{0} přesahuje obrys výseku.	A(z) {0} túlnyúlik a kivágás körvonalán.
+{0} zasahuje do bezpečného odstupu od výseku.	{0} extends into the die-cut safety margin.	{0} zasahuje do bezpečného odstupu od výseku.	A(z) {0} belenyúlik a kivágás biztonsági sávjába.
+Na tomto rozmere sa použije polomer {0:0.##} mm.	This label size uses an effective radius of {0:0.##} mm.	Při tomto rozměru se použije poloměr {0:0.##} mm.	Ennél a méretnél a tényleges sugár {0:0.##} mm.

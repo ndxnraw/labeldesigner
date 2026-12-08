@@ -122,6 +122,9 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Bezpečné zóny** ukladajú do šablóny okraje v mm a pomenované
   obdĺžniky, ktoré majú zostať voľné. Editor môže prichytávať k hranám,
   kontrola označí zasiahnutý prvok aj zónu a značky sa kreslia iba na plátne.
+- **Obrys výseku** zobrazí kruh, ovál alebo zaoblený obdĺžnik a bezpečný
+  odstup v mm. Kontrola označí prvky zasahujúce do okraja alebo mimo
+  výseku. Tvar sa ukladá do projektu a vodiace čiary sa kreslia iba v editore.
 - **Referenčný podklad** na plátne ukladá PNG alebo JPEG do projektu.
   Polohu, rozmery v mm a krytie nastavíte v editore. Tlačový náhľad
   a exporty používajú samotné tlačové prvky etikety.
