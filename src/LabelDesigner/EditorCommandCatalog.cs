@@ -30,6 +30,8 @@ namespace EanEtikety {
     new("project-sheet",ProjectSheetCommandTitle,project,HeaderIcon.Table,ShowProjectSheet,CanSwitchProjects),
     new("templates","Šablóny a nedávne projekty",project,HeaderIcon.Library,ShowLibrary,WorkspaceReady),
     new("catalog-print",CatalogQuickPrintTitle,project,HeaderIcon.Print,ShowCatalogQuickPrint,WorkspaceReady),
+    new("print-station",PrintStationTitle,project,HeaderIcon.Print,ShowPrintStation,WorkspaceReady),
+    new("print-station-setup",PrintStationSetupTitle,project,HeaderIcon.Settings,ConfigurePrintStation,WorkspaceReady),
     new("catalogs",SharedCatalogLibraryTitle,project,HeaderIcon.Library,ShowSharedCatalogLibrary,WorkspaceReady),
     new("text-styles",TextStylesTitle,project,HeaderIcon.AddText,ManageNamedTextStyles),
     new("label-languages","Jazyky etikety…",project,HeaderIcon.Data,EditLabelLanguages),

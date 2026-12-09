@@ -44,16 +44,17 @@ public class LabelPrintDocument:PrintDocument {
 }
 public partial class MainForm {
  Form CreatePrintWindow(LabelSettings settings){return CreateJobPrintWindow(settings,null);}
- Form CreateJobPrintWindow(LabelSettings settings,OutputPlan plan,Action<LabelIssue> navigate=null,ArchivedPrintJob replay=null,bool routedMedia=false,PrinterProfile mediaProfile=null,bool actualSizeSheet=false){var panel=new PrintPanel(settings,plan,true);if(workspace!=null)panel.LoadProfiles(System.IO.Path.Combine(workspace.DirectoryPath,"printers.xml"));
+ Form CreateJobPrintWindow(LabelSettings settings,OutputPlan plan,Action<LabelIssue> navigate=null,ArchivedPrintJob replay=null,bool routedMedia=false,PrinterProfile mediaProfile=null,bool actualSizeSheet=false,PrinterProfile stationMedia=null,Form issueOwner=null){var panel=new PrintPanel(settings,plan,true);if(workspace!=null)panel.LoadProfiles(System.IO.Path.Combine(workspace.DirectoryPath,"printers.xml"));
   panel.UsePrintHistory(LocalPrintHistory());if(replay!=null)panel.RestorePrintSettings(replay);
-  if(routedMedia)panel.UseRoutedMedia(mediaProfile);
+  if(stationMedia!=null)panel.UsePrintStationMedia(stationMedia);
+  else if(routedMedia)panel.UseRoutedMedia(mediaProfile);
   if(actualSizeSheet)panel.UseActualSizeSheet();
   var window=new Form{Text="ND LabelDesigner – "+Loc.T("Tlačiť"),Size=new Size(1280,840),MinimumSize=new Size(980,680),StartPosition=FormStartPosition.CenterParent,ShowInTaskbar=false,Font=Font,Icon=Icon,AutoScaleMode=AutoScaleMode.Dpi};
   window.Controls.Add(panel);ApplyColors(window);panel.Style(ApplyColors,dark);
   panel.BackRequested+=delegate{window.Close();};
   if(replay==null&&!actualSizeSheet){
    Action<LabelIssue> repair=navigate??NavigateOutputIssue;
-   panel.EditIssueRequested+=issue=>BeginInvoke((Action)(()=>repair(issue)));
+   panel.EditIssueRequested+=issue=>(issueOwner??this).BeginInvoke((Action)(()=>repair(issue)));
   }
   return window;
  }

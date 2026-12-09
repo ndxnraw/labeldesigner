@@ -1589,3 +1589,21 @@ Bezpečný odstup zaberá celý výsek.	The safety inset leaves no room within t
 {0} presahuje obrys výseku.	{0} extends beyond the die-cut outline.	{0} přesahuje obrys výseku.	A(z) {0} túlnyúlik a kivágás körvonalán.
 {0} zasahuje do bezpečného odstupu od výseku.	{0} extends into the die-cut safety margin.	{0} zasahuje do bezpečného odstupu od výseku.	A(z) {0} belenyúlik a kivágás biztonsági sávjába.
 Na tomto rozmere sa použije polomer {0:0.##} mm.	This label size uses an effective radius of {0:0.##} mm.	Při tomto rozměru se použije poloměr {0:0.##} mm.	Ennél a méretnél a tényleges sugár {0:0.##} mm.
+Tlačové pracovisko	Print station	Tiskové pracoviště	Nyomtatóállomás
+Nastavenie tlačového pracoviska…	Print station setup…	Nastavení tiskového pracoviště…	Nyomtatóállomás beállítása…
+Pripnuté šablóny	Pinned templates	Připnuté šablony	Rögzített sablonok
+Pripnúť šablónu	Pin template	Připnout šablonu	Sablon rögzítése
+Odopnúť šablónu	Unpin template	Odepnout šablonu	Sablon rögzítésének feloldása
+Vytvoriť skratku…	Create shortcut…	Vytvořit zástupce…	Parancsikon létrehozása…
+Skratka Windows (*.lnk)	Windows shortcut (*.lnk)	Zástupce Windows (*.lnk)	Windows-parancsikon (*.lnk)
+Skratka tlačového pracoviska bola vytvorená.	The print station shortcut was created.	Zástupce tiskového pracoviště byl vytvořen.	A nyomtatóállomás parancsikonja elkészült.
+Najprv uložte šablónu do knižnice.	Save a template in the library first.	Nejprve uložte šablonu do knihovny.	Először mentsen egy sablont a könyvtárba.
+Najprv uložte profil média v nastaveniach tlače.	Save a media profile in print settings first.	Nejprve uložte profil média v nastavení tisku.	Először mentsen egy médiaprofilt a nyomtatási beállításokban.
+Vyberte šablónu a profil média. Opätovným pripnutím zmeníte jej profil.	Select a template and media profile. Pin it again to change its profile.	Vyberte šablonu a profil média. Opětovným připnutím profil změníte.	Válasszon sablont és médiaprofilt. A profil módosításához rögzítse újra a sablont.
+Nastavenia tlačového pracoviska sa zmenili v inom okne. Zatvorte a znova otvorte nastavenia.	Print station settings changed in another window. Close and reopen setup.	Nastavení tiskového pracoviště se změnilo v jiném okně. Zavřete a znovu otevřete nastavení.	A nyomtatóállomás beállításai egy másik ablakban változtak. Zárja be, majd nyissa meg újra a beállításokat.
+Neplatné nastavenia tlačového pracoviska.	Invalid print station settings.	Neplatné nastavení tiskového pracoviště.	A nyomtatóállomás beállításai érvénytelenek.
+Pripnite šablóny v nastavení tlačového pracoviska v editore.	Pin templates in print station setup in the editor.	Připněte šablony v nastavení tiskového pracoviště v editoru.	Rögzítsen sablonokat a szerkesztő nyomtatóállomás-beállításaiban.
+Vyberte súbor skratky Windows (.lnk).	Choose a Windows shortcut file (.lnk).	Vyberte soubor zástupce Windows (.lnk).	Válasszon Windows-parancsikonfájlt (.lnk).
+Spustiteľný súbor aplikácie sa nepodarilo nájsť.	Could not find the application executable.	Spustitelný soubor aplikace se nepodařilo najít.	Az alkalmazás futtatható fájlja nem található.
+Späť na náhľad	Back to preview	Zpět na náhled	Vissza az előnézethez
+Pripnutie šablóny sa zmenilo. Vyberte ju znova.	The template pin changed. Select the template again.	Připnutí šablony se změnilo. Vyberte ji znovu.	A sablon rögzítése megváltozott. Válassza ki újra.

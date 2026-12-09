@@ -90,6 +90,118 @@ class WorkspaceUiTests {
   WithDialogs(main,()=>Call(main,"Export",format));
   Check(File.Exists(path),format+" export was saved");
  }
+ static void PrintStation(){
+  string preferences=Path.Combine(dir,"station-prefs.xml");
+  using var store=new WorkspaceStore(preferences);
+  string path=Path.Combine(store.TemplatesPath,"Packing.ean.xml");
+  var template=new LabelSettings{Width=60,Height=40,HideBarcode=true};
+  template.Texts.Add(new TextItem{Text="Item",X=2,Y=3,Width=40,Height=10,Size=12});
+  var sku=new TemplateInput{Name="sku",Required=true};
+  template.Inputs.Add(sku);
+  Elements.Meta(template,0).InputBinding=new NamedInputBinding{InputId=sku.Id,Prefix="Item "};
+  template.Catalog=new ProductCatalog{SourceName="station.csv",CodeColumn=new ColumnBinding{Column=0},NameColumn=new ColumnBinding{Column=1},
+   Bindings=new System.Collections.Generic.List<ColumnBinding>{new ColumnBinding{Target=sku.Id,Column=0}},
+   Entries=new System.Collections.Generic.List<ProductCatalogEntry>{new ProductCatalogEntry{Row=2,Code="000123",Name="Packed apples",Values=new[]{"000123"}}}};
+  Engine.Save(path,template);
+  Engine.Save(Path.Combine(store.TemplatesPath,"Unpinned.ean.xml"),template);
+  string original=File.ReadAllText(path);
+  var profiles=new PrinterProfileStore(Path.Combine(store.DirectoryPath,"printers.xml"));
+  profiles.Save(new PrinterProfile{
+   Printer="Microsoft Print to PDF",Name="Packing 60x40",Paper="Packing",Width=236,Height=157});
+  var stationSettings=typeof(MainForm).Assembly.GetType("EanEtikety.PrintStationSettings",true);
+  stationSettings.GetMethod("Save",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{
+   store.DirectoryPath,new[]{new PrintStationPin{Template="Packing",Printer="Microsoft Print to PDF",MediaProfile="Packing 60x40"}}});
+  using var host=(MainForm)Activator.CreateInstance(typeof(MainForm),flags,null,new object[]{preferences,true},null);
+  using var station=(Form)Call(host,"CreatePrintStationWindow");
+  station.StartPosition=FormStartPosition.Manual;
+  station.Location=new Point(-20000,-20000);
+  var launch=(Button)station.Controls.Find("openPrintStationJob",true).Single();
+  station.Show();
+  Check(host.Controls.Count==0&&!host.Visible&&station.ShowInTaskbar,"station runs as the only window without editor controls");
+  Check(((ListBox)station.Controls.Find("printStationTemplates",true).Single()).Items.Count==1,"station lists only the configured template");
+  Check(launch.Enabled,"pinned template can open a print job");
+  Exception failure=null;
+  int stage=0,ticks=0;
+  using var driver=new Timer{Interval=45};
+  driver.Tick+=delegate{
+   var dialogs=Application.OpenForms.Cast<Form>().Where(form=>form!=station&&form.Visible).ToList();
+   try{
+    if(++ticks>300)throw new TimeoutException("Timed out exercising the workstation.");
+    var quick=dialogs.Find(form=>form.Controls.Find("quickPrintQuantity",true).Length!=0);
+    if(stage==0&&quick!=null){
+     Check(quick.Controls.Find("quickPrintStationMedia",true).Single().Text.Contains("Packing 60x40"),"quick station displays pinned media");
+     var qty=(TextBox)quick.Controls.Find("quickPrintQuantity",true).Single();
+     qty.Text="0";
+     Check(!quick.Controls.Find("quickPrintContinue",true).Single().Enabled,"zero labels disables station printing");
+     qty.Text="3";
+     stage=1;
+     ((Button)quick.Controls.Find("quickPrintCatalog",true).Single()).PerformClick();
+    }else if(stage==1&&dialogs.Find(form=>form.Controls.Find("catalogSearch",true).Length!=0) is Form catalog){
+     var search=(TextBox)catalog.Controls.Find("catalogSearch",true).Single();
+     var results=(ListBox)catalog.Controls.Find("catalogSearchResults",true).Single();
+     search.Text="000123";
+     Check(results.Items.Count==1,"catalog lookup preserves leading zeros");
+     search.Text="apples";
+     Check(results.Items.Count==1,"catalog lookup includes names");
+     stage=2;
+     ((Button)catalog.Controls.Find("useCatalogItem",true).Single()).PerformClick();
+    }else if(stage==2&&quick!=null){
+     var proceed=(Button)quick.Controls.Find("quickPrintContinue",true).Single();
+     if(!proceed.Enabled)return;
+     Check(quick.Controls.Find("quickPrintInput"+sku.Id,true).Single().Text=="000123","catalog value reaches the print form unchanged");
+     Check(((PictureBox)quick.Controls.Find("quickPrintPreview",true).Single()).Image!=null,"workstation renders the actual label preview");
+     stage=3;
+     proceed.PerformClick();
+    }else if(stage==3&&dialogs.Find(form=>form.Controls.OfType<PrintPanel>().Any()) is Form output){
+     var panel=output.Controls.OfType<PrintPanel>().Single();
+     if(panel.PreviewBuilds==0)return;
+     Check(Field<OutputPlan>(panel,"outputPlan").Placements.Count==3,"print job contains the requested label count");
+     Check(Field<PrinterProfile>(panel,"routedProfile").DisplayName=="Packing 60x40","print job retains pinned media");
+     Check(output.Controls.Find("printStationOutputMedia",true).Single().Text.Contains("Packing 60x40"),
+      "printable page shows the exact media profile");
+     Check(panel.Ready,"pinned media produces a printable preview");
+     Check(!Field<ComboBox>(panel,"printers").Enabled,"operator cannot substitute the pinned printer");
+     stage=4;
+     output.Close();
+     quick?.Close();
+     driver.Stop();
+    }
+   }catch(Exception ex){
+    failure=ex;
+    driver.Stop();
+    foreach(var form in dialogs.AsEnumerable().Reverse())form.Close();
+   }
+  };
+  driver.Start();
+  launch.PerformClick();
+  driver.Stop();
+  if(failure!=null)throw failure;
+  Check(stage==4,"station reached the standard print output");
+  Check(File.ReadAllText(path)==original,"station never saves changes into a pinned template");
+  var shared=SharedCatalog.FromEmbedded(template,"Shared stock");
+  new SharedCatalogLibrary(store.DirectoryPath).Add(shared);
+  var linked=template.WithoutCatalog();
+  linked.CatalogLink=new SharedCatalogLink{CatalogId=shared.Id,Bindings=new(){new SharedCatalogBinding{
+   InputId=sku.Id,Column="name:sku"
+  }}};
+  Engine.Save(path,linked);
+  var pin=(PrintStationPin)((ListBox)station.Controls.Find("printStationTemplates",true).Single()).SelectedItem;
+  var sharedJob=((LabelSettings Template,PrinterProfile Media))Call(host,"LoadPrintStationJob",pin);
+  Check(sharedJob.Template.Catalog.Find("000123").Single().Name=="Packed apples",
+   "a pinned shared catalog resolves to the same searchable products");
+  profiles.Delete(pin.Printer,pin.MediaProfile);
+  launch.PerformClick();
+  Check(station.Controls.Find("printStationStatus",true).Single().Text.Contains(pin.MediaProfile),
+   "missing pinned media is reported without substituting a default printer");
+  Check(!Application.OpenForms.Cast<Form>().Any(form=>form.Controls.OfType<PrintPanel>().Any()),
+   "missing media never opens a print job");
+  stationSettings.GetMethod("Save",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{
+   store.DirectoryPath,Array.Empty<PrintStationPin>()});
+  launch.PerformClick();
+  Check(!launch.Enabled&&((ListBox)station.Controls.Find("printStationTemplates",true).Single()).Items.Count==0,
+   "a pin removed in the editor cannot start a job from an already open station");
+  station.Close();
+ }
  static void CutContourEditor(){
   using var main=CreateEditor(Path.Combine(dir,"cut-contour-prefs.xml"));
   main.Show();
@@ -397,7 +509,7 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

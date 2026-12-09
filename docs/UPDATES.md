@@ -52,6 +52,13 @@ s neznámym alebo upraveným obsahom. Ručne rozbalený priečinok mimo úložis
 môže ďalej slúžiť ako cieľ skratky. Projekty, tlačové profily a zálohy nastavení
 v priečinku `settings-backups` zostávajú na mieste.
 
+Skratka tlačového pracoviska zachová režim pri presmerovaní na novšiu zostavu.
+Pri vytváraní skratky zo spravovanej inštalácie si aktualizátor vyhradí jednu
+overenú zostavu ako spoločný cieľ týchto skratiek a ponechá ju pri čistení.
+Priame rozbalenie ZIPu používa spustiteľný súbor v rozbalenom priečinku.
+Pri návrate na zostavu spred zavedenia pracoviska spustí skratka pracovisko
+z pôvodného cieľa. Podporu režimu aktualizátor overuje v zozname súborov balíka.
+
 ## Bez internetu
 
 Použiť ručne stiahnutý ZIP vyžaduje príslušný SHA256SUMS súbor a potvrdenie

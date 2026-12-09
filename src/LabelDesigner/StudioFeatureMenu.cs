@@ -37,6 +37,8 @@ public partial class MainForm {
    FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),
    EditorMenuItem("catalogs"),
    EditorMenuItem("catalog-print"),
+   EditorMenuItem("print-station"),
+   EditorMenuItem("print-station-setup"),
    FeatureItem(CatalogSessionTitle,HeaderIcon.Print,ShowCatalogPrintSession),
    FeatureItem(SharedCatalogLinkTitle,HeaderIcon.Data,EditSharedCatalogLink),
    EditorMenuItem("label-languages"),

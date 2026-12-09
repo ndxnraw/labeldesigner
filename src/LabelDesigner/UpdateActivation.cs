@@ -24,8 +24,33 @@ public sealed partial class UpdateActivation {
   catch(Exception error){Trace.TraceWarning("Update cleanup skipped: "+error.GetType().Name);}
  }}
  public void Rollback(string runningDirectory,Func<string,bool> launch){Directory.CreateDirectory(Root);using(var lease=new FileStream(Path.Combine(Root,"activation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){var old=State();if(old.Current==null||old.Previous==null||!old.AuthorizedRoots.Exists(r=>SamePath(r,runningDirectory)))throw new InvalidOperationException(Loc.T("Predchádzajúca verzia nie je dostupná."));var previous=Entry(old.Previous.Directory);if(previous.PackageId!=old.Previous.PackageId)throw new InvalidDataException("Previous package identity changed.");var next=ProjectXml.Decode<UpdateState>(ProjectXml.Encode(old));next.Previous=old.Current;next.Current=old.Previous;Save(next);try{if(!launch(Path.Combine(previous.Directory,"ND-LabelDesigner.exe")))throw new IOException(Loc.T("Predchádzajúcu verziu sa nepodarilo spustiť."));}catch{Restore(old);throw;}}}
- public string RedirectTarget(string runningDirectory){var state=State();if(state.Current==null||SamePath(state.Current.Directory,runningDirectory)||!state.AuthorizedRoots.Exists(r=>SamePath(r,runningDirectory)))return null;var p=Installed(state.Current.Directory);if(p.PackageId!=state.Current.PackageId)throw new InvalidDataException("Active package identity changed.");return Path.Combine(state.Current.Directory,"ND-LabelDesigner.exe");}
- public static bool Launch(string exe){using(var process=Process.Start(new ProcessStartInfo{FileName=exe,WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false}))return process!=null;}
- public static bool TryStartupRedirect(){try{string target=Default().RedirectTarget(AppDomain.CurrentDomain.BaseDirectory);return target!=null&&Launch(target);}catch{return false;}}
+ public string RedirectTarget(string runningDirectory)=>RedirectTarget(runningDirectory,false);
+ string RedirectTarget(string runningDirectory,bool station){
+  var state=State();
+  if(state.Current==null||SamePath(state.Current.Directory,runningDirectory))return null;
+  if(!state.AuthorizedRoots.Exists(r=>SamePath(r,runningDirectory))){
+   string anchor=ReadStationAnchor();
+   if(!SamePath(anchor,runningDirectory)||!StationPackageIsVerified(anchor))return null;
+  }
+  var p=Installed(state.Current.Directory);
+  if(p.PackageId!=state.Current.PackageId)throw new InvalidDataException("Active package identity changed.");
+  if(station&&!SupportsPrintStation(p))return null;
+  return Path.Combine(state.Current.Directory,"ND-LabelDesigner.exe");
+ }
+ public static bool Launch(string exe)=>Launch(exe,null);
+ static bool Launch(string exe,string argument){
+  var start=new ProcessStartInfo{FileName=exe,WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false};
+  if(argument!=null)start.ArgumentList.Add(argument);
+  using var process=Process.Start(start);
+  return process!=null;
+ }
+ public static bool TryStartupRedirect(string argument=null){
+  try{
+   var activation=Default();
+   string running=AppDomain.CurrentDomain.BaseDirectory;
+   string target=argument==PrintStationShortcut.Argument?activation.StationRedirectTarget(running):activation.RedirectTarget(running);
+   return target!=null&&Launch(target,argument);
+  }catch{return false;}
+ }
 }
 }

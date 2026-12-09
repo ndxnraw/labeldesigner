@@ -3,7 +3,7 @@ using System.Linq;using System.Net;using System.Net.Http;using System.Threading;
 class UpdateTests {
  static int checks;static string root;static void Check(bool b,string m){checks++;if(!b)throw new Exception(m);}
  static void Reject(Action a,string name){bool failed=false;try{a();}catch{failed=true;}Check(failed,name);}
- static string Fixture(string name,string family,out UpdatePackage package){string path=Path.Combine(root,name+".zip");package=new UpdatePackage{Family=family,SourceCommit=new string('a',40)};var files=new[]{"ND-LabelDesigner.exe","ND-LabelDesigner.dll","ND-LabelDesigner.runtimeconfig.json","LabelDesigner.Core.dll","zxing.dll","coreclr.dll","hostfxr.dll","System.Private.CoreLib.dll"};using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){foreach(var file in files){var bytes=Encoding.UTF8.GetBytes(name+" fixture "+file);using(var s=zip.CreateEntry(file).Open())s.Write(bytes,0,bytes.Length);package.Files.Add(new UpdateFile{Path=file,Size=bytes.Length,Sha256=UpdateFiles.Digest(bytes)});}package.PackageId=package.ComputeId();var xml=Encoding.UTF8.GetBytes(ProjectXml.Encode(package));using(var s=zip.CreateEntry("package-manifest.xml").Open())s.Write(xml,0,xml.Length);}return path;}
+ static string Fixture(string name,string family,out UpdatePackage package,bool printStation=false){string path=Path.Combine(root,name+".zip");package=new UpdatePackage{Family=family,SourceCommit=new string('a',40)};var files=new[]{"ND-LabelDesigner.exe","ND-LabelDesigner.dll","ND-LabelDesigner.runtimeconfig.json","LabelDesigner.Core.dll","zxing.dll","coreclr.dll","hostfxr.dll","System.Private.CoreLib.dll"};if(printStation)files=files.Append("print-station.flag").ToArray();using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){foreach(var file in files){var bytes=Encoding.UTF8.GetBytes(name+" fixture "+file);using(var s=zip.CreateEntry(file).Open())s.Write(bytes,0,bytes.Length);package.Files.Add(new UpdateFile{Path=file,Size=bytes.Length,Sha256=UpdateFiles.Digest(bytes)});}package.PackageId=package.ComputeId();var xml=Encoding.UTF8.GetBytes(ProjectXml.Encode(package));using(var s=zip.CreateEntry("package-manifest.xml").Open())s.Write(xml,0,xml.Length);}return path;}
  static void Packages(){UpdatePackage p;string zip=Fixture("good",UpdateFiles.CurrentFamily,out p),managed=Path.Combine(root,"managed");string installed=UpdatePreparation.Prepare(zip,UpdateFiles.Hash(zip),p.Family,managed);Check(Directory.Exists(installed),"verified package promoted");p.VerifyDirectory(installed);Check(UpdatePreparation.Prepare(zip,UpdateFiles.Hash(zip),p.Family,managed)==installed,"repeat preparation validates existing package");
   Reject(()=>UpdatePreparation.Prepare(zip,new string('0',64),p.Family,managed),"wrong ZIP hash rejected");Reject(()=>UpdatePreparation.Prepare(zip,UpdateFiles.Hash(zip),"framework",managed),"wrong family rejected");
   foreach(string bad in new[]{"../escape","/absolute","C:/escape","x\\escape","a:stream","CON.txt","a/../b","a//b","trailing. ","dir./x"})Reject(()=>UpdateFiles.SafeName(bad),"unsafe path "+bad);
@@ -91,6 +91,54 @@ class UpdateTests {
   service.Rollback(current,_=>true);
   Check(service.RedirectTarget(anchor)==Path.Combine(rollback,"ND-LabelDesigner.exe"),"rollback still works through original anchor after cleanup");
  }
+ static void StationShortcut(){
+  var resolve=typeof(UpdateActivation).GetMethod("StationShortcutTarget",Hidden);
+  Check(resolve!=null,"The updater can retain a managed target for the print station shortcut");
+  var stationRedirect=typeof(UpdateActivation).GetMethod("StationRedirectTarget",Hidden);
+  Check(stationRedirect!=null,"The updater can check whether a target supports print station mode");
+  var service=new UpdateActivation(Path.Combine(root,"station"),UpdateFiles.CurrentFamily,Path.Combine(root,"station-prefs.xml"));
+  string Install(string name,string store,bool capable=true){var zip=Fixture(name,service.Family,out var package,capable);return UpdatePreparation.Prepare(zip,UpdateFiles.Hash(zip),package.Family,store);}
+  string Exe(string directory)=>Path.Combine(directory,"ND-LabelDesigner.exe");
+  string Target(string directory)=>(string)resolve.Invoke(service,new object[]{Exe(directory)});
+  string anchorFile=Path.Combine(service.Root,"print-station-anchor.xml");
+  string standalone=Install("station-standalone",Path.Combine(root,"station-external"),false);
+  string station=Install("station-first",service.PackagesRoot);
+  string other=Install("station-other",service.PackagesRoot);
+  string third=Install("station-third",service.PackagesRoot);
+  string fourth=Install("station-fourth",service.PackagesRoot);
+  string current=Install("station-current",service.PackagesRoot);
+  Check(Target(standalone)==Exe(standalone)&&!File.Exists(anchorFile),"Standalone shortcut keeps its own executable without reserving a managed copy");
+  service.Activate(standalone,station,_=>true);
+  Check(Target(station)==Exe(station)&&File.Exists(anchorFile),"Verified managed package becomes the first shortcut target");
+  service.Rollback(station,_=>true);
+  Check((string)stationRedirect.Invoke(service,new object[]{station})==null&&service.RedirectTarget(station)==Exe(standalone),
+   "a station shortcut stays in station mode after rollback to an older editor");
+  service.Activate(standalone,station,_=>true);
+  service.Activate(station,other,_=>true);
+  Check(Target(other)==Exe(station),"Later shortcuts reuse the same single managed package");
+  service.Activate(other,third,_=>true);
+  service.Activate(third,fourth,_=>true);
+  service.Activate(fourth,current,_=>true);
+  Check(Directory.Exists(station)&&!Directory.Exists(other),"Cleanup keeps the shortcut target and still removes unrelated retired builds");
+  Check(service.RedirectTarget(station)==Exe(current),"The retained shortcut redirects to the latest verified package");
+  Check((string)stationRedirect.Invoke(service,new object[]{station})==Exe(current),
+   "a station shortcut can open the latest package carrying the verified feature marker");
+  var state=service.State();
+  state.AuthorizedRoots.Remove(station);
+  ProjectXml.Save(service.StatePath,state);
+  Check(service.RedirectTarget(station)==Exe(current),"The shortcut still redirects after its entry ages out of ordinary activation history");
+  state.AuthorizedRoots.Add(station);
+  ProjectXml.Save(service.StatePath,state);
+  File.WriteAllText(anchorFile,"<malformed");
+  Check(Target(current)==Exe(current),"A malformed record is replaced with the verified running package");
+  Check(service.Cleanup(current).Count==1&&!Directory.Exists(station),"A replaced record does not keep its retired target indefinitely");
+  ProjectXml.Save(anchorFile,new string('0',64));
+  Check(Target(current)==Exe(current),"A missing package recorded as the shortcut anchor is replaced");
+  string tampered=Install("station-tampered",service.PackagesRoot);
+  File.WriteAllText(Exe(tampered),"changed");
+  ProjectXml.Save(anchorFile,Path.GetFileName(tampered));
+  Check(Target(current)==Exe(current),"A tampered package is never used as a shortcut target");
+ }
  static readonly System.Reflection.BindingFlags Hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
  static void Set(object o,string name,object value){o.GetType().GetField(name,Hidden).SetValue(o,value);}static object Call(object o,string name,params object[] args){return o.GetType().GetMethod(name,Hidden).Invoke(o,args);}
  static void Ui(){UpdatePackage a,b;string az=Fixture("ui-old",UpdateFiles.CurrentFamily,out a),bz=Fixture("ui-next",UpdateFiles.CurrentFamily,out b);string original=UpdatePreparation.Prepare(az,UpdateFiles.Hash(az),a.Family,Path.Combine(root,"ui-original"));string prefs=Path.Combine(root,"ui-prefs.xml");var service=new UpdateActivation(Path.Combine(root,"ui-store"),a.Family,prefs);string next=UpdatePreparation.Prepare(bz,UpdateFiles.Hash(bz),b.Family,service.PackagesRoot);int requests=0;
@@ -135,5 +183,5 @@ class UpdateTests {
   }
   foreach(string language in Loc.Codes){Loc.Language=language;using(var view=new UpdatesDialog(service,original,null)){view.StartPosition=FormStartPosition.Manual;view.Location=new Point(-20000,-20000);view.Show();view.ClientSize=new Size(520,400);Application.DoEvents();Call(view,"Ready",next);var button=(Button)view.GetType().GetField("primary",Hidden).GetValue(view);var scroll=(Panel)view.Controls.Find("updatePage",true)[0];scroll.ScrollControlIntoView(button);Application.DoEvents();var bounds=scroll.RectangleToClient(button.RectangleToScreen(button.ClientRectangle));Check(bounds.Top>=0&&bounds.Bottom<=scroll.ClientSize.Height,"activation reachable in minimum dialog "+language);Check(language=="sk"||Loc.T("Skontrolovať aktualizácie")!="Skontrolovať aktualizácie","update menu translated "+language);if(language=="sk"){using(var image=new Bitmap(view.Width,view.Height)){view.DrawToBitmap(image,new Rectangle(0,0,image.Width,image.Height));image.Save(Path.Combine(root,"updates-dialog.png"));}}view.Close();}}Loc.Language="sk";using(var form=new MainForm(prefs)){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();Application.DoEvents();Set(form,"updateRunningDirectory",original);int launches=0;Set(form,"updateLauncher",(Func<string,bool>)(exe=>{launches++;return true;}));Set(form,"dirty",true);bool asked=false;using(var timer=new System.Windows.Forms.Timer{Interval=20}){timer.Tick+=delegate{var forms=new List<Form>();foreach(Form open in Application.OpenForms)forms.Add(open);foreach(var open in forms)if(open!=form&&open.Text==Loc.T("Neuložené nastavenie")){asked=true;open.DialogResult=DialogResult.Cancel;open.Close();timer.Stop();break;}};timer.Start();Call(form,"CompleteUpdateSwitch",service,next,false);timer.Stop();}Check(asked&&!form.IsDisposed&&launches==0&&service.State().Current==null,"unsaved-document cancellation preserves running editor and activation state");Set(form,"dirty",false);form.Close();}
  }
- [STAThread]static void Main(string[] args){root=args[0];Directory.CreateDirectory(root);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Packages();Network();Activation();Cleanup();Ui();File.WriteAllText(Path.Combine(root,"passed.txt"),"PASS "+checks+" update integrity, network, activation, rollback and consent checks; no production update launched");}catch(Exception ex){File.WriteAllText(Path.Combine(root,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){root=args[0];Directory.CreateDirectory(root);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);StationShortcut();Packages();Network();Activation();Cleanup();Ui();File.WriteAllText(Path.Combine(root,"passed.txt"),"PASS "+checks+" update integrity, network, activation, rollback and consent checks; no production update launched");}catch(Exception ex){File.WriteAllText(Path.Combine(root,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

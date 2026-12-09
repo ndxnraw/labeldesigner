@@ -29,6 +29,14 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Tlačové pracovisko** sa otvára z ponuky **Projekt → Tlačové pracovisko**
+  alebo skratkou Windows s argumentom `--print-station`. V ponuke **Projekt →
+  Nastavenie tlačového pracoviska…** vyberte uložené šablóny a ku každej pripnite
+  tlačiareň s profilom média. Tam vytvoríte aj skratku. Pracovisko načíta
+  pripnuté šablóny iba na čítanie. Pri vyplnení možno vyhľadať položku z
+  vloženého alebo pripojeného zdieľaného katalógu podľa kódu či názvu.
+  Náhľad zobrazuje médium a počet etikiet. Rovnaký profil sa použije v
+  predtlačovej kontrole aj pri odoslaní. Všetky údaje zostávajú lokálne.
 - **Tlač viacerých položiek** v ponuke **Projekt → Tlač viacerých položiek…**
   pripraví dočasný zoznam zo zdieľaného katalógu. Každý riadok má vlastné
   údaje a počet etikiet. Rovnaký kód môžete pridať pre odlišné šarže.

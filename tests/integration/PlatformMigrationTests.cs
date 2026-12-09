@@ -5,6 +5,10 @@ using System.Text;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
 using EanEtikety;
 
 class PlatformMigrationTests {
@@ -32,7 +36,59 @@ class PlatformMigrationTests {
   }
   Check(UpdateFiles.Hash(template)==templateHash&&UpdateFiles.Hash(profiles)==profilesHash,"Reading the workspace leaves the existing files intact");
  }
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{
+ static void PrintStationShortcutRoundtrip(string dir){
+  var type=typeof(MainForm).Assembly.GetType("EanEtikety.PrintStationShortcut");
+  Check(type!=null,"The application can create a Windows shortcut for its print station");
+  const BindingFlags members=BindingFlags.Static|BindingFlags.NonPublic;
+  var save=type.GetMethod("Save",members);
+  string argument=(string)type.GetField("Argument",members).GetRawConstantValue();
+  Check(argument=="--print-station","The shortcut stays on the dedicated print-station entry point");
+  string program=Path.Combine(dir,"Program With Spaces");
+  Directory.CreateDirectory(program);
+  string executable=Path.Combine(program,"ND LabelDesigner.exe");
+  File.Copy(Environment.ProcessPath,executable,true);
+  foreach(string dependency in Directory.EnumerateFiles(AppContext.BaseDirectory)){
+   if(Path.GetExtension(dependency) is ".dll" or ".json")
+    File.Copy(dependency,Path.Combine(program,Path.GetFileName(dependency)),true);
+  }
+  string shortcut=Path.Combine(dir,"Print Station ž.lnk");
+  string unrelated=Path.Combine(dir,"leave this.txt");
+  File.WriteAllText(unrelated,"untouched");
+  void Reject(string path,string target){
+   try{save.Invoke(null,new object[]{path,target});}
+   catch(TargetInvocationException ex) when(ex.InnerException is ArgumentException){return;}
+   throw new Exception("Unexpected shortcut destination or relative executable was accepted");
+  }
+  Reject(unrelated,executable);
+  Reject(shortcut,"ND LabelDesigner.exe");
+  Check(!File.Exists(shortcut)&&File.ReadAllText(unrelated)=="untouched","Validation preserves unrelated files");
+  save.Invoke(null,new object[]{shortcut,executable});
+  Check(File.Exists(shortcut)&&new FileInfo(shortcut).Length>76,"Windows shell link was written");
+  dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
+  dynamic link=null;
+  try{
+   link=shell.CreateShortcut(shortcut);
+   Check(string.Equals((string)link.TargetPath,executable,StringComparison.OrdinalIgnoreCase),"Shortcut target preserves the absolute executable with spaces");
+   Check(string.Equals((string)link.WorkingDirectory,program,StringComparison.OrdinalIgnoreCase),"Shortcut working directory preserves spaces");
+   Check((string)link.Arguments==argument,"Windows reads the exact print-station argument");
+  }finally{
+   if(link!=null)Marshal.FinalReleaseComObject(link);
+   Marshal.FinalReleaseComObject(shell);
+  }
+  using var launch=Process.Start(new ProcessStartInfo{
+   FileName=shortcut,UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=dir
+  });
+  string marker=Path.Combine(program,"shortcut-launch.txt");
+  Check(SpinWait.SpinUntil(()=>File.Exists(marker)&&new FileInfo(marker).Length>0,TimeSpan.FromSeconds(15)),
+   "Opening the .lnk invokes its target with the station argument and its working directory");
+  Check(File.ReadAllText(marker)==argument,"The shortcut launches the station mode");
+ }
+ [STAThread]static void Main(string[] args){
+  if(args is ["--print-station"]){
+   File.WriteAllText("shortcut-launch.txt",args[0]);
+   return;
+  }
+  string dir=args[0];Directory.CreateDirectory(dir);try{
   // This must be the first encoding consumer in this fresh process: opening
   // standalone CP850 ZPL cannot depend on having imported a batch first.
   string note;using(var cp850=ZplImport.Render("^XA^PW200^LL100^FO10,10^A0N,30,30^FH^FD_82^FS^XZ",300,60,45,out note))
@@ -43,6 +99,7 @@ class PlatformMigrationTests {
   }
   var core=typeof(LabelSettings).Assembly;
   Check(Environment.Version.Major==10&&UpdateFiles.CurrentFamily=="net10-x64","Application and tests run on .NET 10");
+  PrintStationShortcutRoundtrip(dir);
   ExistingWorkspace(dir);
   Check(core!=typeof(MainForm).Assembly,"Document/rendering core must be separate from the Windows application");
   foreach(var reference in core.GetReferencedAssemblies())Check(reference.Name!="System.Windows.Forms"&&reference.Name!="ND-LabelDesigner","Core must not depend on Windows controls or the application");

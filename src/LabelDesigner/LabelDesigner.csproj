@@ -12,5 +12,7 @@
     <Compile Include="*.cs"/>
     <ProjectReference Include="../LabelDesigner.Core/LabelDesigner.Core.csproj"/>
     <EmbeddedResource Include="../../assets/app.ico" LogicalName="AppLogo.ico"/>
+    <Content Include="../../assets/print-station.flag" Link="print-station.flag"
+      CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

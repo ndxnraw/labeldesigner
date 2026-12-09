@@ -1666,7 +1666,7 @@ class EditorRefinementTests {
     "a catalog layout with document media clears the profile assigned to the base layout");
    VerifyLayoutPrintWindow(owner,proceed.PerformClick,null);
    dialog.DialogResult=DialogResult.Cancel;
-  },()=>Call(owner,"RunQuickPrint",owner,catalogTemplate,catalogJob,null,null,null));
+  },()=>Call(owner,"RunQuickPrint",owner,catalogTemplate,catalogJob,null,null,null,null));
 
   var type=typeof(MainForm).GetNestedType("BatchWindow",BindingFlags.NonPublic);
   using var batch=(IDisposable)Activator.CreateInstance(type,owner);

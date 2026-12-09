@@ -97,6 +97,89 @@ class Revision310Tests {
   store.Recoverable((path,document)=>{recovered++;File.Delete(path);},RecoveryError);
   Check(recovered==1,"failed restore keeps its original draft available for retry");
  }
+ static void PrintStationPins(){
+  using var store=new WorkspaceStore(Path.Combine(dir,"station-prefs"));
+  var settings=typeof(MainForm).Assembly.GetType("EanEtikety.PrintStationSettings",true);
+  const BindingFlags methods=BindingFlags.Static|BindingFlags.NonPublic;
+  var read=settings.GetMethod("Load",methods);
+  var write=settings.GetMethod("Save",methods);
+  List<PrintStationPin> Load()=>(List<PrintStationPin>)read.Invoke(null,new object[]{store.DirectoryPath});
+  void Save(params PrintStationPin[] pins)=>write.Invoke(null,new object[]{store.DirectoryPath,pins});
+  var first=new PrintStationPin{Template="Žltý čaj",Printer="Zebra A",MediaProfile="Úzky"};
+  var second=new PrintStationPin{Template="Zelený čaj",Printer="Zebra B",MediaProfile="Úzky"};
+  string template=Path.Combine(store.TemplatesPath,first.Template+".ean.xml");
+  Engine.Save(template,LabelSettings.Default());
+  string original=File.ReadAllText(template);
+  Check(Load().Count==0,"a workspace without print-station settings has no pins");
+  Save(first,second);
+  var pins=Load();
+  Check(pins.Count==2&&pins[0].Template==first.Template&&pins[0].Printer==first.Printer&&
+        pins[1].Printer==second.Printer&&pins[1].MediaProfile==second.MediaProfile,
+        "station pins preserve Unicode names, order and the full printer/profile identity");
+  first.MediaProfile="Široký";
+  Save(first,second);
+  Check(Load()[0].MediaProfile=="Široký"&&File.ReadAllText(template)==original,
+        "replacing a station pin updates the separate settings and preserves template bytes");
+  Reject(()=>Save(first,new PrintStationPin{Template="ŽLTÝ ČAJ",Printer="Zebra B",MediaProfile="Úzky"}),
+         "the same template cannot be pinned twice under a differently cased name");
+  Reject(()=>Save(new PrintStationPin{Template="..\\cudzí",Printer="Zebra B",MediaProfile="Úzky"}),
+         "a pin cannot refer to a path outside the template library");
+  Reject(()=>Save(new PrintStationPin{Template=first.Template,Printer="Zebra A"}),
+         "a pin requires a profile on its printer");
+  Check(Load()[0].MediaProfile=="Široký","invalid pins cannot replace the last valid configuration");
+  Save();
+  Check(Load().Count==0&&File.ReadAllText(template)==original,
+        "unpinning leaves original library templates available");
+ }
+ static void PrintStationSetup(MainForm editor){
+  var store=Field<WorkspaceStore>(editor,"workspace");
+  string template=Path.Combine(store.TemplatesPath,"Warehouse.ean.xml");
+  Engine.Save(template,LabelSettings.Default());
+  var profiles=new PrinterProfileStore(Path.Combine(store.DirectoryPath,"printers.xml"));
+  foreach(string printer in new[]{"Zebra A","Zebra B"})
+   profiles.Save(new PrinterProfile{Printer=printer,Name="Stock",Width=236,Height=177});
+  string stationFile=Path.Combine(store.DirectoryPath,"print-station.xml");
+  void Setup(Action<Form> configure){
+   Exception failure=null;
+   bool opened=false;
+   using var timer=new System.Windows.Forms.Timer{Interval=120};
+   timer.Tick+=delegate{
+    foreach(Form window in Application.OpenForms){
+     if(window==editor||!window.Visible)continue;
+     timer.Stop();
+     try{
+      Check(window.Name=="printStationSetup","print station setup opens from the editor");
+      opened=true;
+      configure(window);
+     }catch(Exception error){failure=error;}
+     finally{window.Close();}
+     break;
+    }
+   };
+   timer.Start();
+   Call(editor,"ConfigurePrintStation");
+   if(failure!=null)throw failure;
+   Check(opened,"print station setup was displayed");
+  }
+  Setup(window=>{
+   var profile=(ComboBox)window.Controls.Find("printStationSetupProfile",true)[0];
+   Check(profile.Items.Count==2&&profile.Items[1].ToString()=="Zebra B · Stock",
+         "profiles of the same name are distinguished by printer");
+   profile.SelectedIndex=1;
+   ((Button)window.Controls.Find("pinStationTemplate",true)[0]).PerformClick();
+   Check(!File.Exists(stationFile),"pinning a template only edits the setup draft");
+   ((Button)window.Controls.Find("saveStationSetup",true)[0]).PerformClick();
+  });
+  string saved=File.ReadAllText(stationFile);
+  var selected=ProjectXml.Decode<List<PrintStationPin>>(saved)[0];
+  Check(selected.Template=="Warehouse"&&selected.Printer=="Zebra B"&&selected.MediaProfile=="Stock",
+        "confirmed setup stores the exact selected template, printer and media");
+  Setup(window=>{
+   ((Button)window.Controls.Find("unpinStationTemplate",true)[0]).PerformClick();
+   ((Button)window.Controls.Find("cancelStationSetup",true)[0]).PerformClick();
+  });
+  Check(File.ReadAllText(stationFile)==saved&&File.Exists(template),"cancel leaves pins and templates untouched");
+ }
  static void ProjectSheetPlacement(){
   var format=LabelSettings.Default();
   format.Layout=new SheetLayout{
@@ -249,6 +332,7 @@ class Revision310Tests {
   LegacyRecovery(s);
   ProjectRecoveryDrafts();
   RecoveryRetriesFailedRestore();
+  PrintStationPins();
   var csv=BatchData.CsvText("EAN;Name;Qty\r\n00123;\"Čaj; zelený\";2\r\n00045;\"two\r\nlines\";1",';');Check(csv.Rows.Count==3&&csv.Rows[1][0]=="00123"&&csv.Rows[2][1].Contains("\r\n"),"CSV zeros delimiters multiline unicode");Reject(()=>BatchData.CsvText("\"open",';'),"malformed CSV rejected");
   s=LabelSettings.Default();s.Kind=128;s.Ean="{serial}";s.Variables.Add(new VariableField{Name="serial",Start=7,Step=2,Digits=5});s.Variables.Add(new VariableField{Name="date",Type="Date",Days=3});s.Texts[0].Text="{date}";var instant=new DateTime(2026,10,7);var record=BatchData.Record(s,new string[0],new List<ColumnBinding>(),-1,1,2,instant);Check(record.Error==null&&record.Label.Ean=="00009"&&record.Label.Texts[0].Text=="2026-10-10","frozen variables");Check(BatchData.Record(s,new string[0],new List<ColumnBinding>(),-1,1,2,instant).Label.Ean==record.Label.Ean,"preview does not advance sequence");
   var invalid=BatchData.Record(s,new[]{"0"},new List<ColumnBinding>(),0,0,1,instant);Check(invalid.Error!=null,"invalid quantity explicit");Reject(()=>OutputPlan.Create(new List<BatchRecord>{invalid},s),"bad row blocks output");
@@ -260,7 +344,7 @@ class Revision310Tests {
   string imageFile=Path.Combine(dir,"logo.png");using(var bitmap=new Bitmap(40,20))using(var g=Graphics.FromImage(bitmap)){g.Clear(Color.Transparent);g.FillRectangle(Brushes.Red,0,0,20,20);bitmap.Save(imageFile,ImageFormat.Png);}var content=Assets.Import(imageFile);s=LabelSettings.Default();s.Symbols.Add(new SymbolItem{X=2,Y=20,Width=20,Height=10,Rotation=45,Image=content});File.Delete(imageFile);s=ProjectXml.Clone(s);using(var scene=VectorArt.Build(s)){Check(scene.Shapes.Exists(sh=>sh.Bitmap!=null),"image embedded independent of original");string svg=SceneOutput.Svg(scene,new RectangleF(0,0,60,45));Check(svg.Contains("data:image/png;base64,")&&svg.Contains("rotate(45"),"SVG embedded rotated raster");}
   using(var svg=SafeSvg.Read("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='#ff0000' d='M0 0 L20 0 L10 20 Z'/></svg>"))Check(svg.Shapes.Count==1&&svg.Shapes[0].Fill.R==255,"SVG vector geometry color");Reject(()=>SafeSvg.Read("<!DOCTYPE svg [<!ENTITY x SYSTEM 'file:///secret'>]><svg>&x;</svg>"),"SVG DTD rejected");Reject(()=>SafeSvg.Read("<svg><image href='https://example.com/image.png'/></svg>"),"SVG external resource rejected");
   plan=OutputPlan.Create(s);using(var scene=plan.Scene(0))using(var bitmap=JobOutput.Raster(scene,300))bitmap.Save(Path.Combine(dir,"reference.png"));foreach(string format in new[]{"pdf","docx","svg","zpl"}){string file=Path.Combine(dir,"output."+format);JobOutput.Export(file,format,plan,203);Check(new FileInfo(file).Length>100,format+" export");}using(var zip=ZipFile.OpenRead(Path.Combine(dir,"output.docx"))){int svg=0,png=0;foreach(var entry in zip.Entries){if(entry.FullName.EndsWith(".svg"))svg++;if(entry.FullName.EndsWith(".png"))png++;}Check(svg>=3&&svg==png,"Word separate SVG elements and matching fallbacks");}
-  using(var form=new MainForm(Path.Combine(dir,"ui.xml"))){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();var preview=Field<PreviewPanel>(form,"preview");Call(form,"AddText");Check(Field<EditHistory>(form,"history").CanUndo,"UI add history");int n=Field<DataGridView>(form,"grid").Rows.Count;Call(form,"StepHistory",false);Check(Field<DataGridView>(form,"grid").Rows.Count==n-1,"UI undo");Call(form,"StepHistory",true);Check(Field<DataGridView>(form,"grid").Rows.Count==n,"UI redo");preview.SelectMany(new[]{0,1},true);Call(form,"Arrange","group");Check(preview.Selection.Count==2,"group retains selection");Call(form,"Arrange","lock");Check(Elements.Locked((LabelSettings)Call(form,"Read"),0),"lock persisted");Call(form,"Arrange","unlock");Call(form,"Apply",LabelSettings.Default());form.Close();}
+  using(var form=new MainForm(Path.Combine(dir,"ui.xml"))){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();var preview=Field<PreviewPanel>(form,"preview");Call(form,"AddText");Check(Field<EditHistory>(form,"history").CanUndo,"UI add history");int n=Field<DataGridView>(form,"grid").Rows.Count;Call(form,"StepHistory",false);Check(Field<DataGridView>(form,"grid").Rows.Count==n-1,"UI undo");Call(form,"StepHistory",true);Check(Field<DataGridView>(form,"grid").Rows.Count==n,"UI redo");preview.SelectMany(new[]{0,1},true);Call(form,"Arrange","group");Check(preview.Selection.Count==2,"group retains selection");Call(form,"Arrange","lock");Check(Elements.Locked((LabelSettings)Call(form,"Read"),0),"lock persisted");Call(form,"Arrange","unlock");Call(form,"Apply",LabelSettings.Default());PrintStationSetup(form);form.Close();}
   File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" checks; physical printing not performed.");
  }catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

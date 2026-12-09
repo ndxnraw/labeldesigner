@@ -32,6 +32,7 @@ namespace EanEtikety {
    Protect(preparedDirectory);
    Protect(state.Current.Directory);
    Protect(state.Previous?.Directory);
+   Protect(ReadStationAnchor());
    string backupPath=StatePath+".bak";
    if(File.Exists(backupPath)){
     UpdateFiles.NoReparse(backupPath);

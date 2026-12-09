@@ -92,7 +92,7 @@ namespace EanEtikety {
   }
 
   QuickPrintSelection RunQuickPrint(Form owner,LabelSettings template,CatalogQuickPrintJob catalogJob,
-      DateTime? sessionInstant=null,QuickPrintSelection previous=null,LabelIssue focusIssue=null) {
+      DateTime? sessionInstant=null,QuickPrintSelection previous=null,LabelIssue focusIssue=null,PrinterProfile stationMedia=null) {
    var instant=sessionInstant??DateTime.Now;
    bool editingList=sessionInstant.HasValue;
    QuickPrintSelection accepted=null;
@@ -116,9 +116,10 @@ namespace EanEtikety {
      CreateLayoutVariantPicker(template,previous?.LayoutVariantId,"quickPrintLayoutVariant"):null;
     if(layoutVariant!=null)StackField(fields,Loc.T("Variant rozloženia"),layoutVariant);
     Label mediaDescription=null;
-    if(catalogJob!=null||layoutVariant!=null){
+    if(catalogJob!=null||layoutVariant!=null||stationMedia!=null){
      mediaDescription=ManagementLayout.Description("");
-     mediaDescription.Name=catalogJob==null?"quickPrintLayoutMedia":"quickPrintCatalogRoute";
+     mediaDescription.Name=stationMedia!=null?"quickPrintStationMedia":
+      catalogJob==null?"quickPrintLayoutMedia":"quickPrintCatalogRoute";
      mediaDescription.MaximumSize=new Size(315,0);
      scroll.ClientSizeChanged+=delegate{
       mediaDescription.MaximumSize=new Size(Math.Max(1,scroll.ClientSize.Width-scroll.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth),0);
@@ -134,11 +135,11 @@ namespace EanEtikety {
      var details=catalogJob==null?mediaLine:string.Join(Environment.NewLine,
       catalogJob.CatalogName+" · "+catalogJob.Item,Loc.T("Šablóna")+" · "+catalogJob.TemplateName,
       Loc.T("Tlačiareň")+" · "+(printer??Loc.T("Predvolená tlačiareň Windows")),mediaLine);
-     var warning=resolved?MissingLayoutVariantProfile(variant,profile):null;
+     var warning=resolved&&stationMedia==null?MissingLayoutVariantProfile(variant,profile):null;
      mediaDescription.Text=warning==null?details:details+Environment.NewLine+warning;
     }
     var initialVariant=LabelLayoutVariant.Find(template,SelectedLayoutVariant(layoutVariant));
-    ShowMedia(initialVariant,initialVariant==null?catalogJob?.Profile:null,false);
+    ShowMedia(initialVariant,stationMedia??(initialVariant==null?catalogJob?.Profile:null),false);
     ComboBox labelLanguage=null;
     if(template.Languages!=null){
      var codes=template.Languages.Codes;
@@ -219,7 +220,9 @@ namespace EanEtikety {
      if(!previewReady||draft==null||!draft.CanPrint||requested==0)return;
      try{
       var plan=draft.CreatePlan(requested);
-      using(var print=CreateJobPrintWindow(draft.Label,plan,FocusIssue,routedMedia:catalogJob!=null||evaluatedVariantId!=null,mediaProfile:evaluatedMediaProfile)){
+      using(var print=CreateJobPrintWindow(draft.Label,plan,FocusIssue,
+          routedMedia:catalogJob!=null||evaluatedVariantId!=null,mediaProfile:evaluatedMediaProfile,
+          stationMedia:stationMedia,issueOwner:dialog)){
        ((PrintPanel)print.Controls[0]).LimitToSingleRun();
        print.ShowDialog(dialog);
       }
@@ -295,7 +298,7 @@ namespace EanEtikety {
      PrintWorker.Queue(dialog,delegate{
       var result=new QuickPrintPreview{LayoutVariantId=selectedVariantId};
       try{
-       result.MediaProfile=selectedVariant==null?catalogJob?.Profile:FindLayoutVariantProfile(selectedVariant);
+       result.MediaProfile=stationMedia??(selectedVariant==null?catalogJob?.Profile:FindLayoutVariantProfile(selectedVariant));
        var format=LabelLayoutVariant.Project(template,selectedVariantId);
        if(selectedVariant!=null)OutputPlan.ValidateLayout(format);
        result.Draft=QuickPrint.Prepare(format,values,instant,selectedLanguage,named);
@@ -334,7 +337,7 @@ namespace EanEtikety {
     if(layoutVariant!=null)layoutVariant.SelectedIndexChanged+=delegate{
      clearImage();
      var variant=LabelLayoutVariant.Find(template,SelectedLayoutVariant(layoutVariant));
-     ShowMedia(variant,variant==null?catalogJob?.Profile:null,false);
+     ShowMedia(variant,stationMedia??(variant==null?catalogJob?.Profile:null),false);
      schedulePreview(dialog,EventArgs.Empty);
     };
     ApplyColors(dialog);

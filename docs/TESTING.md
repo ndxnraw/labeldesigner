@@ -369,6 +369,12 @@ the print-preview suite uses its A5 paper capabilities. No physical printing occ
 The print-preview stress suite opens many windows and may take several minutes.
 Do not run competing test suites in the same output directory.
 
+For the print station, `PlatformMigrationTests` checks Windows shortcut creation
+and launch arguments. `Revision310Tests` checks pin setup and media identities.
+`WorkspaceUiTests` exercises the station window, catalog search, leading zeros,
+preview, and the final number of labels with the pinned media. The test stops at
+the print dialog and compares the saved template with its original contents.
+
 ## Preview performance comparison
 
 `scripts/measure-preview.ps1 -Results build/preview-modern` runs the optional

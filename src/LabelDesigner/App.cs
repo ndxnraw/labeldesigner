@@ -12,7 +12,9 @@ public partial class MainForm:Form {
  DataGridView grid=new DataGridView();PreviewPanel preview=new PreviewPanel();Label status=new Label();Label formatHint=new Label();Timer timer=new Timer();
  bool loading=false,dirty=false;string settingsPath=null;Button pdf,docx,zpl,svg;
  public MainForm():this(StartupStore.DefaultPath){}
- public MainForm(string preferencesPath){startupPath=preferencesPath;
+ public MainForm(string preferencesPath):this(preferencesPath,false){}
+ internal MainForm(string preferencesPath,bool printStationOnly){startupPath=preferencesPath;
+  if(printStationOnly){InitializePrintStationHost();return;}
   Text="ND LabelDesigner — Pre-release";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Font=UiFonts.Default;Size=new Size(1440,980);MinimumSize=new Size(1180,800);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
   var root=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=5,ColumnCount=1,Padding=new Padding(14)};root.RowStyles.Add(new RowStyle(SizeType.Absolute,50));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,70));root.RowStyles.Add(new RowStyle(SizeType.Percent,30));root.RowStyles.Add(new RowStyle(SizeType.Absolute,82));Controls.Add(root);
   var toolbar=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,WrapContents=true,AutoScroll=false};root.Controls.Add(toolbar,0,1);
@@ -128,7 +130,22 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&
 public static class Program {
  [STAThread]public static void Main(string[] args){
 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Length==2&&args[0]=="--self-test"){try{SelfTest(args[1]);Environment.ExitCode=0;}catch(Exception ex){Directory.CreateDirectory(args[1]);File.WriteAllText(Path.Combine(args[1],"failure.txt"),ex.ToString());Environment.ExitCode=1;}return;}if(args.Length==0&&(Control.ModifierKeys&Keys.Shift)==0&&UpdateActivation.TryStartupRedirect())return;Application.Run(new MainForm());}
+  Application.EnableVisualStyles();
+  Application.SetCompatibleTextRenderingDefault(false);
+  if(args.Length==2&&args[0]=="--self-test"){
+   try{SelfTest(args[1]);Environment.ExitCode=0;}
+   catch(Exception ex){Directory.CreateDirectory(args[1]);File.WriteAllText(Path.Combine(args[1],"failure.txt"),ex.ToString());Environment.ExitCode=1;}
+   return;
+  }
+  bool station=args.Length==1&&args[0]==PrintStationShortcut.Argument;
+  if((station||args.Length==0)&&(Control.ModifierKeys&Keys.Shift)==0&&
+     UpdateActivation.TryStartupRedirect(station?PrintStationShortcut.Argument:null))return;
+  if(station){
+   using var host=new MainForm(StartupStore.DefaultPath,true);
+   using var window=host.CreatePrintStationWindow();
+   Application.Run(window);
+  }else Application.Run(new MainForm());
+ }
  static void Assert(bool val,string what){if(!val)throw new Exception("Test zlyhal: "+what);}
  static void Reject(Action a,string what){bool rejected=false;try{a();}catch{rejected=true;}Assert(rejected,what);}
  static void SelfTest(string folder){Directory.CreateDirectory(folder);Assert(Engine.Normalize("400638133393",13)=="4006381333931","EAN13 checksum");Assert(Engine.Normalize("9638507",8)=="96385074","EAN8 checksum");Assert(Engine.Normalize("000000000000",13)=="0000000000000","leading zeros");Reject(delegate{Engine.Normalize("4006381333932",13);},"wrong checksum");Reject(delegate{Engine.Normalize("123A567",8);},"letters");Reject(delegate{Engine.Normalize("１２３４５６７",8);},"unicode digits");Assert(Engine.Bits("4006381333931",13).Length==95,"95 modules");Assert(Engine.Bits("96385074",8).Length==67,"67 modules");var s=LabelSettings.Default();Assert(Engine.Normalize(s.Ean,13)==s.Ean,"default valid");

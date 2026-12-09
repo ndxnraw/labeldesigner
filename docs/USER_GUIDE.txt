@@ -672,6 +672,16 @@ pri spustení pôvodného EXE alebo použite --no-update-redirect. Ďalšie info
 
 scripts/build.cmd zostaví aplikáciu bez nových závislostí.
 scripts/test.cmd spustí dostupné regresné testy.
+TLAČOVÉ PRACOVISKO
+V editore otvorte Projekt → Nastavenie tlačového pracoviska… a pripnite
+šablónu z knižnice s uloženým profilom média. Voľba Vytvoriť skratku…
+uloží odkaz napríklad na pracovnú plochu Windows. Tlačidlom Použiť uložte výber.
+Zo skratky alebo cez Projekt → Tlačové pracovisko vyberte šablónu a stlačte Enter.
+Vo vyplnení použite výber z katalógu podľa kódu alebo názvu, doplňte údaje
+a zadajte počet etikiet. Skontrolujte náhľad a profil média a potvrďte tlač.
+Zadané hodnoty platia len pre tlačovú úlohu. Šablóna zostáva iba na čítanie.
+Pracovisko vrátane katalógu funguje bez internetu.
+
 Funkcie a manuálna kontrola: FEATURES.md v balíku alebo docs/FEATURES.md v repozitári.
 
 PRÍSTUPNOSŤ ROZHRANIA
