@@ -375,6 +375,12 @@ and launch arguments. `Revision310Tests` checks pin setup and media identities.
 preview, and the final number of labels with the pinned media. The test stops at
 the print dialog and compares the saved template with its original contents.
 
+For native colors, `WorkspaceUiTests` checks the palette, undo, project and
+template persistence. `OutputTests` checks RGB values in PDF, SVG and the
+Windows Microsoft Print to PDF driver. `BarcodeZebraTests` compares the raw
+ZPL dots with the monochrome preview and checks code readability after the
+conversion. `PrintPreviewTests` checks switching between Windows and Zebra.
+
 ## Preview performance comparison
 
 `scripts/measure-preview.ps1 -Results build/preview-modern` runs the optional

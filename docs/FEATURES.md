@@ -29,6 +29,11 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Farby v editore.** Farbu textu nastavíte vo vlastnostiach prvku. Pri úprave
+  čiary alebo obdĺžnika môžete zvoliť farbu čiary, obrysu a výplne podľa tvaru.
+  **Projekt → Paleta farieb šablóny…** uloží do projektu až 32 farieb na ďalšie
+  použitie. Farebný výstup používa tlač cez Windows, PDF aj SVG. Pri priamej
+  tlači Zebra sa v náhľade zobrazia čiernobiele body ako vo výstupe ZPL.
 - **Tlačové pracovisko** sa otvára z ponuky **Projekt → Tlačové pracovisko**
   alebo skratkou Windows s argumentom `--print-station`. V ponuke **Projekt →
   Nastavenie tlačového pracoviska…** vyberte uložené šablóny a ku každej pripnite

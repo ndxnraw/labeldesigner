@@ -17,7 +17,12 @@ internal sealed class PreviewSessionCache:IDisposable {
  internal void StoreImage(string key,Image source){
   lock(gate){if(disposed)return;}Image copy=null;
   try{
-   long size=source is Metafile?((Metafile)source).GetMetafileHeader().MetafileSize:(long)source.Width*source.Height*4;if(size<=0||size>MaxImageBytes)return;
+   long size=source switch{
+    Metafile vector=>vector.GetMetafileHeader().MetafileSize,
+    Bitmap{PixelFormat:PixelFormat.Format1bppIndexed}=>((source.Width+31L)/32)*4*source.Height,
+    _=>(long)source.Width*source.Height*4
+   };
+   if(size<=0||size>MaxImageBytes)return;
    copy=cloneImage(source);lock(gate){if(disposed)return;int i=images.FindIndex(a=>a.Key==key);if(i>=0)RemoveImage(i);while(images.Count>=MaxImages||bytes+size>MaxImageBytes)RemoveImage(0);images.Add(new Artwork{Key=key,Image=copy,Bytes=size});bytes+=size;copy=null;}
   }catch(Exception error){if(!ResourceFailure(error))throw;/* Reuse is optional; keep the rendered source usable. */}
   finally{if(copy!=null)copy.Dispose();}

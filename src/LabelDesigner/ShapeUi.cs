@@ -12,7 +12,7 @@ namespace EanEtikety {
     Shape = new ShapeContent { IsLine = line }
    };
    line = shape.Shape.IsLine;
-   using (var dialog = FeatureForm(line ? "Čiara" : "Obdĺžnik", 470, 550)) {
+   using (var dialog = FeatureForm(line ? "Čiara" : "Obdĺžnik", 500, line ? 565 : 680)) {
     var fields = FeatureStack(dialog);
     decimal factor = (decimal)unitFactor;
     int decimals = unitFactor == 10 ? 3 : 2;
@@ -26,19 +26,38 @@ namespace EanEtikety {
     height.Name = "shapeHeight";
     NumericUpDown stroke = null;
     ComboBox fill = null;
+    TextBox fillColor = null;
     if (!line) {
      stroke = dimensions("Hrúbka obrysu", shape.Shape.Stroke, 0); stroke.Name = "shapeStroke";
-     fill = Choice(fields, "Výplň tvaru", new[]{"Priehľadná","Čierna","Biela"}, (int)shape.Shape.Fill);
+    }
+    var strokeColor=ArtworkColorField(fields,line?"Farba čiary":"Farba obrysu","shapeStrokeColorHex",
+     shape.Shape.StrokeColorHex??"#000000");
+    if(!line){
+     fill = Choice(fields, "Výplň tvaru", new[]{"Priehľadná","Čierna","Biela","Vlastná farba"},
+      shape.Shape.FillColorHex==null?(int)shape.Shape.Fill:3);
      fill.Name = "shapeFill";
+     var customFill=Stack();
+     customFill.Padding=Padding.Empty;
+     StackAdd(fields,customFill);
+     fillColor=ArtworkColorField(customFill,"Farba výplne","shapeFillColorHex",
+      shape.Shape.FillColorHex??(shape.Shape.Fill==ShapeFill.White?"#FFFFFF":"#000000"));
+     fill.SelectedIndexChanged+=delegate{customFill.Visible=fill.SelectedIndex==3;};
+     customFill.Visible=fill.SelectedIndex==3;
     }
     AddAccept(dialog, fields, delegate {
      shape.X = (double)(x.Value*factor);
      shape.Y = (double)(y.Value*factor);
      shape.Width = (double)(width.Value*factor);
      shape.Height = (double)(height.Value*factor);
+     shape.Shape.StrokeColorHex=ArtworkColorValue(strokeColor);
      if (!line) {
       shape.Shape.Stroke = (double)(stroke.Value*factor);
-      shape.Shape.Fill = (ShapeFill)fill.SelectedIndex;
+      shape.Shape.FillColorHex=null;
+      if(fill.SelectedIndex==3){
+       var selected=ArtworkColorValue(fillColor);
+       shape.Shape.Fill=selected=="#FFFFFF"?ShapeFill.White:ShapeFill.Black;
+       if(selected!="#FFFFFF")shape.Shape.FillColorHex=selected;
+      }else shape.Shape.Fill=(ShapeFill)fill.SelectedIndex;
       if (shape.Shape.Stroke == 0 && shape.Shape.Fill == ShapeFill.Transparent)
        throw new InvalidOperationException(Loc.T("Neplatný obrys alebo výplň tvaru."));
      }

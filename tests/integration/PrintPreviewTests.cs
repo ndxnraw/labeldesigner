@@ -17,6 +17,38 @@ class PrintPreviewTests {
   f.Close();Check((int)cache.GetType().GetProperty("ImageCount").GetValue(cache,null)==0,"closing window disposes all cached artwork");
  }}
  static void FreshSubmit(){using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){Wait(p,()=>p.RefreshPreview());Check(p.LastPreviewPerformance.ArtworkCacheHit,"submit fixture has warmed artwork");var report=F<PreflightReport>(p,"currentReport");Set(p,"approvedFingerprint",report.Fingerprint);var original=F<Func<PageSettings,PrinterPageGeometry>>(p,"geometryReader");int reads=0;Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{reads++;var g=original(page);return new PrinterPageGeometry(g.Bounds,g.PrintableArea,g.HardMarginX+1,g.HardMarginY,g.Landscape);}));int builds=p.PreviewBuilds;Call(p,"StartRequest",false,true,null);Pump(()=>!F<bool>(p,"busy"));Check(reads==1&&p.PreviewBuilds==builds,"submit refreshes driver facts rather than trusting cached preview");Check(F<PreflightReport>(p,"currentReport").Fingerprint!=report.Fingerprint&&F<Label>(p,"info").Text.Contains("znova"),"changed hard margin invalidates approval before any print job");f.Close();}}
+ static void ZebraModes(){
+  using var panel=new PrintPanel(LabelSettings.Default());
+  var geometry=new PrinterPageGeometry(new Rectangle(0,0,237,178),new RectangleF(10,0,227,178),4,6,false);
+  Set(panel,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(_=>geometry));
+  using var form=Host(panel);
+  var canvas=F<PrintCanvas>(panel,"preview");
+  var caption=F<Label>(panel,"zebraPreviewCaption");
+  var toggle=F<CheckBox>(panel,"zebraZpl");
+  var dpi=F<NumericUpDown>(panel,"zebraDpi");
+  var cache=F<object>(panel,"previewCache");
+  var bytes=cache.GetType().GetProperty("ImageBytes");
+  long vectorBytes=(long)bytes.GetValue(cache);
+  Check(!caption.Visible&&F<Image>(canvas,"image") is System.Drawing.Imaging.Metafile,"Windows uses the original vector preview");
+  Wait(panel,()=>{toggle.Checked=true;dpi.Value=203.2m;});
+  var image=F<Image>(canvas,"image");
+  Check(caption.Visible&&caption.Text==Loc.T("Čiernobiely náhľad Zebra (ZPL)")&&
+   image.PixelFormat==System.Drawing.Imaging.PixelFormat.Format1bppIndexed&&image.Width==482&&image.Height==362,
+   "Zebra print mode clearly displays a binary image at its selected output resolution");
+  Check(Math.Abs(canvas.Paper.Width-482*25.4/203.2)<.01&&Math.Abs(canvas.Paper.Height-362*25.4/203.2)<.01,
+   "Zebra preview uses the same rounded physical page size as RAW transport");
+  Check((long)bytes.GetValue(cache)-vectorBytes==64L*362,"the cache charges the aligned 1-bit row size");
+  Wait(panel,panel.RefreshPreview);
+  Check(panel.LastPreviewPerformance.ArtworkCacheHit&&F<Image>(canvas,"image").PixelFormat==System.Drawing.Imaging.PixelFormat.Format1bppIndexed,
+   "Zebra preview cache reuses a true monochrome copy");
+  Wait(panel,()=>dpi.Value=300);
+  Check(!panel.LastPreviewPerformance.ArtworkCacheHit&&F<Image>(canvas,"image").Width==711,"changing Zebra DPI rerenders the output dots");
+  Wait(panel,()=>F<CheckBox>(panel,"ignoreDriverMargins").Checked=true);
+  Check(!panel.LastPreviewPerformance.ArtworkCacheHit,"Zebra preview cache distinguishes printed clipping");
+  Wait(panel,()=>toggle.Checked=false);
+  Check(!caption.Visible&&F<Image>(canvas,"image") is System.Drawing.Imaging.Metafile,"switching back restores the Windows vector preview");
+  form.Close();
+ }
  static void OwnedPlans(){var label=LabelSettings.Default();label.Variables.Add(new VariableField{Name="serial",Start=1,Digits=3});label.Ean="{serial}";label.Kind=128;using(var p=new PrintPanel(label))using(var f=Host(p)){Wait(p,()=>p.RefreshPreview());Check(p.LastPreviewPerformance.ArtworkCacheHit,"prepared variable job can reuse frozen artwork");Set(p,"jobClock",(Func<DateTime>)(()=>new DateTime(2030,1,1)));Wait(p,()=>Call(p,"RefreshJobVariables"));Check(!p.LastPreviewPerformance.ArtworkCacheHit&&p.LastPreviewPerformance.RenderedPages==1,"recalculation invalidates previous plan artwork");f.Close();}
   var plain=LabelSettings.Default();var plan=OutputPlan.Create(plain);using(var p=new PrintPanel(plain,plan))using(var f=Host(p)){using(var previous=(Image)F<Image>(F<PrintCanvas>(p,"preview"),"image").Clone()){plan.Placements[0].Label.Texts[0].Text="B";Wait(p,()=>p.RefreshPreview());Check(!p.LastPreviewPerformance.ArtworkCacheHit&&!ImagesEqual(previous,F<Image>(F<PrintCanvas>(p,"preview"),"image")),"externally mutable plans always render current data");}f.Close();}
  }
@@ -67,5 +99,5 @@ class PrintPreviewTests {
  static void Responsiveness(){using(var entered=new System.Threading.ManualResetEvent(false))using(var release=new System.Threading.ManualResetEvent(false))using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){
   int uiThread=System.Threading.Thread.CurrentThread.ManagedThreadId,driverThread=uiThread;var reader=F<Func<PageSettings,PrinterPageGeometry>>(p,"geometryReader");Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{driverThread=System.Threading.Thread.CurrentThread.ManagedThreadId;entered.Set();if(!release.WaitOne(5000))throw new Exception("driver fixture release timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));Check(driverThread!=uiThread,"native geometry reader runs away from UI thread");int beats=0;using(var timer=new Timer{Interval=15}){timer.Tick+=delegate{beats++;};timer.Start();var s=Stopwatch.StartNew();F<NumericUpDown>(p,"offsetX").Value=1;while(beats<2&&s.ElapsedMilliseconds<1000){Application.DoEvents();System.Threading.Thread.Sleep(1);}Check(beats>=2,"UI heartbeat continues while driver is blocked");timer.Stop();}Set(p,"geometryReader",reader);int builds=p.PreviewBuilds;release.Set();Pump(()=>p.PreviewBuilds>builds);Check(F<NumericUpDown>(p,"offsetX").Value==1&&F<PrintDiagnostics>(p,"printDiagnostics").X==1,"obsolete result cannot overwrite newer correction");entered.Reset();release.Reset();Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{entered.Set();if(!release.WaitOne(5000))throw new Exception("close fixture timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));var cache=F<object>(p,"previewCache");int delivered=p.PreviewBuilds;f.Close();using(var finished=new System.Threading.ManualResetEvent(false)){var worker=typeof(PrintPanel).Assembly.GetType("EanEtikety.PrintWorker",true);worker.GetMethod("Queue",BindingFlags.Public|BindingFlags.Static).Invoke(null,new object[]{new object(),(Action)(()=>finished.Set())});release.Set();Pump(()=>finished.WaitOne(0));}Check(p.PreviewBuilds==delivered&&(int)cache.GetType().GetProperty("ImageCount").GetValue(cache,null)==0,"closing during driver work rejects late delivery and frees cached resources");
  }}
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview reuse, invalidation, routed media, fresh submit, exact raster, heartbeat and resource ownership checks; no physical print");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ZebraModes();RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview reuse, invalidation, routed media, fresh submit, exact raster, heartbeat and resource ownership checks; no physical print");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

@@ -44,9 +44,8 @@ namespace EanEtikety {
    var origin = new PointF(page.HardMarginX * .254f, page.HardMarginY * .254f);
    if (zebra.Enabled) {
     // Match the actual integer output bitmap used by the Zebra transport.
-    paper = new RectangleF(0, 0,
-     (float)(Math.Max(1, Math.Round(page.Bounds.Width * x / 100)) * 25.4 / x),
-     (float)(Math.Max(1, Math.Round(page.Bounds.Height * y / 100)) * 25.4 / y));
+    var dots = ZebraPrint.RasterSize(page, zebra);
+    paper = new RectangleF(0, 0, (float)(dots.Width * 25.4 / x), (float)(dots.Height * 25.4 / y));
     origin = PointF.Empty;
    }
    return new BarcodePrintGeometry {

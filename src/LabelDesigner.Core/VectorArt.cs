@@ -50,7 +50,7 @@ public static class VectorArt {
  public static FontFamily Family(string name){try{return new FontFamily(string.IsNullOrWhiteSpace(name)?"Arial":name);}catch{return new FontFamily("Arial");}}
  public static FontStyle Style(FontFamily family,bool bold){var desired=bold?FontStyle.Bold:FontStyle.Regular;if(family.IsStyleAvailable(desired))return desired;foreach(var fallback in new[]{FontStyle.Regular,FontStyle.Bold,FontStyle.Italic,FontStyle.Bold|FontStyle.Italic})if(family.IsStyleAvailable(fallback))return fallback;return FontStyle.Regular;}
  static RectangleF Rect(double x,double y,double w,double h){return new RectangleF((float)x,(float)y,(float)w,(float)h);}
- static void Text(VectorScene scene,string text,string family,double size,bool bold,bool center,RectangleF bounds,bool nowrap,int element=-1){if(string.IsNullOrEmpty(text))return;var path=new GraphicsPath();try{using(var ff=Family(family))using(var fmt=new StringFormat(StringFormat.GenericTypographic)){fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;fmt.Trimming=StringTrimming.None;if(nowrap)fmt.FormatFlags|=StringFormatFlags.NoWrap;path.AddString(text,ff,(int)Style(ff,bold),(float)(size*25.4/72),bounds,fmt);}scene.Shapes.Add(new ArtShape{Path=path,Clip=bounds,Element=element});}catch{path.Dispose();throw;}}
+ static void Text(VectorScene scene,string text,string family,double size,bool bold,bool center,RectangleF bounds,bool nowrap,int element=-1,Color? color=null){if(string.IsNullOrEmpty(text))return;var path=new GraphicsPath();try{using(var ff=Family(family))using(var fmt=new StringFormat(StringFormat.GenericTypographic)){fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;fmt.Trimming=StringTrimming.None;if(nowrap)fmt.FormatFlags|=StringFormatFlags.NoWrap;path.AddString(text,ff,(int)Style(ff,bold),(float)(size*25.4/72),bounds,fmt);}scene.Shapes.Add(new ArtShape{Path=path,Clip=bounds,Element=element,Fill=color??Color.Black});}catch{path.Dispose();throw;}}
  public static VectorScene Build(LabelSettings s){return Build(s,false);}
  internal static void LinearOrigin(LabelSettings s,int module,int total,out int x,out int y,out int height,out int bearer){
   double pixels=s.Dpi/25.4;
@@ -63,9 +63,10 @@ public static class VectorArt {
   for(int i=0;i<s.Texts.Count;i++){
    WorkContext.Check();
    var t=NamedTextStyle.EffectiveText(s,i);var box=Rect(t.X,t.Y,t.Width,t.Height);
+   var color=LabelColors.Resolve(t.ColorHex,Color.Black);
    if(t.MinimumFitSize>0||t.Styles.Count>0){
-    if(!string.IsNullOrWhiteSpace(t.Text))scene.Shapes.Add(new ArtShape{Path=FixedTextLayout.Build(t,out _,out _),Clip=box,Element=i});
-   }else Text(scene,t.Text,t.FontName,t.Size,t.Bold,t.Center,box,false,i);
+    if(!string.IsNullOrWhiteSpace(t.Text))scene.Shapes.Add(new ArtShape{Path=FixedTextLayout.Build(t,out _,out _),Clip=box,Element=i,Fill=color});
+   }else Text(scene,t.Text,t.FontName,t.Size,t.Bold,t.Center,box,false,i,color);
   }
   if(!s.HideBarcode){double k=s.Dpi/25.4;int m=Engine.Module(s),total=Engine.Modules(s),quiet=Engine.Quiet(s.Kind);string bits=Engine.CodeBits(s),value=Engine.Caption(s);
   int x,y,h,bearer;LinearOrigin(s,m,total,out x,out y,out h,out bearer);

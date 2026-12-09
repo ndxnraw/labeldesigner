@@ -1607,3 +1607,19 @@ Vyberte súbor skratky Windows (.lnk).	Choose a Windows shortcut file (.lnk).	Vy
 Spustiteľný súbor aplikácie sa nepodarilo nájsť.	Could not find the application executable.	Spustitelný soubor aplikace se nepodařilo najít.	Az alkalmazás futtatható fájlja nem található.
 Späť na náhľad	Back to preview	Zpět na náhled	Vissza az előnézethez
 Pripnutie šablóny sa zmenilo. Vyberte ju znova.	The template pin changed. Select the template again.	Připnutí šablony se změnilo. Vyberte ji znovu.	A sablon rögzítése megváltozott. Válassza ki újra.
+Paleta farieb šablóny…	Template color palette…	Paleta barev šablony…	Sablon színpalettája…
+Farby z palety šablóny	Template palette colors	Barvy z palety šablony	A sablon palettájának színei
+Farba textu	Text color	Barva textu	Szövegszín
+Farba textu…	Text color…	Barva textu…	Szövegszín…
+Farba čiary	Line color	Barva čáry	Vonal színe
+Farba obrysu	Outline color	Barva obrysu	Körvonal színe
+Farba výplne	Fill color	Barva výplně	Kitöltés színe
+Vlastná farba	Custom color	Vlastní barva	Egyéni szín
+Farba (#RRGGBB)	Color (#RRGGBB)	Barva (#RRGGBB)	Szín (#RRGGBB)
+Vybrať farbu…	Choose color…	Vybrat barvu…	Szín kiválasztása…
+Pridať farbu	Add color	Přidat barvu	Szín hozzáadása
+Odstrániť farbu z palety	Remove color from palette	Odebrat barvu z palety	Szín eltávolítása a palettáról
+Farby v palete {0}/{1}	Palette colors {0}/{1}	Barvy v paletě {0}/{1}	Színek a palettán {0}/{1}
+Farba musí mať formát #RRGGBB.	Enter a color as #RRGGBB.	Barva musí mít formát #RRGGBB.	A szín formátuma #RRGGBB legyen.
+Neplatná paleta farieb.	Invalid color palette.	Neplatná paleta barev.	Érvénytelen színpaletta.
+Čiernobiely náhľad Zebra (ZPL)	Black-and-white Zebra preview (ZPL)	Černobílý náhled Zebra (ZPL)	Fekete-fehér Zebra előnézet (ZPL)

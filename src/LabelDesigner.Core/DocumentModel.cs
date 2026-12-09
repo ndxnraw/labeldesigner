@@ -9,6 +9,7 @@ public class TextItem {
  public double Rotation {get;set;}
  public string Text {get;set;}
  public string FontName {get;set;}
+ public string ColorHex {get;set;}
  public double X {get;set;} public double Y {get;set;}
  public double Width {get;set;} public double Height {get;set;}
  public double Size {get;set;} public bool Bold {get;set;} public bool Center {get;set;}
@@ -21,6 +22,8 @@ public class LabelSettings {
  public EditorReference EditorReference;
  public LabelSafetyZones Safety;
  public LabelCutContour CutContour;
+ public List<string> Palette=new();
+ public bool ShouldSerializePalette()=>Palette?.Count>0;
  public List<VerticalStack> VerticalStacks=new();
  public bool ShouldSerializeVerticalStacks()=>VerticalStacks?.Count>0;
  internal List<LabelIssue> StackIssues;

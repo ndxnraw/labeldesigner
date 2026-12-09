@@ -34,6 +34,7 @@ namespace EanEtikety {
     new("print-station-setup",PrintStationSetupTitle,project,HeaderIcon.Settings,ConfigurePrintStation,WorkspaceReady),
     new("catalogs",SharedCatalogLibraryTitle,project,HeaderIcon.Library,ShowSharedCatalogLibrary,WorkspaceReady),
     new("text-styles",TextStylesTitle,project,HeaderIcon.AddText,ManageNamedTextStyles),
+    new("artwork-palette",ArtworkPaletteTitle,project,HeaderIcon.Image,ManageArtworkPalette),
     new("label-languages","Jazyky etikety…",project,HeaderIcon.Data,EditLabelLanguages),
     new("add-text","Pridať text",insert,HeaderIcon.AddText,AddText,()=>grid.Rows.Count<50),
     new("add-image","Vložiť obrázok",insert,HeaderIcon.Image,AddImage,()=>symbols.Count<20),

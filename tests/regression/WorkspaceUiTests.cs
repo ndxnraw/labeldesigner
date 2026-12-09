@@ -90,6 +90,83 @@ class WorkspaceUiTests {
   WithDialogs(main,()=>Call(main,"Export",format));
   Check(File.Exists(path),format+" export was saved");
  }
+ static void ArtworkColors(){
+  using var main=CreateEditor(Path.Combine(dir,"colors-prefs.xml"));
+  main.Show();
+  var template=new LabelSettings{Width=68,Height=46,HideBarcode=true};
+  template.Texts.Add(new TextItem{Text="Label",X=3,Y=6,Width=40,Height=10,Size=14});
+  Call(main,"Apply",template);
+  var canvas=Field<PreviewPanel>(main,"preview");
+  canvas.SelectElement(0);
+  var edit=(Button)main.Controls.Find("editTextArtworkColor",true).Single();
+  Check(edit.Visible&&edit.Enabled,"text color is offered in the inspector");
+  WithDialogs(main,()=>Call(main,"ManageArtworkPalette"),window=>{
+   var input=(TextBox)window.Controls.Find("paletteColorHex",true).Single();
+   var add=(Button)window.Controls.Find("addPaletteSwatch",true).Single();
+   input.Text="#FFAA2200";
+   Check((input.MaxLength==0||input.MaxLength>=input.Text.Length)&&!add.Enabled,
+    "alpha-form HEX can be entered whole and is rejected without becoming a different RGB color");
+   input.Text="#aa2200";
+   add.PerformClick();
+   input.Text="#AA2200";
+   add.PerformClick();
+   var swatches=(ListBox)window.Controls.Find("paletteSwatches",true).Single();
+   Check(swatches.Items.Count==1&&Convert.ToString(swatches.Items[0])=="#AA2200","palette normalizes hex and deduplicates entries");
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  Check(ActiveLabel(main).Palette.SequenceEqual(new[]{"#AA2200"}),"accepted palette belongs to the project");
+  WithDialogs(main,()=>edit.PerformClick(),window=>{
+   var palette=(ComboBox)window.Controls.Find("textColorHexPalette",true).Single();
+   palette.SelectedIndex=0;
+   Check(window.Controls.Find("textColorHex",true).Single().Text=="#AA2200","text color picks a stored swatch");
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  Check(ActiveLabel(main).Texts[0].ColorHex=="#AA2200","text color is stored");
+  Call(main,"StepHistory",false);
+  Check(ActiveLabel(main).Texts[0].ColorHex==null&&ActiveLabel(main).Palette.Count==1,"undo restores original text color");
+  Call(main,"StepHistory",true);
+  Check(ActiveLabel(main).Texts[0].ColorHex=="#AA2200","redo restores text color");
+  WithDialogs(main,()=>Call(main,"EditShape",-2,false),window=>{
+   var fill=(ComboBox)window.Controls.Find("shapeFill",true).Single();
+   fill.SelectedIndex=3;
+   window.Controls.Find("shapeFillColorHex",true).Single().Text="#ffe066";
+   window.Controls.Find("shapeStrokeColorHex",true).Single().Text="#2255AA";
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  var settings=ActiveLabel(main);
+  Check(settings.Symbols.Count==1&&settings.Symbols[0].Shape.StrokeColorHex=="#2255AA"&&
+   settings.Symbols[0].Shape.FillColorHex=="#FFE066","rectangle stores separate border and fill");
+  Check(new[]{"#AA2200","#2255AA","#FFE066"}.All(color=>canvas.Scene.Shapes.Any(shape=>LabelColors.Hex(shape.Fill)==color)),
+   "the editor canvas receives all three resolved native colors");
+  string project=Path.Combine(dir,"colors.ean.xml");
+  Engine.Save(project,settings);
+  using var reopened=CreateEditor(Path.Combine(dir,"colors-reopened.xml"));
+  Call(reopened,"Apply",Engine.Load(project));
+  var read=ActiveLabel(reopened);
+  Check(read.Palette.SequenceEqual(settings.Palette)&&read.Texts[0].ColorHex=="#AA2200"&&
+   read.Symbols[0].Shape.FillColorHex=="#FFE066","opening a saved label retains the palette and artwork colors");
+  WithDialogs(main,()=>Check((bool)Call(main,"SaveLibraryTemplate",main,(Action)(()=>{}),settings),"store colored template"),window=>{
+   window.Controls.Find("libraryTemplateName",true).Single().Text="Color template";
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  var stored=Engine.Load(Path.Combine(Field<WorkspaceStore>(main,"workspace").TemplatesPath,"Color template.ean.xml"));
+  Check(stored.Palette.SequenceEqual(settings.Palette)&&stored.Symbols[0].Shape.StrokeColorHex=="#2255AA",
+   "saving into the template library retains the palette and colors");
+  WithDialogs(main,()=>Call(main,"ManageArtworkPalette"),window=>{
+   ((ListBox)window.Controls.Find("paletteSwatches",true).Single()).SelectedIndex=0;
+   ((Button)window.Controls.Find("removePaletteSwatch",true).Single()).PerformClick();
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  Check(ActiveLabel(main).Palette.Count==0&&ActiveLabel(main).Texts[0].ColorHex=="#AA2200",
+   "removing a swatch preserves the artwork that uses its color");
+  Call(main,"Apply",settings);
+  main.Close();
+ }
  static void PrintStation(){
   string preferences=Path.Combine(dir,"station-prefs.xml");
   using var store=new WorkspaceStore(preferences);
@@ -509,7 +586,7 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }
