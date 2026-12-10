@@ -707,7 +707,79 @@ class WorkspaceUiTests {
    Check(step==3,"font preview and its confirmation were exercised");
   }
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ static void CompactSheetSettings(){
+  using var main=CreateEditor(Path.Combine(dir,"compact-sheet-prefs.xml"));main.Show();
+  var template=LabelSettings.Default();template.PageWidth=210;template.PageHeight=297;template.UsePaper=true;
+  template.Layout.Columns=3;template.Layout.Rows=4;template.Layout.Count=6;template.Layout.FirstSlot=2;
+  Call(main,"Apply",template);Call(main,"ResetHistory",true);
+  Examine(10.5f,false);
+  Examine(21,true);
+  var saved=ActiveLabel(main);
+  Check(saved.Layout.Enabled&&saved.Layout.Count==6&&saved.Layout.FirstSlot==2&&saved.Layout.Right==13&&
+   saved.PageWidth==210&&saved.PageHeight==297,"Enter applies the same sheet fields and geometry");
+  main.Hide();
+
+  void Examine(float fontSize,bool apply){
+   main.Font=UiFonts.Get(fontSize);
+   bool seen=false;Exception error=null;
+   using var timer=new Timer{Interval=45};
+   timer.Tick+=delegate{
+    var window=Application.OpenForms.Cast<Form>().FirstOrDefault(item=>item!=main&&item.Text==Loc.T("Samolepiace hárky"));
+    if(window==null)return;
+    timer.Stop();seen=true;
+    try{
+     window.Location=new Point(-20000,-20000);
+     if(apply)window.Size=window.MinimumSize;
+     else window.ClientSize=new Size(580,495);
+     window.Font=UiFonts.Get(fontSize);
+     Application.DoEvents();
+     T ControlNamed<T>(string name) where T:Control =>window.Controls.Find(name,true).SingleOrDefault() as T;
+     var viewport=ControlNamed<Panel>("sheetSettingsViewport");
+     Check(viewport!=null,"sheet settings has one scrollable content area");
+     var enabled=ControlNamed<CheckBox>("enableSheetGrid");
+     var width=ControlNamed<NumericUpDown>("sheetWidth");var height=ControlNamed<NumericUpDown>("sheetHeight");
+     var grid=ControlNamed<TableLayoutPanel>("sheetGridSettings");
+     var right=ControlNamed<NumericUpDown>("sheetRight");
+     if(apply){
+      using var image=new Bitmap(window.Width,window.Height);
+      window.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));image.Save(Path.Combine(dir,"sheet-compact-collapsed-200.png"));
+     }
+     Check(width.Visible&&height.Visible&&!grid.Visible&&!right.CanSelect&&!viewport.VerticalScroll.Visible,
+      "single-label mode keeps paper dimensions and removes grid scrolling and hidden tab stops: "+
+      "font="+fontSize+", fields="+width.Visible+"/"+height.Visible+", grid="+grid.Visible+", hidden select="+right.CanSelect+
+      ", viewport="+viewport.ClientSize+"/"+viewport.DisplayRectangle+", scroll="+viewport.VerticalScroll.Visible);
+     Check(width.Top==height.Top&&width.Left<height.Left,"paper width and height are side by side");
+     Check(Math.Abs(window.Font.SizeInPoints-fontSize)<.1f,"sheet fixture uses the requested text size: "+
+      window.Font.SizeInPoints+" expected "+fontSize+" (editor "+main.Font.SizeInPoints+")");
+     width.Select();
+     Check(window.ActiveControl==width&&(bool)Call(width,"ProcessDialogKey",Keys.Tab)&&window.ActiveControl==height,
+      "Tab follows the paired paper fields");
+     enabled.Checked=true;Application.DoEvents();
+     Check(grid.Visible&&!viewport.HorizontalScroll.Visible,"active grid wraps inside the viewport");
+     if(!apply)Check(!viewport.VerticalScroll.Visible,"normal complete layout fits at its default size: "+
+      viewport.ClientSize+" / "+viewport.DisplayRectangle+" / "+grid.Bounds);
+     else Check(viewport.VerticalScroll.Visible,"minimal window scrolls only when the expanded fields overflow");
+     var commit=(Control)window.AcceptButton;var cancel=(Control)window.CancelButton;
+     bool InWindow(Control control)=>window.RectangleToScreen(window.ClientRectangle).Contains(control.RectangleToScreen(control.ClientRectangle));
+     Check(InWindow(commit)&&InWindow(cancel)&&!viewport.Contains(commit)&&!viewport.Contains(cancel),"sheet actions stay visible outside the content scroll area");
+     right.Value=13;
+     enabled.Checked=false;Application.DoEvents();
+     enabled.Checked=true;Application.DoEvents();
+     Check(right.Value==13,"hidden multi-label fields retain values after toggling the grid");
+     if(apply){
+      using var image=new Bitmap(window.Width,window.Height);
+      window.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));image.Save(Path.Combine(dir,"sheet-compact-200.png"));
+     }
+     Check((bool)Call(window,"ProcessDialogKey",apply?Keys.Enter:Keys.Escape),"default sheet action is available from the keyboard");
+    }catch(Exception ex){error=ex;window.DialogResult=DialogResult.Cancel;}
+   };
+   timer.Start();Call(main,"EditSheet");timer.Stop();
+   if(error!=null)throw error;
+   Check(seen,"sheet dialog opened for the layout test");
+   if(!apply)Check(!ActiveLabel(main).Layout.Enabled&&ActiveLabel(main).Layout.Right==10,"Escape discards the edited sheet values");
+  }
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

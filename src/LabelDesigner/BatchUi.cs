@@ -2,12 +2,70 @@ using System;using System.IO;using System.Collections.Generic;using System.Drawi
 namespace EanEtikety {
 public class VariableTypeChoice {public string Key{get;set;}public string Name{get;set;}}
 public partial class MainForm {
- void EditSheet(){using(var f=FeatureForm("Samolepiace hárky",480,720)){var p=FeatureStack(f);var s=Read();var l=s.Layout;
-  var enabled=Check(p,"Viac etikiet na hárku",l.Enabled);var width=Number(p,"Šírka papiera (mm)",(decimal)s.PageWidth,10,500,2);var height=Number(p,"Výška papiera (mm)",(decimal)s.PageHeight,10,500,2);
-  var cols=Number(p,"Stĺpce",l.Columns,1,100,0);var rows=Number(p,"Riadky",l.Rows,1,100,0);var first=Number(p,"Prvá voľná pozícia (od 1)",l.FirstSlot+1,1,10000,0);var count=Number(p,"Počet etikiet",l.Count,1,10000,0);
-  var left=Number(p,"Ľavý okraj (mm)",(decimal)l.Left,0,1000,2);var top=Number(p,"Horný okraj (mm)",(decimal)l.Top,0,1000,2);var right=Number(p,"Pravý okraj (mm)",(decimal)l.Right,0,1000,2);var bottom=Number(p,"Dolný okraj (mm)",(decimal)l.Bottom,0,1000,2);var gx=Number(p,"Vodorovná medzera (mm)",(decimal)l.HorizontalGap,0,1000,2);var gy=Number(p,"Zvislá medzera (mm)",(decimal)l.VerticalGap,0,1000,2);
-  AddAccept(f,p,delegate{l.Enabled=enabled.Checked;l.Columns=(int)cols.Value;l.Rows=(int)rows.Value;l.FirstSlot=(int)first.Value-1;l.Count=(int)count.Value;l.Left=(double)left.Value;l.Top=(double)top.Value;l.Right=(double)right.Value;l.Bottom=(double)bottom.Value;l.HorizontalGap=(double)gx.Value;l.VerticalGap=(double)gy.Value;s.PageWidth=(double)width.Value;s.PageHeight=(double)height.Value;s.UsePaper=true;s.PaperPreset="Custom";OutputPlan.ValidateLayout(s);ChangeDocument(d=>{d.Layout=l;d.PageWidth=s.PageWidth;d.PageHeight=s.PageHeight;d.UsePaper=true;d.PaperPreset=s.PaperPreset;});});f.ShowDialog(this);
- }}
+ void EditSheet(){
+  using var window=FeatureForm("Samolepiace hárky",580,495);
+  window.MinimumSize=new Size(465,440);
+  var snapshot=Read();
+  var sheet=snapshot.Layout;
+  var root=ManagementLayout.Rows();window.Controls.Add(root);
+  var enabled=new CheckBox{Name="enableSheetGrid",Text=Loc.T("Viac etikiet na hárku"),Checked=sheet.Enabled,AutoSize=true};
+  ManagementLayout.AddRow(root,enabled);
+  var viewport=new Panel{Name="sheetSettingsViewport"};
+  ManagementLayout.AddRow(root,viewport,SizeType.Percent);
+  viewport.Margin=new Padding(0,0,0,4);
+  var content=ManagementLayout.ScrollRows(viewport);
+  content.Padding=new Padding(0,0,4,0);
+  var paper=ManagementLayout.PairedFields(1);
+  ManagementLayout.AddRow(content,paper);
+  var width=Field(paper,0,0,"Šírka (mm)","Width",(decimal)snapshot.PageWidth,10,500,2);
+  var height=Field(paper,0,1,"Výška (mm)","Height",(decimal)snapshot.PageHeight,10,500,2);
+  width.AccessibleName=Loc.T("Šírka papiera (mm)");
+  height.AccessibleName=Loc.T("Výška papiera (mm)");
+  var gridSettings=ManagementLayout.PairedFields(5);
+  gridSettings.Name="sheetGridSettings";
+  ManagementLayout.AddRow(content,gridSettings);
+  var columns=Field(gridSettings,0,0,"Stĺpce","Columns",sheet.Columns,1,100,0);
+  var rows=Field(gridSettings,0,1,"Riadky","Rows",sheet.Rows,1,100,0);
+  var first=Field(gridSettings,1,0,"Prvá voľná pozícia (od 1)","FirstSlot",sheet.FirstSlot+1,1,10000,0);
+  var count=Field(gridSettings,1,1,"Počet etikiet","Count",sheet.Count,1,10000,0);
+  var left=Field(gridSettings,2,0,"Ľavý okraj (mm)","Left",(decimal)sheet.Left,0,1000,2);
+  var right=Field(gridSettings,2,1,"Pravý okraj (mm)","Right",(decimal)sheet.Right,0,1000,2);
+  var top=Field(gridSettings,3,0,"Horný okraj (mm)","Top",(decimal)sheet.Top,0,1000,2);
+  var bottom=Field(gridSettings,3,1,"Dolný okraj (mm)","Bottom",(decimal)sheet.Bottom,0,1000,2);
+  var gapX=Field(gridSettings,4,0,"Vodorovná medzera (mm)","GapX",(decimal)sheet.HorizontalGap,0,1000,2);
+  var gapY=Field(gridSettings,4,1,"Zvislá medzera (mm)","GapY",(decimal)sheet.VerticalGap,0,1000,2);
+  gridSettings.Visible=enabled.Checked;
+  enabled.CheckedChanged+=delegate{gridSettings.Visible=enabled.Checked;};
+
+  var apply=Btn(Loc.T("Použiť"),delegate{
+   try{
+    sheet.Enabled=enabled.Checked;
+    sheet.Columns=(int)columns.Value;sheet.Rows=(int)rows.Value;sheet.FirstSlot=(int)first.Value-1;sheet.Count=(int)count.Value;
+    sheet.Left=(double)left.Value;sheet.Right=(double)right.Value;sheet.Top=(double)top.Value;sheet.Bottom=(double)bottom.Value;
+    sheet.HorizontalGap=(double)gapX.Value;sheet.VerticalGap=(double)gapY.Value;
+    snapshot.PageWidth=(double)width.Value;snapshot.PageHeight=(double)height.Value;
+    snapshot.UsePaper=true;snapshot.PaperPreset="Custom";
+    OutputPlan.ValidateLayout(snapshot);
+    ChangeDocument(label=>{
+     label.Layout=sheet;label.PageWidth=snapshot.PageWidth;label.PageHeight=snapshot.PageHeight;
+     label.UsePaper=true;label.PaperPreset="Custom";
+    });
+    window.DialogResult=DialogResult.OK;
+   }catch(Exception ex){UiMessageBox.Show(window,ex.Message,window.Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+  });
+  var cancel=Btn(Loc.T("Zrušiť"),()=>window.DialogResult=DialogResult.Cancel);
+  var actions=new UiMessageBox.ActionRow();
+  actions.AddAction(apply);actions.AddAction(cancel);ManagementLayout.AddRow(root,actions);
+  window.AcceptButton=apply;window.CancelButton=cancel;
+  ApplyColors(window);window.ShowDialog(this);
+
+  static NumericUpDown Field(TableLayoutPanel target,int row,int column,string caption,string key,decimal value,int min,int max,int decimals){
+   var control=new ClickWheelNumericUpDown{Name="sheet"+key,Minimum=min,Maximum=max,
+    DecimalPlaces=decimals,Value=Math.Clamp(value,min,max)};
+   ManagementLayout.AddPairedField(target,row,column,caption,control);
+   return control;
+  }
+ }
  void EditVariables(){using(var f=FeatureForm("Premenné polia",1050,520)){var table=new DataGridView{Dock=DockStyle.Fill,AutoGenerateColumns=false,AllowUserToAddRows=true,AllowUserToDeleteRows=true,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.AllCells};
   string[] names={"Názov","Typ (Number/Date/Fixed)","Začiatok","Krok","Číslice","Prefix","Suffix","Formát dátumu","Posun dní","Posun mesiacov","Pevný dátum","Dátum","Pevná hodnota"};for(int i=0;i<names.Length;i++){if(i==1){var types=new List<VariableTypeChoice>{new VariableTypeChoice{Key="Number",Name=Loc.T("Číslovanie")},new VariableTypeChoice{Key="Date",Name=Loc.T("Dátum")},new VariableTypeChoice{Key="Fixed",Name=Loc.T("Pevný text")}};table.Columns.Add(new DataGridViewComboBoxColumn{HeaderText=Loc.T("Typ"),DataSource=types,DisplayMember="Name",ValueMember="Key"});}else if(i==10)table.Columns.Add(new DataGridViewCheckBoxColumn{HeaderText=Loc.T(names[i])});else table.Columns.Add(names[i],Loc.T(names[i]));}table.DefaultValuesNeeded+=delegate(object sender,DataGridViewRowEventArgs e){object[] defaults={"serial","Number",1,1,6,"","","yyyy-MM-dd",0,0,false,DateTime.Today.ToString("yyyy-MM-dd"),""};for(int i=0;i<defaults.Length;i++)e.Row.Cells[i].Value=defaults[i];};
   foreach(var v in variables)table.Rows.Add(v.Name,v.Type,v.Start,v.Step,v.Digits,v.Prefix,v.Suffix,v.Format,v.Days,v.Months,v.FixedDate,v.Date.ToString("yyyy-MM-dd"),v.FixedValue);

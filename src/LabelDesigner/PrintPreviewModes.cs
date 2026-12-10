@@ -11,13 +11,14 @@ namespace EanEtikety {
 
   void BuildPreviewModes(FlowLayoutPanel tools) {
    preview.AccessibleName=Loc.T("Náhľad tlače");
-   zoom.Width=168;
    zoom.DropDownStyle=ComboBoxStyle.DropDownList;
    zoom.AccessibleName=Loc.T("Zobrazenie náhľadu");
    zoom.Items.AddRange(new object[]{
     Loc.T("Celá strana"),"50 %","100 %","150 %","200 %","400 %",Loc.T("Detail etikety")
    });
    zoom.SelectedIndex=0;
+   zoom.FontChanged+=delegate{FitZoomChoices();};
+   FitZoomChoices();
    zoom.SelectedIndexChanged+=delegate{UpdatePreviewMode();};
    tools.Controls.Add(zoom);
 
@@ -30,6 +31,12 @@ namespace EanEtikety {
    detailIndex.ValueChanged+=delegate{if(!updating)UpdatePreviewMode();};
    detailTools.Controls.Add(detailIndex);
    tools.Controls.Add(detailTools);
+
+   void FitZoomChoices(){
+    int width=168;
+    foreach(string caption in zoom.Items)width=Math.Max(width,TextRenderer.MeasureText(caption,zoom.Font).Width+30);
+    zoom.Width=width;
+   }
   }
 
   void SetPreviewLabels(RectangleF[] bounds,int pageIndex) {

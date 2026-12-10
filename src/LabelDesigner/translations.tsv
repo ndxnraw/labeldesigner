@@ -1669,3 +1669,6 @@ Písmo „{0}“ neobsahuje znaky {1}.	Font “{0}” lacks characters {1}.	Pís
 Zistené problémy pri kontrole písiem	Font check findings	Zjištěné problémy při kontrole písem	A betűtípus-ellenőrzés eredményei
 Použiť náhrady	Apply replacements	Použít náhrady	Helyettesítések alkalmazása
 Dostupné	Available	Dostupné	Elérhető
+Opakovania	Repeats	Opakování	Ismétlések
+Priama tlač ZPL	Direct ZPL printing	Přímý tisk ZPL	Közvetlen ZPL-nyomtatás
+Rozlíšenie (DPI)	Resolution (DPI)	Rozlišení (DPI)	Felbontás (DPI)

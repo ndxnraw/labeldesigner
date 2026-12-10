@@ -61,6 +61,10 @@ without a physical printer. It also checks vector output in PDF, SVG, and Word.
 proof print dialog. It checks the media and calibration through Microsoft
 Print to PDF and captures the single-label ZPL job with its selected darkness.
 The production preview, report and prepared quantity remain available.
+The compact layout tests exercise print settings at the minimum window size
+and 200% font, including keyboard navigation, conditional Zebra options and
+footer visibility. The sheet settings test covers a collapsed grid, overflow
+in the expanded grid, paired fields, Enter to apply and Escape to cancel.
 The font portability checks cover direct and named font references, missing
 font warnings, scenario-specific line breaks and overflow, and Unicode glyph
 coverage including supplementary characters. `WorkspaceUiTests` exercises

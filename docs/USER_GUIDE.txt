@@ -63,6 +63,11 @@ Tlačiť alebo Exportovať PDF… použije pripravený plán jedného hárka
 v skutočných rozmeroch. Pri tlači nastavte zodpovedajúce médium a
 mierku 100 % aj vo vlastnostiach ovládača alebo v prehliadači PDF.
 
+V dialógu Samolepiace hárky sú rozmery papiera vedľa seba. Riadky,
+stĺpce, okraje, medzery a prvá voľná pozícia sa zobrazia po zapnutí
+voľby Viac etikiet na hárku. Použiť a Zrušiť zostávajú dostupné aj
+pri posúvaní obsahu. Enter potvrdí nastavenie a Escape ho zruší.
+
 OKNÁ A TÉMA
 Vlastné okná a hlášky používajú logo ND LabelDesigner a titulok zladený
 s aktuálnou témou. Ovládanie okien zostáva natívne. Systémové dialógy
@@ -79,6 +84,8 @@ Ctrl+PageUp/PageDown prepína karty vo vybranom paneli.
 
 Tlačové okno ukazuje celkový počet etikiet a strán. Počet etikiet je aj
 na tlačidle Vytlačiť. V karte Detaily je rozpis záznamov a opakovaní.
+Ikona pri výbere tlačiarne obnoví zoznam. Nastavenia DPI a tmavosti
+sa zobrazia po zapnutí príslušnej voľby na karte Zebra.
 Zmena opakovaní upraví súhrn bez znásobovania náhľadov. V zobrazení náhľadu
 vyberte Celá strana alebo Detail etikety. Na hárku s viacerými etiketami
 si v detaile môžete vybrať obsadenú pozíciu na aktuálnej strane.

@@ -46,7 +46,7 @@ Vedľajšie nastavenia sú v kartách:
 | Médium | Papier, orientácia, profily, vlastnosti ovládača, rozmery dokumentu, ignorovanie hlásenej tlačiteľnej oblasti |
 | Kalibrácia | Korekcie X/Y, mierky a sprievodca skúšobným výtlačkom |
 | Zebra | Režim ZPL, DPI a voliteľná tmavosť |
-| Detaily | Diagnostika, čas prípravy a úplné hodnoty premenných aktuálnej tlačovej úlohy |
+| Detaily | Presné rozmery, mierka, diagnostika a údaje pripravenej tlačovej úlohy |
 
 Obsah kariet je posúvateľný. Kontrola výstupu, upozornenia na papier, potvrdenie
 používateľa, profily, zrušenie a obmedzenia kalibračného režimu zostávajú zachované.
@@ -57,10 +57,11 @@ Samostatné tlačidlo „Kontrola výstupu“ je odstránené; kontrolu otvorí 
 Tlačiť. Šírka názvov kariet sa riadi prekladom a veľkosťou písma. Pri nedostatku
 miesta sa karty rozložia do viacerých riadkov, aby sa názov Kalibrácia neorezával.
 
-Tlačidlá rastú podľa preloženého textu a písma. Dlhé zaškrtávacie popisy a
-vysvetlenia sa zalamujú podľa dostupnej šírky. Pri malom okne alebo veľkom písme
-majú horné nastavenia tlačiarne a opakovaní vlastné posúvanie, aby zostal priestor
-aj pre obsah kariet. Oba spodné príkazy zostávajú v okne; dlhý súhrn možno posúvať.
+Výber tlačiarne, ikona obnovenia a počet opakovaní sú pevne nad kartami.
+Pri pretečení sa posúva iba obsah aktívnej karty. Korekcie X/Y a mierky X/Y
+sú vedľa seba. Karta Zebra zobrazí DPI po zapnutí režimu ZPL a hodnotu
+tmavosti po zapnutí jej nastavenia. Spodné tlačové príkazy zostávajú viditeľné.
+Popisy sa zalamujú podľa dostupnej šírky a veľkosti písma.
 Rozbaľovacie ponuky poskytujú rodičovskému rozloženiu skutočnú výšku natívneho
 poľa, vrátane zmien písma oboma smermi.
 

@@ -95,7 +95,7 @@ namespace EanEtikety {
    else if(result.Report!=null){
     var report=result.Report;
     info.Text=Loc.T(ProofTitle);
-    using var dialog=new OutputReviewDialog(report,1,Loc.T("Vytlačiť skúšobnú etiketu"),printerName.Text,Font,FindForm()?.Icon,false);
+    using var dialog=new OutputReviewDialog(report,1,Loc.T("Vytlačiť skúšobnú etiketu"),printers.Text,Font,FindForm()?.Icon,false);
     calibrationStyle?.Invoke(dialog);
     if(dialog.ShowDialog(this)==DialogResult.OK&&CanPrepareProof())
      RunPrintRequest(false,true,null,report.Plan,report.Fingerprint);

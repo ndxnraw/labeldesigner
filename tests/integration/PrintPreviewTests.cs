@@ -7,6 +7,65 @@ class PrintPreviewTests {
  static void Wait(PrintPanel p,Action action){int before=p.PreviewBuilds;action();Pump(()=>p.PreviewBuilds!=before);Check(p.Ready,"valid preview remains ready");}
  static Form Host(PrintPanel p){Set(p,"initialPrinterName","Microsoft Print to PDF");var f=new Form{Size=new Size(1050,760),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};f.Controls.Add(p);Wait(p,()=>f.Show());return f;}
  static bool ImagesEqual(Image a,Image b){using(var x=new Bitmap(512,512))using(var y=new Bitmap(512,512)){using(var g=Graphics.FromImage(x)){g.Clear(Color.White);g.DrawImage(a,new Rectangle(0,0,512,512));}using(var g=Graphics.FromImage(y)){g.Clear(Color.White);g.DrawImage(b,new Rectangle(0,0,512,512));}for(int row=0;row<512;row++)for(int col=0;col<512;col++)if(x.GetPixel(col,row)!=y.GetPixel(col,row))return false;return true;}}
+ static void CompactPrintSettings(){
+  using var panel=new PrintPanel(LabelSettings.Default()){Font=UiFonts.Get(21)};
+  using var form=Host(panel);
+  form.Size=new Size(980,680);
+  panel.Font=UiFonts.Get(21);
+  Application.DoEvents();
+  Check(Math.Abs(panel.Font.SizeInPoints-21)<.1f,"print fixture keeps the requested 200 percent font at minimum size");
+  var refresh=panel.Controls.Find("refreshPrinters",true);
+  Check(refresh.Length==1&&refresh[0] is Button{Text:""}&&refresh[0].AccessibleName==Loc.T("Obnoviť tlačiarne"),
+   "compact refresh command has an accessible name and no repeated caption");
+  var printers=F<ModernComboBox>(panel,"printers");
+  var copies=F<NumericUpDown>(panel,"copies");
+  Check(FullyVisible(printers)&&FullyVisible(copies)&&!ScrollAncestors(printers),"printer and copies fit without a second scroll pane");
+  Check(!F<ComboBox>(panel,"mediaProfiles").Visible,"empty media-profile selector is hidden");
+  printers.Select();
+  Check(panel.ActiveControl==printers&&(bool)Call(printers,"ProcessDialogKey",Keys.Tab)&&panel.ActiveControl==refresh[0],
+   "refresh remains keyboard reachable from the printer picker");
+  var sections=F<ModernTabs>(panel,"printSections");
+  Check((bool)Call(sections,"ProcessCmdKey",new Message(),Keys.Control|Keys.PageDown)&&sections.SelectedIndex==1,
+   "keyboard switches print sections");
+  sections.SelectedIndex=2;
+  var direct=F<CheckBox>(panel,"zebraZpl");
+  var dpi=F<NumericUpDown>(panel,"zebraDpi");
+  var useDarkness=F<CheckBox>(panel,"zebraDarknessOverride");
+  var darkness=F<NumericUpDown>(panel,"zebraDarkness");
+  Check(direct.Visible&&!dpi.Visible&&!useDarkness.Visible&&!darkness.Visible,"Zebra page shows only the switch while ZPL is off");
+  Check(!ScrollAncestors(direct,true),"inactive Zebra page needs no scrolling even at 200 percent");
+  Wait(panel,()=>direct.Checked=true);
+  Check(dpi.Visible&&useDarkness.Visible&&!darkness.Visible,"ZPL reveals only relevant options");
+  Wait(panel,()=>useDarkness.Checked=true);
+  Check(darkness.Visible&&darkness.CanSelect,"optional darkness is reachable from the keyboard when enabled");
+  darkness.Select();Application.DoEvents();
+  using(var snapshot=new Bitmap(form.Width,form.Height)){
+   form.DrawToBitmap(snapshot,new Rectangle(Point.Empty,snapshot.Size));
+   snapshot.Save(Path.Combine(dir,"print-compact-active-zebra-200.png"));
+  }
+  var print=F<ModernButton>(panel,"print");var back=F<ModernButton>(panel,"printBack");
+  Check(FullyVisible(darkness)&&FullyVisible(print)&&FullyVisible(back),
+   "focusing a scrolled field keeps both print actions usable: darkness="+FullyVisible(darkness)+
+   ", print="+FullyVisible(print)+", back="+FullyVisible(back)+", focus="+panel.ActiveControl?.GetType().Name);
+  Wait(panel,()=>useDarkness.Checked=false);
+  Check(!darkness.Visible&&FullyVisible(printers),"hiding an option preserves fixed basic settings");
+  using var capture=new Bitmap(form.Width,form.Height);
+  form.DrawToBitmap(capture,new Rectangle(Point.Empty,capture.Size));
+  capture.Save(Path.Combine(dir,"print-compact-zebra-200.png"));
+
+  bool FullyVisible(Control control){
+   if(!control.Visible)return false;
+   var area=control.RectangleToScreen(control.ClientRectangle);
+   for(var parent=control.Parent;parent!=null;parent=parent.Parent)
+    if(!parent.RectangleToScreen(parent.ClientRectangle).Contains(area))return false;
+   return true;
+  }
+  bool ScrollAncestors(Control control,bool whenVisible=false){
+   for(var parent=control.Parent;parent!=null&&parent!=panel;parent=parent.Parent)
+    if(parent is ScrollableControl scroll&&scroll.AutoScroll&&(!whenVisible||scroll.VerticalScroll.Visible||scroll.HorizontalScroll.Visible))return true;
+   return false;
+  }
+ }
  static void Reuse(){using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){
   Wait(p,()=>p.RefreshPreview());Check(p.LastPreviewPerformance.ArtworkCacheHit,"unchanged preview reuses artwork");Check(p.LastPreviewPerformance.DriverGeometryReads==0&&p.LastPreviewPerformance.RenderedPages==0,"unchanged preview avoids repeated native geometry and rendering");
   var first=F<PreflightReport>(p,"currentReport");Wait(p,()=>F<NumericUpDown>(p,"offsetX").Value=1);Check(!p.LastPreviewPerformance.ArtworkCacheHit&&p.LastPreviewPerformance.RenderedPages==1,"new calibration renders fresh artwork");Check(first.Fingerprint!=F<PreflightReport>(p,"currentReport").Fingerprint,"reuse cannot hide changed print approval");Wait(p,()=>F<NumericUpDown>(p,"offsetX").Value=0);Check(p.LastPreviewPerformance.ArtworkCacheHit,"returning to a cached correction reuses its independent image");
@@ -229,5 +288,5 @@ class PrintPreviewTests {
    return false;
   }
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProofSlots();ProofPrint(false);ProofPrint(true);ZebraModes();RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview checks including one-label proofs via Microsoft Print to PDF and ZPL");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CompactPrintSettings();ProofSlots();ProofPrint(false);ProofPrint(true);ZebraModes();RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview checks including compact keyboard layout at 200 percent and one-label proofs via Microsoft Print to PDF and ZPL");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

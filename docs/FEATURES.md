@@ -29,6 +29,9 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Kompaktný tlačový náhľad a nastavenie hárka.** Obnovenie tlačiarní je pri
+  ich výbere. Karta Zebra a mriežka hárka zobrazujú nastavenia podľa aktívnych
+  volieb. Samolepiace hárky majú páry polí a tlačidlá mimo posúvaného obsahu.
 - **Kontrola písiem** v ponuke **Projekt** zobrazí chýbajúce rodiny písma
   a ich použitie v prvkoch a pomenovaných štýloch. Náhrada sa najprv zobrazí
   vedľa pôvodnej etikety. Kontrola používa bežný náhľad aj uložené scenáre
