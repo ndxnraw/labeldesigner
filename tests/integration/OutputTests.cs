@@ -1,5 +1,92 @@
 using System;using System.IO;using System.Drawing;using System.Drawing.Printing;using System.Linq;using System.Text;using System.Xml.Linq;using EanEtikety;
-class OutputTests{static string dir;static void Check(bool value,string text){if(!value)throw new Exception(text);}[STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{NativeColors();NativeTable();Run();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS native RGB color, fixed-frame tables, SVG, PDF, ZPL conversion, Windows printing, empty document, immutable snapshot, three pages and physical page sizes; Microsoft Print to PDF only.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+class OutputTests{static string dir;static void Check(bool value,string text){if(!value)throw new Exception(text);}[STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{PortabilityWarnings();PortableFonts();NativeColors();NativeTable();Run();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS portable font warnings, scenario wrap/overflow/Unicode, matched replacement artwork in preview, Windows printing, PDF and ZPL; native colors, tables, SVG and existing output checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+const string MissingProofFont="LabelDesigner Missing Font Test 37";
+static void PortabilityWarnings(){
+ var label=LabelSettings.Default();label.HideBarcode=true;label.Texts.Clear();
+ label.Texts.Add(new TextItem{X=4,Y=4,Width=50,Height=15,FontName=MissingProofFont,Text="Šablóna"});
+ Check(LabelChecks.Inspect(label).Any(issue=>issue.Element==0&&!issue.Blocking&&issue.Message.Contains(MissingProofFont)),
+  "editor checks point to the element using a font absent on this computer");
+ Check(PreflightReport.Inspect(OutputPlan.Create(label)).Issues.Any(issue=>issue.Record==0&&!issue.Blocking&&issue.Message.Contains(MissingProofFont)),
+  "preflight preserves the missing font warning for the prepared artwork");
+}
+static void PortableFonts(){
+ var template=LabelSettings.Default();template.HideBarcode=true;template.Texts.Clear();template.Dpi=254;
+ var style=new NamedTextStyle{Name="Product heading",FontName=MissingProofFont,Size=14};
+ template.NamedTextStyles.Add(style);
+ var unused=new NamedTextStyle{Name="Alternate heading",FontName="Unused missing font"};
+ template.NamedTextStyles.Add(unused);
+ template.Texts.Add(new TextItem{X=5,Y=4,Width=48,Height=11,Size=14,FontName=MissingProofFont,Text="iiii iiiii"});
+ template.Texts.Add(new TextItem{X=5,Y=17,Width=48,Height=13,Text="Pôvod etikety"});
+ var headline=template.Texts[1];
+ StyledText.Toggle(headline,0,5,TextEmphasis.Bold);
+ StyledText.Toggle(headline,6,6,TextEmphasis.Italic);
+ NamedTextStyle.Assign(template,new[]{1},style.Id);
+ var inventory=FontPortability.Inventory(template);
+ Check(inventory.Single(font=>font.Name==MissingProofFont) is { Available:false } use&&
+  use.Elements.SequenceEqual(new[]{0,1})&&use.StyleIds.SequenceEqual(new[]{style.Id}),"missing face groups direct and named style uses");
+ Check(inventory.Any(font=>!font.Available&&font.StyleIds.Contains(unused.Id)&&font.Elements.Count==0),"inventory includes a currently unused named style");
+ var proposed=ProjectXml.Clone(template);
+ var map=new System.Collections.Generic.Dictionary<string,string>{{MissingProofFont.ToUpperInvariant(),"Courier New"},{unused.FontName,"Arial"}};
+ FontPortability.Replace(proposed,map);
+ Check(template.Texts[0].FontName==MissingProofFont&&proposed.Texts.All(text=>text.FontName=="Courier New")&&
+  proposed.NamedTextStyles.Single(item=>item.Id==unused.Id).FontName=="Arial", "confirmed family mapping replaces all uses case-insensitively on the copy");
+ Check(NamedTextStyle.ForField(proposed,1).Id==style.Id&&StyledText.At(proposed.Texts[1],1)==TextEmphasis.Bold&&
+  StyledText.At(proposed.Texts[1],7)==TextEmphasis.Italic,"replacement keeps named style association and rich text spans");
+ var scenario=new LabelScenario{Name="Long product name",Values=new(){
+  new LabelScenarioValue{Element=0,Value="iiii iiiii iiiii iiiii iiiii iiiii iiiii iiiii"},
+  new LabelScenarioValue{Element=1,Value="Pôvod etikety iiii iiiii iiiii iiiii iiiii iiiii 🦄"}}};
+ var instant=new DateTime(2026,12,10);
+ var oldSample=QuickPrint.PrepareScenario(template,scenario,instant);
+ var newSample=QuickPrint.PrepareScenario(proposed,scenario,instant);
+ var issues=FontPortability.InspectPrepared(newSample.Label,oldSample.Label);
+ Check(issues.Any(issue=>issue.Element==0&&issue.Message==Loc.T("Po náhrade písma sa zmenilo zalomenie textu.")),"font diagnostics detect a change of actual scenario line breaks");
+ Check(issues.Any(issue=>issue.Element==0&&issue.Message==Loc.T("Text sa nezmestí do poľa")),"scenario reports overflow in the fixed field");
+ Check(issues.Any(issue=>issue.Element==1&&issue.Message==Loc.T("Po náhrade písma sa zmenilo zalomenie textu.")),"line breaks are compared in formatted scenario text as well");
+ Check(issues.Any(issue=>issue.Element==1&&issue.Message.Contains("U+1F984")&&issue.Message.Contains("Courier New")),"glyph coverage reports absent supplementary Unicode characters in formatted text");
+ Check(!issues.Any(issue=>issue.Message.Contains("U+00F4")),"replacement covers the accented Slovak character");
+
+ string file=Path.Combine(dir,"font-replacement.ean.xml");
+ Engine.Save(file,proposed);
+ var reloaded=Engine.Load(file);
+ Check(FontPortability.Inventory(reloaded).All(font=>font.Available),"font replacement survives project round trip");
+ var plan=OutputPlan.Create(reloaded);
+ using var preview=VectorArt.Raster(reloaded,254,false);
+ var expected=Ink(preview,60,45);
+ using(var original=VectorArt.Raster(template,254,false))
+  Check(Math.Abs(Ink(original,60,45).Width-expected.Width)>1,"replacement changes outlined text in the editor preview");
+ string pdf=Path.Combine(dir,"portable-font.pdf"),windows=Path.Combine(dir,"portable-font-windows.pdf"),zpl=Path.Combine(dir,"portable-font.zpl");
+ SceneOutput.Pdf(pdf,plan);
+ using(var document=new LabelPrintDocument(reloaded,plan)){
+  document.PrinterSettings.PrinterName="Microsoft Print to PDF";
+  document.ValidatePrinter();
+  document.DefaultPageSettings.PaperSize=document.PrinterSettings.PaperSizes.Cast<PaperSize>().First(paper=>paper.Kind==PaperKind.A4);
+  document.PrinterSettings.PrintToFile=true;document.PrinterSettings.PrintFileName=windows;
+  document.PrintController=new StandardPrintController();
+  document.Print();
+ }
+ foreach(string output in new[]{pdf,windows}){
+  var source=PdfLabelSource.Open(output);
+  var size=source.PageSizeMm(0);
+  using var bitmap=source.RenderPreview(0);
+  EqualInk(Ink(bitmap,size.Width,size.Height),Path.GetFileName(output));
+ }
+ JobOutput.Export(zpl,"zpl",plan,254);
+ using(var bitmap=ZplImport.Render(File.ReadAllText(zpl),254,60,45,out _))EqualInk(Ink(bitmap,60,45),"Zebra ZPL");
+
+ static RectangleF Ink(Bitmap bitmap,double width,double height){
+  int minX=bitmap.Width,minY=bitmap.Height,maxX=-1,maxY=-1;
+  for(int y=0;y<Math.Min(bitmap.Height,Math.Ceiling(37*bitmap.Height/height));y++)
+   for(int x=0;x<Math.Min(bitmap.Width,Math.Ceiling(55*bitmap.Width/width));x++){
+    if(bitmap.GetPixel(x,y).R>=100)continue;
+    minX=Math.Min(minX,x);maxX=Math.Max(maxX,x);minY=Math.Min(minY,y);maxY=Math.Max(maxY,y);
+   }
+  Check(maxX>=minX&&maxY>=minY,"replacement output contains visible text");
+  return RectangleF.FromLTRB((float)(minX*width/bitmap.Width),(float)(minY*height/bitmap.Height),
+   (float)(maxX*width/bitmap.Width),(float)(maxY*height/bitmap.Height));
+ }
+ void EqualInk(RectangleF value,string output)=>Check(Math.Abs(value.Left-expected.Left)<.9&&Math.Abs(value.Top-expected.Top)<.9&&
+  Math.Abs(value.Right-expected.Right)<.9&&Math.Abs(value.Bottom-expected.Bottom)<.9,output+" keeps the same replacement artwork bounds as preview");
+}
 static void NativeTable(){
  var label=LabelSettings.Default();
  label.HideBarcode=true;

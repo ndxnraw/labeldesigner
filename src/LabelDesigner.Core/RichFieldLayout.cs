@@ -9,7 +9,7 @@ namespace EanEtikety {
  internal static class RichFieldLayout {
   const double DipsPerMillimetre = 96d / 25.4;
 
-  static Media.FormattedText Format(TextItem text, double points, double width) {
+  internal static Media.FormattedText Format(TextItem text, double points, double width) {
    WorkContext.Check();
    var family = new Media.FontFamily(string.IsNullOrWhiteSpace(text.FontName) ? "Arial" : text.FontName);
    var face = new Media.Typeface(family, Wpf.FontStyles.Normal,

@@ -33,6 +33,7 @@ public partial class MainForm {
    EditorMenuItem("templates"),
    FeatureItem("Upraviteľné polia šablóny…",HeaderIcon.AddText,ConfigureQuickPrintFields),
    EditorMenuItem("text-styles"),
+   EditorMenuItem("font-portability"),
    EditorMenuItem("artwork-palette"),
    FeatureItem(TemplateInputsTitle,HeaderIcon.Data,()=>EditTemplateInputs()),
    FeatureItem(CatalogTitle,HeaderIcon.Table,EditProductCatalog),

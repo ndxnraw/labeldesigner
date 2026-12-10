@@ -22,7 +22,8 @@ namespace EanEtikety {
    inspectAutoWidth.Enabled&=direct||style.MinimumFitSize==0;
   }
 
-  void ManageNamedTextStyles(){
+  void ManageNamedTextStyles()=>ManageNamedTextStylesAt(null);
+  void ManageNamedTextStylesAt(string styleId){
    CommitInspectorIfFocused();
    var selection=new List<int>(preview.Selection);
    var template=Read();
@@ -90,7 +91,7 @@ namespace EanEtikety {
    list.SelectedIndexChanged+=delegate{UpdateActions();};
    list.DoubleClick+=delegate{edit.PerformClick();};
    var first=fields.Count>0?NamedTextStyle.ForField(template,fields[0]):null;
-   RefreshStyles(first?.Id);
+   RefreshStyles(styleId??first?.Id);
    ApplyColors(dialog);
    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
    if(changed){

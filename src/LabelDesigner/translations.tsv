@@ -1655,3 +1655,17 @@ Skontrolovať skúšobný výtlačok	Review proof print	Zkontrolovat zkušební 
 Vytlačiť skúšobnú etiketu	Print one proof label	Vytisknout zkušební etiketu	Próbacímke nyomtatása
 Skúšobná tlač bola zrušená.	Proof printing was cancelled.	Zkušební tisk byl zrušen.	A próbanyomtatás megszakadt.
 Skúšobný výtlačok bol odoslaný do tlačového systému Windows.	The proof print was sent to the Windows print spooler.	Zkušební výtisk byl odeslán do tiskového systému Windows.	A próbanyomat elküldve a Windows nyomtatási sorába.
+Kontrola písiem…	Check fonts…	Kontrola písem…	Betűtípusok ellenőrzése…
+Písmo „{0}“ nie je v tomto počítači dostupné.	Font “{0}” is unavailable on this computer.	Písmo „{0}“ není v tomto počítači dostupné.	A(z) „{0}” betűtípus nem érhető el ezen a számítógépen.
+Chýbajúce písma: {0} · Použité písma: {1}	Missing fonts: {0} · Fonts in use: {1}	Chybějící písma: {0} · Použitá písma: {1}	Hiányzó betűtípusok: {0} · Használt betűtípusok: {1}
+Náhradné písmo	Replacement font	Náhradní písmo	Helyettesítő betűtípus
+Písmo chýba	Font missing	Písmo chybí	Hiányzó betűtípus
+Použitie vybraného písma	Uses of the selected font	Použití vybraného písma	A kiválasztott betűtípus használata
+Náhľad a kontrola scenárov…	Preview and check scenarios…	Náhled a kontrola scénářů…	Előnézet és forgatókönyvek ellenőrzése…
+Náhľad náhrady písma	Font replacement preview	Náhled náhrady písma	Betűtípus-helyettesítés előnézete
+Po náhrade písma	After font replacement	Po náhradě písma	Betűtípus cseréje után
+Po náhrade písma sa zmenilo zalomenie textu.	Font replacement changed the line breaks.	Po náhradě písma se změnilo zalomení textu.	A betűtípus cseréje megváltoztatta a sortöréseket.
+Písmo „{0}“ neobsahuje znaky {1}.	Font “{0}” lacks characters {1}.	Písmo „{0}“ neobsahuje znaky {1}.	A(z) „{0}” betűtípus nem tartalmazza ezeket a karaktereket: {1}.
+Zistené problémy pri kontrole písiem	Font check findings	Zjištěné problémy při kontrole písem	A betűtípus-ellenőrzés eredményei
+Použiť náhrady	Apply replacements	Použít náhrady	Helyettesítések alkalmazása
+Dostupné	Available	Dostupné	Elérhető

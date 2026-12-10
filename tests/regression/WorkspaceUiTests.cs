@@ -638,7 +638,76 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ static void FontPortabilityEditor(){
+  using var main=CreateEditor(Path.Combine(dir,"font-editor-prefs.xml"));main.Show();
+  const string missing="Missing custom label typeface 24";
+  var template=LabelSettings.Default();template.HideBarcode=true;template.Texts.Clear();
+  template.Texts.Add(new TextItem{X=4,Y=4,Width=36,Height=11,Size=14,FontName=missing,Text="iiii iiiii"});
+  var scenario=new LabelScenario{Name="Long label sample",Values=new(){new LabelScenarioValue{
+   Element=0,Value="iiii iiiii iiiii iiiii iiiii iiiii iiiii iiiii"}}};
+  template.Scenarios.Add(scenario);
+  Call(main,"Apply",template);Call(main,"ResetHistory",true);
+  Check(Field<System.Collections.Generic.List<LabelIssue>>(main,"labelIssues").Any(issue=>issue.Message.Contains(missing)),
+   "editing an imported project immediately lists its missing typeface");
+  Call(main,"BuildProjectMenu");
+  var menu=Field<ContextMenuStrip>(main,"projectMenu");
+  var command=menu.Items.OfType<ToolStripMenuItem>().Single(item=>item.Text==Loc.T("Kontrola písiem…"));
+  Review(false);
+  Check(ActiveLabel(main).Texts[0].FontName==missing,"closing the preview leaves the document typeface untouched");
+  Review(true);
+  Check(ActiveLabel(main).Texts[0].FontName=="Courier New","applying the preview changes the actual document");
+  Check(!Field<System.Collections.Generic.List<LabelIssue>>(main,"labelIssues").Any(issue=>issue.Message.Contains(missing)),
+   "editor clears the warning after replacing the missing typeface");
+  Call(main,"StepHistory",false);
+  Check(ActiveLabel(main).Texts[0].FontName==missing,"bulk replacement is one undoable edit");
+  main.Hide();
+
+  void Review(bool accept){
+   int step=0;
+   Exception failure=null;
+   var clock=System.Diagnostics.Stopwatch.StartNew();
+   using var timer=new Timer{Interval=45};
+   timer.Tick+=delegate{
+    foreach(Form form in Application.OpenForms.Cast<Form>().ToArray()){
+     if(form==main||!form.Visible)continue;
+     try{
+      if(clock.ElapsedMilliseconds>20000)throw new TimeoutException("Font replacement preview timed out.");
+      if(form.Name=="labelFontPortability"&&step==0){
+       var grid=(DataGridView)form.Controls.Find("labelFontMappings",true)[0];
+       var elements=(ListBox)form.Controls.Find("labelFontUses",true)[0];
+       Check(grid.Rows.Count==1&&Convert.ToString(grid.Rows[0].Cells[0].Value)==missing&&elements.Items.Count==1,
+        "font list gives the missing name and its exact element");
+       grid.Rows[0].Cells["replacement"].Value="Courier New";
+       step=1;
+       ((Button)form.Controls.Find("reviewFontMappings",true)[0]).PerformClick();
+       break;
+      }
+      if(form.Name=="fontReplacementReview"&&step==1&&form.Controls.Find("applyFontMappings",true)[0] is Button apply&&apply.Enabled){
+       var list=(ListBox)form.Controls.Find("fontReviewIssues",true)[0];
+       int issue=list.Items.Cast<object>().ToList().FindIndex(item=>item.ToString().Contains("Long label sample")&&
+        item.ToString().Contains(Loc.T("Po náhrade písma sa zmenilo zalomenie textu.")));
+       Check(issue>=0,"review lists changed wrapping under the source scenario");
+       step=2;
+       list.SelectedIndex=issue;
+       var sample=(ComboBox)form.Controls.Find("fontReviewScenario",true)[0];
+       var left=form.Controls.Find("fontReviewBefore",true)[0];var right=form.Controls.Find("fontReviewAfter",true)[0];
+       Check(sample.SelectedItem is LabelScenario selected&&selected.Id==scenario.Id&&left.Visible&&right.Visible&&apply.Enabled,
+        "selecting a finding switches to its scenario and draws both versions");
+       step=3;
+       if(accept)apply.PerformClick();else form.DialogResult=DialogResult.Cancel;
+       break;
+      }
+      if(form.Name=="labelFontPortability"&&step==3&&!accept){form.DialogResult=DialogResult.Cancel;break;}
+      if(form.Name=="labelFontPortability"&&failure!=null){form.DialogResult=DialogResult.Cancel;break;}
+     }catch(Exception ex){if(failure==null)failure=ex;form.DialogResult=DialogResult.Cancel;break;}
+    }
+   };
+   timer.Start();command.PerformClick();timer.Stop();
+   if(failure!=null)throw failure;
+   Check(step==3,"font preview and its confirmation were exercised");
+  }
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

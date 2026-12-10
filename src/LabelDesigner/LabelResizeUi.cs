@@ -21,12 +21,12 @@ namespace EanEtikety {
   }
   sealed record ResizeArtwork(LabelSettings Label,VectorScene Scene);
 
-  sealed class ResizeCanvas:Control {
+  sealed class ArtworkComparisonCanvas:Control {
    public LabelSettings Geometry;
    public VectorScene Scene;
    public SizeF ComparisonSize;
    public int FocusedElement=-2;
-   public ResizeCanvas(){DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Fill;TabStop=false;}
+   public ArtworkComparisonCanvas(){DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Fill;TabStop=false;}
    protected override void OnPaint(PaintEventArgs e){
     base.OnPaint(e);
     if(Scene==null||Geometry==null||ClientSize.Width<=12||ClientSize.Height<=12)return;
@@ -123,11 +123,11 @@ namespace EanEtikety {
     elements.Items.Add(new ResizeElement(index,caption));
    }
    compare.Controls.Add(elements,0,0);
-   (ResizeCanvas Canvas,Label Caption) AddCanvas(int column,string title,string name){
+   (ArtworkComparisonCanvas Canvas,Label Caption) AddCanvas(int column,string title,string name){
     var panel=Rows();panel.Padding=new Padding(6,0,0,0);
     compare.Controls.Add(panel,column,0);
     var caption=Description(title);ManagementLayout.AddRow(panel,caption);
-    var canvas=new ResizeCanvas{Name=name,AccessibleName=Loc.T(title)};
+    var canvas=new ArtworkComparisonCanvas{Name=name,AccessibleName=Loc.T(title)};
     ManagementLayout.AddRow(panel,canvas,SizeType.Percent);
     return (canvas,caption);
    }

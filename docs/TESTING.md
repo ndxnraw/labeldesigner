@@ -61,6 +61,11 @@ without a physical printer. It also checks vector output in PDF, SVG, and Word.
 proof print dialog. It checks the media and calibration through Microsoft
 Print to PDF and captures the single-label ZPL job with its selected darkness.
 The production preview, report and prepared quantity remain available.
+The font portability checks cover direct and named font references, missing
+font warnings, scenario-specific line breaks and overflow, and Unicode glyph
+coverage including supplementary characters. `WorkspaceUiTests` exercises
+preview cancellation, confirmation and undo. `OutputTests` compares the
+replacement artwork in preview, Microsoft Print to PDF, PDF and ZPL.
 EditorRefinementTests verifies the fixed-field controls, saved font sizes,
 wrapping and minimum-size warnings. It compares fitted artwork between rapid
 template entry, batch data, print and PDF/SVG/Word/ZPL output.

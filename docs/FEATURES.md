@@ -29,6 +29,10 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Kontrola písiem** v ponuke **Projekt** zobrazí chýbajúce rodiny písma
+  a ich použitie v prvkoch a pomenovaných štýloch. Náhrada sa najprv zobrazí
+  vedľa pôvodnej etikety. Kontrola používa bežný náhľad aj uložené scenáre
+  a označí zmenené zalomenie, pretečenie a znaky, ktoré písmo neobsahuje.
 - **Skúšobný výtlačok** v tlačovom náhľade odošle jednu etiketu z vybraného
   riadka dávky. Pri hárku sa vyberá voľné políčko. Použije sa aktuálne médium,
   orientácia, kalibrácia a pri tlači ZPL aj rozlíšenie a tmavosť Zebra.
