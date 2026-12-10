@@ -19,6 +19,7 @@ public class OutputPlacement {public int Page,Record,Slot;public LabelSettings L
 public sealed record ProjectSheetSource(string Name,LabelSettings Label,int Quantity);
 public class OutputPlan {
  public const int MaxLabels=10000;
+ SortedSet<int> sheetFreeSlots;
  public int RecordCount;public DateTime? PreparedAt;public string VariableValues;public double Width,Height;public readonly List<OutputPlacement> Placements=new List<OutputPlacement>();public int PageCount{get{return Placements.Count==0?0:Placements[Placements.Count-1].Page+1;}}
  public static OutputPlan Create(LabelSettings label){return Create(new List<BatchRecord>{new BatchRecord{Label=label,Count=label.Layout.Enabled?label.Layout.Count:label.Copies}},label);}
  public static OutputPlan Create(List<BatchRecord> records,LabelSettings format,DateTime? preparedAt=null){var instant=preparedAt??(records.Count>0?records[0].PreparedAt:null)??DateTime.Now;int requested=0;foreach(var item in records){WorkContext.Check();requested=(int)Math.Min((long)MaxLabels,requested+Math.Max(0,item.Count));}var (width,height,cols,rows,slot,left,top,gapX,gapY)=ReadLayout(format);
@@ -63,7 +64,8 @@ public class OutputPlan {
    throw new InvalidDataException(string.Format(Loc.T("Vybrané etikety ({0}) sa nezmestia na voľné miesta ({1})."),
     requested,orderedSlots.Count));
   var plan=new OutputPlan{
-   RecordCount=labels.Count,PreparedAt=instant,Width=format.PageWidth,Height=format.PageHeight
+   RecordCount=labels.Count,PreparedAt=instant,Width=format.PageWidth,Height=format.PageHeight,
+   sheetFreeSlots=orderedSlots
   };
   using var slots=orderedSlots.GetEnumerator();
   for(int record=0;record<labels.Count;record++){
@@ -84,6 +86,26 @@ public class OutputPlan {
    }
   }
   WorkContext.Report("Pripravujem tlačovú úlohu…",plan.Placements.Count,(int)requested);
+  return plan;
+ }
+ public IReadOnlyList<int> ProofSlots(LabelSettings format){
+  if(sheetFreeSlots!=null)return new List<int>(sheetFreeSlots);
+  var (_,_,columns,rows,first,_,_,_,_)=ReadLayout(format);
+  var slots=new int[columns*rows-first];
+  for(int i=0;i<slots.Length;i++)slots[i]=first+i+1;
+  return slots;
+ }
+ public OutputPlan CreateProof(LabelSettings format,int placementIndex,int slot){
+  var source=Placements[placementIndex];
+  var (width,height,columns,rows,first,left,top,gapX,gapY)=ReadLayout(format);
+  bool available=sheetFreeSlots?.Contains(slot)??(slot>first&&slot<=columns*rows);
+  if(!available||slot<1||slot>columns*rows||Math.Abs(width-Width)>.001||Math.Abs(height-Height)>.001)
+   throw new InvalidDataException(Loc.T("Neplatný výber voľných políčok."));
+  var plan=new OutputPlan{Width=Width,Height=Height,PreparedAt=PreparedAt,RecordCount=1};
+  var bounds=CellBounds(format,slot-1,columns,left,top,gapX,gapY);
+  plan.Placements.Add(new OutputPlacement{
+   Page=0,Record=source.Record,Slot=slot,Bounds=bounds,Label=JobPreparation.CloneForPreparation(source.Label)
+  });
   return plan;
  }
  static bool ValidSheetDimension(double dimension)=>dimension>=10&&dimension<=500;

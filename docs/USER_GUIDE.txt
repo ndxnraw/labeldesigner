@@ -82,6 +82,13 @@ na tlačidle Vytlačiť. V karte Detaily je rozpis záznamov a opakovaní.
 Zmena opakovaní upraví súhrn bez znásobovania náhľadov. V zobrazení náhľadu
 vyberte Celá strana alebo Detail etikety. Na hárku s viacerými etiketami
 si v detaile môžete vybrať obsadenú pozíciu na aktuálnej strane.
+
+Skúšobný výtlačok… v náhľade vytlačí jednu etiketu. Vyberte pôvodný riadok
+dávky a pri hárku voľné políčko. Pri spoločnom hárku sa ponúknu len políčka
+označené ako voľné. Potvrdenie zobrazí kontrolu jednej vybranej etikety.
+Skúška prevezme aktuálne médium, orientáciu a korekcie. V režime ZPL použije
+aj zvolené DPI a tmavosť Zebra. Náhľad a počet pôvodnej úlohy ostanú zachované.
+
 Pri odoslaní tlače sa otvorí jedno potvrdenie. Bezchybný export otvorí
 priamo uloženie súboru. Pri upozornení alebo chybe sa otvorí kontrola.
 Chyby výstup zastavia. Pri upozorneniach treba zaškrtnúť, že boli skontrolované.

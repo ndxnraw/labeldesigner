@@ -17,6 +17,7 @@ public partial class PrintPanel {
   fixIssue.Visible=blockedRepair!=null;
   print.Visible=blockedRepair==null;
   fixIssue.AccessibleDescription=blockedRepair?.ToString();
+  UpdateProofAction();
  }
 
  void GoToRepair(LabelIssue issue){

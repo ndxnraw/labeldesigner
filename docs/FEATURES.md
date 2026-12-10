@@ -29,6 +29,10 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Skúšobný výtlačok** v tlačovom náhľade odošle jednu etiketu z vybraného
+  riadka dávky. Pri hárku sa vyberá voľné políčko. Použije sa aktuálne médium,
+  orientácia, kalibrácia a pri tlači ZPL aj rozlíšenie a tmavosť Zebra.
+  Po odoslaní ostane pôvodný náhľad a celý pripravený počet etikiet.
 - **Dvojstĺpcová tabuľka** v ponuke **Vložiť → Pridať tabuľku…** sa presúva
   ako jeden prvok. Nastavte šírku a výšku rámu, podiel ľavého stĺpca, veľkosť
   písma a viditeľnosť oddeľovačov. Tabuľka má najviac 20 rovnako vysokých

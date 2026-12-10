@@ -99,5 +99,135 @@ class PrintPreviewTests {
  static void Responsiveness(){using(var entered=new System.Threading.ManualResetEvent(false))using(var release=new System.Threading.ManualResetEvent(false))using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){
   int uiThread=System.Threading.Thread.CurrentThread.ManagedThreadId,driverThread=uiThread;var reader=F<Func<PageSettings,PrinterPageGeometry>>(p,"geometryReader");Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{driverThread=System.Threading.Thread.CurrentThread.ManagedThreadId;entered.Set();if(!release.WaitOne(5000))throw new Exception("driver fixture release timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));Check(driverThread!=uiThread,"native geometry reader runs away from UI thread");int beats=0;using(var timer=new Timer{Interval=15}){timer.Tick+=delegate{beats++;};timer.Start();var s=Stopwatch.StartNew();F<NumericUpDown>(p,"offsetX").Value=1;while(beats<2&&s.ElapsedMilliseconds<1000){Application.DoEvents();System.Threading.Thread.Sleep(1);}Check(beats>=2,"UI heartbeat continues while driver is blocked");timer.Stop();}Set(p,"geometryReader",reader);int builds=p.PreviewBuilds;release.Set();Pump(()=>p.PreviewBuilds>builds);Check(F<NumericUpDown>(p,"offsetX").Value==1&&F<PrintDiagnostics>(p,"printDiagnostics").X==1,"obsolete result cannot overwrite newer correction");entered.Reset();release.Reset();Set(p,"geometryReader",(Func<PageSettings,PrinterPageGeometry>)(page=>{entered.Set();if(!release.WaitOne(5000))throw new Exception("close fixture timeout");return reader(page);}));Call(p,"StartRequest",true,false,null);Pump(()=>entered.WaitOne(0));var cache=F<object>(p,"previewCache");int delivered=p.PreviewBuilds;f.Close();using(var finished=new System.Threading.ManualResetEvent(false)){var worker=typeof(PrintPanel).Assembly.GetType("EanEtikety.PrintWorker",true);worker.GetMethod("Queue",BindingFlags.Public|BindingFlags.Static).Invoke(null,new object[]{new object(),(Action)(()=>finished.Set())});release.Set();Pump(()=>finished.WaitOne(0));}Check(p.PreviewBuilds==delivered&&(int)cache.GetType().GetProperty("ImageCount").GetValue(cache,null)==0,"closing during driver work rejects late delivery and frees cached resources");
  }}
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ZebraModes();RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview reuse, invalidation, routed media, fresh submit, exact raster, heartbeat and resource ownership checks; no physical print");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ sealed class ProofRawPrinter:IRawPrinter,IRawPrintJob {
+  readonly MemoryStream captured=new();
+  public string Printer,Title;
+  public bool Completed;
+  public string Commands=>System.Text.Encoding.ASCII.GetString(captured.ToArray());
+  public IRawPrintJob Open(string printer,string title){Printer=printer;Title=title;return this;}
+  public int Write(byte[] bytes,int offset,int count){captured.Write(bytes,offset,count);return count;}
+  public void Complete()=>Completed=true;
+  public void Dispose()=>captured.Dispose();
+ }
+ static void ProofSlots(){
+  var label=LabelSettings.Default();
+  var roll=OutputPlan.Create(label);
+  Check(roll.ProofSlots(label).Count==1&&roll.CreateProof(label,0,1).Placements[0].Bounds==roll.Placements[0].Bounds,
+   "roll proof has one position and preserves the physical bounds");
+  var stock=PrintPanel.CloneLabel(label);
+  stock.UsePaper=true;stock.PageWidth=210;stock.PageHeight=297;
+  stock.Layout=new SheetLayout{Enabled=true,Columns=3,Rows=3,FirstSlot=1,Left=10,Top=10,HorizontalGap=4,VerticalGap=5};
+  var single=OutputPlan.CreateProjectSheet(new[]{new ProjectSheetSource("Stock",label,2)},stock,new[]{2,5,9},new DateTime(2026,12,10));
+  Check(string.Join(",",single.ProofSlots(stock))=="2,5,9","partly used common sheet offers only explicitly free positions");
+  var proof=single.CreateProof(stock,0,9);
+  Check(proof.Placements[0].Bounds==OutputPlan.ProjectSheetCells(stock)[8]&&single.Placements[0].Slot==2&&single.Placements[1].Slot==5,
+   "proof may use an available unassigned position without reallocating the run");
+  bool rejected=false;
+  try{single.CreateProof(stock,0,3);}catch(InvalidDataException){rejected=true;}
+  Check(rejected,"a marked-off cell cannot receive a proof");
+ }
+ static void ProofPrint(bool zebra){
+  var format=LabelSettings.Default();
+  format.HideBarcode=true;format.Texts.Clear();
+  format.UsePaper=true;format.PageWidth=210;format.PageHeight=297;
+  format.Layout=new SheetLayout{Enabled=true,Columns=3,Rows=3,FirstSlot=1,Left=10,Top=10,HorizontalGap=4,VerticalGap=5};
+  var first=PrintPanel.CloneLabel(format);
+  var second=PrintPanel.CloneLabel(format);
+  first.Symbols.Add(new SymbolItem{X=8,Y=8,Width=8,Height=8,Shape=new ShapeContent{Fill=ShapeFill.Black}});
+  second.Symbols.Add(new SymbolItem{X=22,Y=8,Width=8,Height=8,Shape=new ShapeContent{Fill=ShapeFill.Black}});
+  var plan=OutputPlan.Create(new System.Collections.Generic.List<BatchRecord>{
+   new(){Row=4,Count=6,Label=first},new(){Row=9,Count=4,Label=second}
+  },format);
+  using var panel=new PrintPanel(format,plan);
+  Call(panel,"UseRoutedMedia",new PrinterProfile{Printer="Microsoft Print to PDF",Name="Proof stock",Paper="A4",
+   Width=827,Height=1169,X=2,Y=3,IgnoreDriverMargins=true,ZebraZpl=zebra,ZplDpi=300,Darkness=zebra?11.5m:null});
+  var history=new PrintHistoryStore(Path.Combine(dir,zebra?"proof-zebra-history":"proof-windows-history"));
+  Call(panel,"UsePrintHistory",history);
+  using var form=Host(panel);
+  var button=panel.Controls.Find("printProof",true);
+  Check(button.Length==1&&button[0] is Button{Enabled:true},"ready print preview offers a separate proof command");
+  var printer=F<PrinterSettings>(panel,"selectedPrinter");
+  string output=Path.GetFullPath(Path.Combine(dir,"proof-windows.pdf"));
+  printer.PrintToFile=true;printer.PrintFileName=output;
+  F<NumericUpDown>(panel,"copies").Value=10;
+  var scene=F<Image>(F<PrintCanvas>(panel,"preview"),"image");
+  var report=F<PreflightReport>(panel,"currentReport");
+  int productionSubmissions=0,sends=0;
+  typeof(PrintPanel).GetEvent("PrintSubmitted",Hidden).GetAddMethod(true).Invoke(panel,new object[]{(Action<string>)(_=>productionSubmissions++)});
+  string commands=null;
+  if(zebra)Set(panel,"zebraSender",(Action<LabelPrintDocument,PrinterPageGeometry,ZebraSettings,int>)((doc,media,settings,count)=>{
+   var transport=new ProofRawPrinter();
+   ZebraPrint.Send(doc,media,settings,count,transport);
+   commands=transport.Commands;
+   Check(transport.Completed&&transport.Printer=="Microsoft Print to PDF"&&transport.Title.Contains(Loc.T("Skúšobný výtlačok")),
+    "the RAW send finishes on the chosen printer with its proof job title");
+   Check(doc.PageCount==1&&doc.PrinterSettings.Copies==1&&count==1,"one page and copy reach the Zebra transport");
+   Check(doc.OffsetX==2&&doc.OffsetY==3&&doc.IgnoreDriverMargins&&settings.Darkness==11.5m,"proof uses the selected profile calibration and Zebra darkness");
+   sends++;
+  }));
+  bool selected=false,reviewed=false;
+  Exception failure=null;
+  using var timer=new System.Windows.Forms.Timer{Interval=45};
+  timer.Tick+=delegate{
+   foreach(Form dialog in Application.OpenForms){
+    try{
+     if(dialog.Name=="proofPrintOptions"&&!selected){
+      var records=(ComboBox)dialog.Controls.Find("proofRecord",true)[0];
+      var slots=(ComboBox)dialog.Controls.Find("proofSlot",true)[0];
+      Check(records.Items.Count==2&&records.Items[1].ToString().Contains("9"),"selector shows original source rows, with repeated labels grouped");
+      Check(slots.Items.Count==8&&slots.Items[0].ToString().Contains("2"),"used leading cell is omitted from the sheet picker");
+      records.SelectedIndex=1;slots.SelectedIndex=4;
+      selected=true;
+      ((Button)dialog.AcceptButton).PerformClick();
+      break;
+     }
+     if(dialog is OutputReviewDialog review&&selected&&!reviewed){
+      var scope=F<PreflightReport>(review,"report").Plan;
+      Check(scope.Placements.Count==1&&scope.Placements[0].Record==9&&scope.Placements[0].Slot==6,
+       "proof approval contains only the chosen source row and sheet position");
+      Check(scope.Placements[0].Label.Symbols[0].X==22&&scope.PreparedAt==plan.PreparedAt,
+       "proof uses the already resolved source artwork and preparation time");
+      F<CheckBox>(review,"acknowledge").Checked=true;
+      reviewed=true;
+      ((Button)review.AcceptButton).PerformClick();
+      break;
+     }
+    }catch(Exception ex){failure=ex;timer.Stop();if(dialog.Modal)dialog.DialogResult=DialogResult.Cancel;break;}
+   }
+  };
+  timer.Start();((Button)button[0]).PerformClick();
+  Pump(()=>failure!=null||reviewed&&!F<bool>(panel,"busy"));
+  timer.Stop();if(failure!=null)throw failure;
+  Check(selected&&reviewed&&panel.Ready,"proof returns to the ready production preview");
+  Check(ReferenceEquals(scene,F<Image>(F<PrintCanvas>(panel,"preview"),"image"))&&ReferenceEquals(report,F<PreflightReport>(panel,"currentReport")),"proof preserves the production artwork and approval scope");
+  Check(plan.Placements.Count==10&&plan.PageCount==2&&F<NumericUpDown>(panel,"copies").Value==10&&F<Label>(panel,"jobSummary").Text.Contains("100"),"the original hundred labels stay prepared");
+  Check(productionSubmissions==0&&history.List().Count==0,"proof cannot mark production submitted or count toward its history");
+  // Slot 6 starts at (138,60) mm and the calibration adds (2,3) mm.
+  const double inkX=166,inkY=75;
+  if(zebra){
+   Check(sends==1&&commands.StartsWith("~SD11.5\n")&&commands.Split("^XA").Length==2&&
+    commands.Contains("^PW2481\n^LL3507\n")&&commands.Contains("^PQ1,0,1,N"),"ZPL keeps the media, darkness and one-print command");
+   Check(ZplInk(inkX,inkY)&&!ZplInk(152,inkY)&&!ZplInk(38,25),"ZPL ink is only at the selected row's position in slot 6");
+  }else{
+   var pdf=PdfLabelSource.Open(output);
+   var page=pdf.PageSizeMm(0);
+   using var image=pdf.RenderPreview(0);
+   bool Ink(double x,double y)=>image.GetPixel((int)(x*image.Width/page.Width),(int)(y*image.Height/page.Height)).R<100;
+   Check(pdf.PageCount==1&&Math.Abs(page.Width-210)<.2&&Math.Abs(page.Height-297)<.2,"Windows PDF printer receives one real-size A4 sheet");
+   Check(Ink(inkX,inkY)&&!Ink(152,inkY)&&!Ink(38,25),"Windows PDF has just the chosen row artwork at slot 6 with calibration");
+  }
+  bool ZplInk(double x,double y){
+   int column=(int)(x*300/25.4),row=(int)(y*300/25.4);
+   foreach(string line in commands.Split('\n')){
+    if(!line.StartsWith("^FO0,"))continue;
+    var tokens=line[..^3].Split(',');
+    int start=int.Parse(tokens[1].Split('^')[0]),stride=int.Parse(tokens[4]);
+    int byteIndex=(row-start)*stride+column/8;
+    if(row>=start&&byteIndex*2<tokens[5].Length)
+     return (Convert.ToByte(tokens[5].Substring(byteIndex*2,2),16)&(128>>(column%8)))!=0;
+   }
+   return false;
+  }
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ProofSlots();ProofPrint(false);ProofPrint(true);ZebraModes();RoutedMediaRefresh();Reuse();FreshSubmit();OwnedPlans();Ownership();CacheFailures();Responsiveness();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" preview checks including one-label proofs via Microsoft Print to PDF and ZPL");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

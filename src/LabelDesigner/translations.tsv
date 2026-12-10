@@ -1644,3 +1644,14 @@ Hodnota sa doplní z pomenovaného vstupu.	The value comes from the named input.
 Neplatná dvojstĺpcová tabuľka.	Invalid two-column table.	Neplatná dvousloupcová tabulka.	Érvénytelen kétoszlopos táblázat.
 Tabuľka, riadok {0}, stĺpec {1} — {2}	Table, row {0}, column {1} — {2}	Tabulka, řádek {0}, sloupec {1} — {2}	Táblázat, {0}. sor, {1}. oszlop — {2}
 Text sa nezmestí do bunky tabuľky.	Text does not fit in the table cell.	Text se nevejde do buňky tabulky.	A szöveg nem fér el a táblázatcellában.
+Skúšobný výtlačok	Proof print	Zkušební výtisk	Próbanyomat
+Riadok dávky	Batch row	Řádek dávky	Kötegsor
+Riadok dávky {0}	Batch row {0}	Řádek dávky {0}	Kötegsor: {0}
+Etiketa {0}	Label {0}	Etiketa {0}	{0}. címke
+Políčko na hárku	Sheet position	Políčko na archu	Hely az íven
+Políčko {0}	Position {0}	Políčko {0}	{0}. hely
+Vytlačí sa jedna etiketa. Pripravený počet etikiet zostane zachovaný.	One label will print. The prepared quantity stays the same.	Vytiskne se jedna etiketa. Připravený počet etiket zůstane zachován.	Egy címke nyomtatásra kerül. Az előkészített mennyiség változatlan marad.
+Skontrolovať skúšobný výtlačok	Review proof print	Zkontrolovat zkušební výtisk	Próbanyomat ellenőrzése
+Vytlačiť skúšobnú etiketu	Print one proof label	Vytisknout zkušební etiketu	Próbacímke nyomtatása
+Skúšobná tlač bola zrušená.	Proof printing was cancelled.	Zkušební tisk byl zrušen.	A próbanyomtatás megszakadt.
+Skúšobný výtlačok bol odoslaný do tlačového systému Windows.	The proof print was sent to the Windows print spooler.	Zkušební výtisk byl odeslán do tiskového systému Windows.	A próbanyomat elküldve a Windows nyomtatási sorába.
