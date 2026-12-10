@@ -90,6 +90,58 @@ class WorkspaceUiTests {
   WithDialogs(main,()=>Call(main,"Export",format));
   Check(File.Exists(path),format+" export was saved");
  }
+ static void TwoColumnTable(){
+  using var main=CreateEditor(Path.Combine(dir,"table-prefs.xml"));
+  main.Show();
+  var template=new LabelSettings{Width=70,Height=45,HideBarcode=true};
+  var input=new TemplateInput{Name="Batch number",DefaultValue="000123"};
+  template.Inputs.Add(input);
+  Call(main,"Apply",template);
+  var preview=Field<PreviewPanel>(main,"preview");
+  WithDialogs(main,()=>Call(main,"EditLabelTable",-2),window=>{
+   var rows=(DataGridView)window.Controls.Find("labelTableRows",true).Single();
+   ((NumericUpDown)window.Controls.Find("labelTableFrameWidth",true).Single()).Value=52;
+   ((NumericUpDown)window.Controls.Find("labelTableFrameHeight",true).Single()).Value=20;
+   ((NumericUpDown)window.Controls.Find("labelTableLeftPercent",true).Single()).Value=35;
+   rows.Rows[0].Cells["leftText"].Value="Lot";
+   rows.Rows[0].Cells["rightSource"].Value=input.Id;
+   ((Button)window.Controls.Find("addLabelTableRow",true).Single()).PerformClick();
+   rows.Rows[1].Cells["leftText"].Value="Weight";
+   rows.Rows[1].Cells["rightText"].Value="150 g";
+   ((Button)window.Controls.Find("moveLabelTableRowUp",true).Single()).PerformClick();
+   Check(Convert.ToString(rows.Rows[0].Cells["leftText"].Value)=="Weight","table rows can change order");
+   ((Button)window.AcceptButton).PerformClick();
+   return window.DialogResult;
+  });
+  var saved=ActiveLabel(main);
+  Check(saved.Symbols.Count==1&&saved.Texts.Count==0&&preview.SelectedIndex==-3,"table is selected as one editor element");
+  var symbol=saved.Symbols[0];
+  Check(symbol.Width==52&&symbol.Height==20&&symbol.Table.LeftColumnPercent==35&&
+   symbol.Table.Rows[1].Right.InputId==input.Id,"frame, split and named cell source are saved");
+  Check(preview.Scene.Shapes.Count>0&&preview.Scene.Shapes.All(shape=>shape.Element==-3),
+   "resolved table artwork renders in the editor under the same element");
+  Check(QuickPrint.PrepareEditor(saved,DateTime.Today).Label.Symbols[0].Table.Rows[1].Right.Text=="000123",
+   "the canvas uses the named input default with leading zeros");
+  string project=Path.Combine(dir,"table.ean.xml");
+  Engine.Save(project,saved);
+  var reopened=Engine.Load(project);
+  Check(reopened.Symbols[0].Table.Rows[0].Right.Text=="150 g"&&reopened.Symbols[0].Table.Rows[1].Right.InputId==input.Id,
+   "project reload preserves literal cells and bindings");
+  WithDialogs(main,()=>Call(main,"EditSymbol",-3),window=>{
+   var rows=(DataGridView)window.Controls.Find("labelTableRows",true).Single();
+   rows.CurrentCell=rows.Rows[0].Cells["leftText"];
+   ((Button)window.Controls.Find("removeLabelTableRow",true).Single()).PerformClick();
+   Check(rows.Rows.Count==1,"removing a table row updates the dialog");
+   return DialogResult.Cancel;
+  });
+  Check(ActiveLabel(main).Symbols[0].Table.Rows.Count==2,"cancel restores the original table");
+  Call(main,"StepHistory",false);
+  Check(ActiveLabel(main).Symbols.Count==0,"undo removes the whole inserted table");
+  Call(main,"StepHistory",true);
+  Check(ActiveLabel(main).Symbols.Single().Table.Rows.Count==2,"redo restores all table rows");
+  Call(main,"Apply",reopened);
+  main.Close();
+ }
  static void ArtworkColors(){
   using var main=CreateEditor(Path.Combine(dir,"colors-prefs.xml"));
   main.Show();
@@ -586,7 +638,7 @@ class WorkspaceUiTests {
   WithDialogs(recovered,recovered.Close);
  }
 
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

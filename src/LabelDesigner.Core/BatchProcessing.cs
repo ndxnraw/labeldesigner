@@ -50,8 +50,7 @@ namespace EanEtikety {
    public BatchRecord Read(DataTableSource table,string[] row,int rowIndex,int quantity,int index,int number,DateTime instant,bool csv){
     var record=BatchData.Record(Format,row,bindings,quantity,index,number,instant,csv,
      table?.InputKinds(rowIndex),table?.ErrorsFor(rowIndex),catalogColumn,catalog,catalogIndex);
-    if(record.Label!=null&&record.Label.HideBarcode&&record.Label.Symbols.Count==0&&
-        !record.Label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text))){
+    if(record.Label!=null&&!OutputPlan.HasPrintableContent(record.Label)){
      record.AddIssue(-1,null,Loc.T("Dokument neobsahuje nič na tlač."));
      record.PartialPreview=record.Label;record.Label=null;
     }

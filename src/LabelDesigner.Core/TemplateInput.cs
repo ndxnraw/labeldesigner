@@ -80,8 +80,11 @@ namespace EanEtikety {
    meta.Visibility?.InputId==Id||meta.GroupVisibility?.InputId==Id||
    meta.Calculation?.Left.InputId==Id||meta.Calculation?.Right.InputId==Id||meta.InputBinding?.InputId==Id);
 
+  public bool IsReferencedByTable(SymbolItem symbol)=>LabelTableInputs.UsesInput(symbol,Id);
+
   public bool IsReferenced(LabelSettings document)=>document.Metadata.Exists(meta=>IsReferencedBy(meta)||
-   meta?.TextStyleRules?.Exists(rule=>rule?.Condition?.InputId==Id)==true);
+   meta?.TextStyleRules?.Exists(rule=>rule?.Condition?.InputId==Id)==true)||
+   document.Symbols.Exists(IsReferencedByTable);
 
   public static void MergeReferenced(IEnumerable<TemplateInput> source,LabelSettings target){
    foreach(var input in source){

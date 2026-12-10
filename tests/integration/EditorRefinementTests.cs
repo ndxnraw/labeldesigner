@@ -2792,9 +2792,10 @@ class EditorRefinementTests {
   var list=F<ListBox>(form,"elementList");Check(list.ContextMenuStrip!=null,"layer operations are available in context");
   Call(form,"BuildInsertMenu");
   var insert=F<ContextMenuStrip>(form,"insertMenu");
-  Check(insert.Items.Count==9&&insert.Items[1].Text==Loc.T("Knižnica blokov…")&&
+  Check(insert.Items.Count==10&&insert.Items[1].Text==Loc.T("Knižnica blokov…")&&
    insert.Items[3].Text==Loc.T("Obrázok podľa údajov…")&&insert.Items[4].Text==Loc.T("Pridať kód…"),
    "block library and mapped image appear next to the general code chooser");
+  Check(insert.Items[7].Text==Loc.T("Pridať tabuľku…"),"the insert menu offers a table next to line and rectangle");
   var input=F<TextBox>(form,"inspectText");
   input.Focus();input.Select(0,2);Key(input,Keys.Control|Keys.I);
   var styled=((LabelSettings)Call(form,"Read")).Texts[0];

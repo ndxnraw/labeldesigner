@@ -1,5 +1,68 @@
 using System;using System.IO;using System.IO.Compression;using System.Collections.Generic;using System.Drawing;using System.Linq;using System.Windows.Forms;using EanEtikety;
 class BatchImportTests {
+ static void TableInputs(string dir){
+  var template=new LabelSettings{Width=60,Height=40,HideBarcode=true};
+  var batch=new TemplateInput{Name="Batch",DefaultValue="000123",Required=true};
+  template.Inputs.Add(batch);
+  template.Symbols.Add(new SymbolItem{
+   X=4,Y=5,Width=40,Height=8,Table=new LabelTableContent{
+    LeftColumnPercent=40,Rows=new(){new LabelTableRow{
+     Left=new LabelTableCell{Text="LOT"},Right=new LabelTableCell{InputId=batch.Id}
+    }}
+   }
+  });
+  var table=template.Symbols[0].Table;
+  Check(batch.IsReferenced(template),"a table keeps its referenced input definition");
+  var instant=new DateTime(2026,12,9,10,30,0);
+  QuickPrintDraft Print(string value)=>QuickPrint.Prepare(template,null,instant,null,
+   new Dictionary<string,TemplateInputValue>{{batch.Id,new(value)}});
+  var editor=QuickPrint.PrepareEditor(template,instant);
+  Check(editor.CanPrint&&editor.Label.Symbols[0].Table.Rows[0].Right.Text=="000123",
+   "the canvas resolves the input default");
+  var quick=Print("000007");
+  Check(quick.CanPrint&&quick.Label.Symbols[0].Table.Rows[0].Right.Text=="000007"&&
+   quick.Label.Symbols[0].Table.Rows[0].Right.InputId==null&&table.Rows[0].Right.InputId==batch.Id,
+   "quick print preserves leading zeros and does not change the authored binding");
+  Check(!Print("").CanPrint,"a missing required table input prevents printing");
+  var longText=new string('W',70);
+  string detail=string.Format(Loc.T("Tabuľka, riadok {0}, stĺpec {1} — {2}"),1,2,
+   Loc.T("Text sa nezmestí do bunky tabuľky."));
+  var bindings=new List<ColumnBinding>{new(){Target=TemplateInput.Target(batch.Id),Column=1}};
+  var shifted=ProjectXml.Clone(template);
+  shifted.Symbols.Insert(0,new SymbolItem{X=2,Y=2,Width=2,Height=2,Shape=new ShapeContent()});
+  Elements.Meta(shifted,-3).Visibility=new VisibilityRule{InputId=batch.Id,Mode=VisibilityMode.EqualsValue,Value="does not match"};
+  var csv=BatchData.CsvText("Notes;Value\r\n\"Notes on\r\ntwo lines\";000007\r\nNext;"+longText,';');
+  var records=BatchProcessing.Prepare(shifted,csv,true,bindings,-1,1,instant);
+  Check(records[0].Label.Symbols.Single().Table.Rows[0].Right.Text=="000007","table data survives hidden-symbol compaction");
+  var csvIssue=records[1].Issues.Single(issue=>issue.Message==detail);
+  Check(csvIssue.Row==4&&csvIssue.Column==1&&!csvIssue.Blocking,
+   "CSV overflow identifies the original physical line and mapped input column after compaction");
+  var plan=OutputPlan.Create(records,shifted,instant);
+  Check(PreflightReport.Inspect(plan).Issues.Single(issue=>issue.Message==detail).Record==4,
+   "preflight carries the original source row for overflowing cells");
+  string path=Path.Combine(dir,"table-inputs.xlsx");
+  using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){
+   Entry(zip,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Tables' r:id='r1'/></sheets></workbook>");
+   Entry(zip,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+   Entry(zip,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Notes</t></is></c><c r='B1' t='inlineStr'><is><t>Value</t></is></c></row><row r='6'><c r='B6' t='inlineStr'><is><t>"+longText+"</t></is></c></row></sheetData></worksheet>");
+  }
+  var sheet=BatchData.Xlsx(path).Single();
+  var sheetRecords=BatchProcessing.Prepare(template,sheet,true,bindings,-1,1,instant);
+  var xlsxIssue=sheetRecords.SelectMany(record=>record.Issues).Single(issue=>issue.Message==detail);
+  Check(xlsxIssue.Row==6&&xlsxIssue.Column==1,"XLSX overflow identifies the worksheet row and mapped column");
+  var different=ProjectXml.Clone(template);
+  different.Inputs.Clear();
+  var broken=QuickPrint.PrepareEditor(different,instant);
+  string missing=string.Format(Loc.T("Tabuľka, riadok {0}, stĺpec {1} — {2}"),1,2,
+   Loc.T("Pomenovaný vstup už nie je dostupný."));
+  Check(!broken.CanPrint&&broken.Issues.Single(issue=>issue.Message==missing).Element==-3,
+   "missing definitions name the affected visible table cell");
+  var block=LabelBlock.Capture(template,new[]{-3},"Table");
+  var destination=new LabelSettings{HideBarcode=true};
+  block.Insert(destination);
+  Check(destination.Inputs.Single().Id==batch.Id&&destination.Symbols[0].Table.Rows[0].Right.InputId==batch.Id,
+   "reusable blocks retain inputs used only by table cells");
+ }
  static void CatalogSessionPlans(){
   var template=LabelSettings.Default();template.Kind=128;
   var lot=new TemplateInput{Name="Lot",Required=true};
@@ -1496,7 +1559,7 @@ class BatchImportTests {
   catch(InvalidDataException ex){Check(ex.Message.Contains("4"),"CSV syntax error cites the source line");}
  }
  static int count;static void Check(bool b,string message){count++;if(!b)throw new Exception(message);}static void Entry(ZipArchive z,string name,string content){using(var w=new StreamWriter(z.CreateEntry(name).Open()))w.Write(content);}
- [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{CatalogSessionPlans();CatalogFirstQuickPrint(dir);RoutedBatch(dir);SharedCatalogPatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
+ [STAThread]static void Main(string[] args){string dir=args[0];Directory.CreateDirectory(dir);try{TableInputs(dir);CatalogSessionPlans();CatalogFirstQuickPrint(dir);RoutedBatch(dir);SharedCatalogPatch(dir);SharedCatalogJobs(dir);CatalogBatch(dir);FormattedFields(dir);SavedReferences(dir);Comparison();PortableBackup(dir);PortableBatchBackup(dir);QuickTemplate(dir);Presets();CsvValidation();string file=Path.Combine(dir,"source.xlsx");using(var fs=File.Create(file))using(var z=new ZipArchive(fs,ZipArchiveMode.Create)){
  Entry(z,"xl/workbook.xml","<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='Products' r:id='r1'/><sheet name='Other' r:id='r2'/></sheets></workbook>");Entry(z,"xl/_rels/workbook.xml.rels","<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/><Relationship Id='r2' Target='worksheets/sheet2.xml'/></Relationships>");Entry(z,"xl/styles.xml","<styleSheet><numFmts><numFmt numFmtId='164' formatCode='000000'/></numFmts><cellXfs><xf numFmtId='0'/><xf numFmtId='164'/><xf numFmtId='14'/></cellXfs></styleSheet>");Entry(z,"xl/sharedStrings.xml","<sst><si><t>Žltý čaj</t></si></sst>");Entry(z,"xl/worksheets/sheet1.xml","<worksheet><sheetData><row r='1'><c r='A1' s='1'><v>123</v></c><c r='B1' t='s'><v>0</v></c><c r='C1' s='2'><v>45292</v></c><c r='D1'><f>1+1</f><v>2</v></c><c r='E1'><f>1+1</f></c></row><row r='3'><c r='A3' t='inlineStr'><is><t>000045</t></is></c></row></sheetData></worksheet>");Entry(z,"xl/worksheets/sheet2.xml","<worksheet><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>Other sheet</t></is></c></row></sheetData></worksheet>");}
  var tables=BatchData.Xlsx(file);Check(tables.Count==2&&tables[1].Name=="Other","sheet selection");Check(tables[0].Rows[0][0]=="000123"&&tables[0].Rows[2][0]=="000045","formatted and text leading zeros");Check(tables[0].Rows[0][1]=="Žltý čaj","shared strings unicode");Check(tables[0].Rows[0][2]=="2024-01-01","Excel numeric date");Check(tables[0].Rows[0][3]=="2"&&tables[0].Rows[0][4].StartsWith("!ERROR"),"formula cached result versus error");Check(tables[0].Rows[1].Length==0,"sparse row number retained");
  var persisted=LabelSettings.Default();persisted.Texts.Add(new TextItem{Text="Second"});persisted.Batch.Bindings.Add(new ColumnBinding{Target="text:1",Column=3});persisted=ProjectXml.Clone(persisted);Check(persisted.Batch.Bindings[0].Column==3,"batch mapping project roundtrip");Elements.Remove(persisted,new List<int>{0});Check(persisted.Batch.Bindings[0].Target=="text:0","mapping follows surviving element after deletion");var label=LabelSettings.Default();label.Kind=128;var mappings=new List<ColumnBinding>{new ColumnBinding{Target="code",Column=0},new ColumnBinding{Target="text:0",Column=1}};var record=BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today);Check(record.Error==null&&record.Count==2&&record.Label.Ean=="000123","mapped record quantity");mappings[1].Column=4;Check(BatchData.Record(label,tables[0].Rows[0],mappings,3,0,1,DateTime.Today).Error!=null,"formula error blocks mapped row");

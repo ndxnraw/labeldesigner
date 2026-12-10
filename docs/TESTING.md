@@ -381,6 +381,12 @@ Windows Microsoft Print to PDF driver. `BarcodeZebraTests` compares the raw
 ZPL dots with the monochrome preview and checks code readability after the
 conversion. `PrintPreviewTests` checks switching between Windows and Zebra.
 
+For two-column label tables, `WorkspaceUiTests` checks row editing, frame
+dimensions, input selection, preview, saved projects and undo. `BatchImportTests`
+checks named input resolution and the original source row on overflow.
+`OutputTests` checks the fixed cell geometry, Windows rendering and exports
+to PDF, SVG and ZPL.
+
 ## Preview performance comparison
 
 `scripts/measure-preview.ps1 -Results build/preview-modern` runs the optional

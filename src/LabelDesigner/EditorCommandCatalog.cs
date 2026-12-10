@@ -43,6 +43,7 @@ namespace EanEtikety {
     new("add-code","Pridať kód…",insert,HeaderIcon.Barcode,()=>ChooseBarcode(false),()=>symbols.Count<20),
     new("add-line","Pridať čiaru…",insert,HeaderIcon.Image,()=>EditShape(-2,true),()=>symbols.Count<20),
     new("add-rectangle","Pridať obdĺžnik…",insert,HeaderIcon.Image,()=>EditShape(-2,false),()=>symbols.Count<20),
+    new("add-label-table",AddLabelTableTitle,insert,HeaderIcon.Table,()=>EditLabelTable(-2),()=>symbols.Count<20&&!LayoutVariantPreviewActive),
     new("blocks","Knižnica blokov…",insert,HeaderIcon.Library,ShowBlockLibrary,WorkspaceReady),
     new("left-panel","Ľavý panel",view,HeaderIcon.Panels,()=>SetStudioPanel(0,studioBody.ColumnStyles[0].Width==0)),
     new("properties","Vlastnosti","Príkazy editora",HeaderIcon.Panels,FocusInspector,Default:Keys.F4),

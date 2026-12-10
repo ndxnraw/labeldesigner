@@ -87,7 +87,8 @@ public class OutputPlan {
   return plan;
  }
  static bool ValidSheetDimension(double dimension)=>dimension>=10&&dimension<=500;
- static bool HasPrintableContent(LabelSettings label)=>!label.HideBarcode||label.Symbols.Count>0||
+ internal static bool HasPrintableContent(LabelSettings label)=>!label.HideBarcode||
+  label.Symbols.Exists(symbol=>symbol!=null&&(symbol.Table?.HasPrintableContent??true))||
   label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text));
  static RectangleF CellBounds(LabelSettings format,int cell,int columns,double left,double top,double gapX,double gapY)=>
   new RectangleF((float)(left+cell%columns*(format.Width+gapX)),(float)(top+cell/columns*(format.Height+gapY)),

@@ -672,6 +672,15 @@ pri spustení pôvodného EXE alebo použite --no-update-redirect. Ďalšie info
 
 scripts/build.cmd zostaví aplikáciu bez nových závislostí.
 scripts/test.cmd spustí dostupné regresné testy.
+DVOJSTĹPCOVÁ TABUĽKA NA ETIKETE
+Otvorte Vložiť → Pridať tabuľku… Nastavte rám a podiel ľavého stĺpca.
+Zobrazené rozmery oboch stĺpcov a výška riadka sú v milimetroch.
+Riadky sa dajú pridávať, odstraňovať a presúvať hore alebo dole.
+V každej bunke zadajte text alebo v zdroji vyberte pomenovaný vstup.
+Pri rýchlom vyplnení sa použijú zadané hodnoty, pri dávke mapovanie CSV/XLSX.
+Predtlačová kontrola uvádza riadok a stĺpec bunky, v ktorej text preteká.
+Kontrola dávky pridá aj pôvodné číslo riadka zo zdrojového súboru.
+
 FARBY V EDITORE A TLAČ ZEBRA
 Vlastnosti textu obsahujú voľbu Farba textu… Dvojklik na čiaru alebo obdĺžnik
 otvorí ich nastavenia farieb. Farbu môžete vybrať, zadať ako #RRGGBB alebo

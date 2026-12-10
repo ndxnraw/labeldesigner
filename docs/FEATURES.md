@@ -29,6 +29,12 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 
 ## Nové možnosti
 
+- **Dvojstĺpcová tabuľka** v ponuke **Vložiť → Pridať tabuľku…** sa presúva
+  ako jeden prvok. Nastavte šírku a výšku rámu, podiel ľavého stĺpca, veľkosť
+  písma a viditeľnosť oddeľovačov. Tabuľka má najviac 20 rovnako vysokých
+  riadkov. Obe bunky v riadku môžu používať pevný text alebo pomenovaný vstup,
+  ktorý doplní rýchle vyplnenie či mapovanie CSV/XLSX. Text sa zalamuje v bunke.
+  Ak prekročí rám, upozornenie označí bunku a pri dávke aj pôvodný riadok súboru.
 - **Farby v editore.** Farbu textu nastavíte vo vlastnostiach prvku. Pri úprave
   čiary alebo obdĺžnika môžete zvoliť farbu čiary, obrysu a výplne podľa tvaru.
   **Projekt → Paleta farieb šablóny…** uloží do projektu až 32 farieb na ďalšie

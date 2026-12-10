@@ -178,6 +178,7 @@ namespace EanEtikety {
     foreach(var issue in issues)if(issue.Element!=-2)issue.Element=indices.Find(index=>Elements.SourceIndex(label,index)==issue.Element);
    }
    foreach(var error in ruleErrors)issues.Add(new LabelIssue{Blocking=true,Message=error.Message,SourceElement=error.Element});
+   LabelTableInputs.Apply(label,resolvedInputs,(_,issue)=>issues.Add(issue));
    if(outputCulture!=null)LabelDataFormat.ApplyFields(label,outputCulture,
     index=>inputKinds.GetValueOrDefault(Elements.SourceIndex(label,index),TextInputKind.Text),
     (index,message)=>{
@@ -217,7 +218,7 @@ namespace EanEtikety {
      issue.Message=input.Describe(template,original,message);
     }
    }
-   if(label.HideBarcode&&label.Symbols.Count==0&&!label.Texts.Exists(text=>!string.IsNullOrWhiteSpace(text.Text))){
+   if(!OutputPlan.HasPrintableContent(label)){
     string empty=Loc.T("Dokument neobsahuje nič na tlač.");
     if(!issues.Exists(issue=>issue.Blocking&&issue.Message==empty))issues.Add(new LabelIssue{Blocking=true,Message=empty});
    }

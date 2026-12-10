@@ -1,5 +1,132 @@
-using System;using System.IO;using System.Drawing;using System.Drawing.Printing;using System.Linq;using System.Text;using EanEtikety;
-class OutputTests{static string dir;static void Check(bool value,string text){if(!value)throw new Exception(text);}[STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{NativeColors();Run();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS native RGB color, SVG, PDF, ZPL conversion, Windows printing, empty document, immutable snapshot, three pages and physical page sizes; Microsoft Print to PDF only.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+using System;using System.IO;using System.Drawing;using System.Drawing.Printing;using System.Linq;using System.Text;using System.Xml.Linq;using EanEtikety;
+class OutputTests{static string dir;static void Check(bool value,string text){if(!value)throw new Exception(text);}[STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{NativeColors();NativeTable();Run();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS native RGB color, fixed-frame tables, SVG, PDF, ZPL conversion, Windows printing, empty document, immutable snapshot, three pages and physical page sizes; Microsoft Print to PDF only.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+static void NativeTable(){
+ var label=LabelSettings.Default();
+ label.HideBarcode=true;
+ label.Dpi=254;
+ label.Texts.Clear();
+ var input=new TemplateInput{Name="Batch number",DefaultValue="000127"};
+ label.Inputs.Add(input);
+ var table=new SymbolItem{X=5,Y=5,Width=50,Height=30,Table=new LabelTableContent{LeftColumnPercent=40,FontSize=10}};
+ table.Table.Rows.Add(new LabelTableRow{Left=new LabelTableCell{Text="Batch"},Right=new LabelTableCell{InputId=input.Id}});
+ table.Table.Rows.Add(new LabelTableRow{Left=new LabelTableCell{Text="Weight"},Right=new LabelTableCell{Text="20 kg"}});
+ table.Table.Rows.Add(new LabelTableRow{Left=new LabelTableCell{Text="Use by"},Right=new LabelTableCell{Text="2026-12-31"}});
+ label.Symbols.Add(table);
+ var symbolCopy=table.Copy();
+ symbolCopy.Table.Rows[0].Right.Text="changed copy";
+ Check(table.Table.Rows[0].Right.Text==""&&table.Table.Rows[0].Right.InputId==input.Id,"copied table owns its cells");
+
+ string project=Path.Combine(dir,"table.ean.xml");
+ Engine.Save(project,label);
+ var loaded=Engine.Load(project);
+ var body=loaded.Symbols.Single().Table;
+ Check(body.LeftColumnPercent==40&&body.ShowDividers&&body.Rows.Count==3&&body.Rows[0].Right.InputId==input.Id,
+  "table settings and named binding survive saving and loading");
+ Check(!LabelChecks.Inspect(loaded).Any(),"ordinary text fits the fixed table");
+ var plan=OutputPlan.Create(loaded);
+ Check(plan.Placements.Count==1,"a label with only a table is printable");
+ Check(plan.Placements[0].Label.Symbols[0].Table.Rows[0].Right.Text=="000127",
+  "the shared output receives the bound cell value including leading zeros");
+
+ bool HasInk(Bitmap bitmap,double widthMm,double heightMm,double x,double y,double tolerance=.1){
+  int left=Math.Max(0,(int)Math.Floor((x-tolerance)*bitmap.Width/widthMm));
+  int right=Math.Min(bitmap.Width-1,(int)Math.Ceiling((x+tolerance)*bitmap.Width/widthMm));
+  int top=Math.Max(0,(int)Math.Floor((y-tolerance)*bitmap.Height/heightMm));
+  int bottom=Math.Min(bitmap.Height-1,(int)Math.Ceiling((y+tolerance)*bitmap.Height/heightMm));
+  for(int row=top;row<=bottom;row++)
+   for(int column=left;column<=right;column++)
+    if(bitmap.GetPixel(column,row).R<130)return true;
+  return false;
+ }
+ void CheckRules(Bitmap image,double width,double height,string output,double tolerance=.1){
+  Check(HasInk(image,width,height,25,32,tolerance)&&HasInk(image,width,height,45,15,tolerance)&&
+   HasInk(image,width,height,45,25,tolerance)&&!HasInk(image,width,height,24,32,tolerance),
+   output+" preserves the 40% divider and equal row heights");
+  Check(HasInk(image,width,height,10,8,2.1)&&HasInk(image,width,height,29,8,2.1),
+   output+" renders literal and bound cell text away from the separator lines");
+ }
+ using(var image=Engine.Render(loaded))CheckRules(image,60,45,"editor scene");
+ using(var document=new LabelPrintDocument(loaded,plan))
+ using(var image=new Bitmap(600,450)){
+  image.SetResolution(254,254);
+  using(var drawing=Graphics.FromImage(image)){drawing.Clear(Color.White);document.RenderPage(drawing,0);}
+  CheckRules(image,60,45,"Windows print renderer");
+ }
+ string windowsPdf=Path.Combine(dir,"table-windows-driver.pdf");
+ using(var document=new LabelPrintDocument(loaded,plan)){
+  document.PrinterSettings.PrinterName="Microsoft Print to PDF";
+  document.ValidatePrinter();
+  document.DefaultPageSettings.PaperSize=document.PrinterSettings.PaperSizes.Cast<PaperSize>().First(paper=>paper.Kind==PaperKind.A4);
+  document.PrinterSettings.PrintToFile=true;
+  document.PrinterSettings.PrintFileName=windowsPdf;
+  document.PrintController=new StandardPrintController();
+  document.Print();
+ }
+ var driver=PdfLabelSource.Open(windowsPdf);
+ var driverSize=driver.PageSizeMm(0);
+ using(var image=driver.RenderPreview(0))CheckRules(image,driverSize.Width,driverSize.Height,"Windows PDF driver",.4);
+
+ string pdf=Path.Combine(dir,"table.pdf");
+ JobOutput.Export(pdf,"pdf",plan,loaded.Dpi);
+ var exported=PdfLabelSource.Open(pdf);
+ var page=exported.PageSizeMm(0);
+ Check(Math.Abs(page.Width-60)<.1&&Math.Abs(page.Height-45)<.1,"PDF preserves the physical page size");
+ using(var image=exported.RenderPreview(0))CheckRules(image,page.Width,page.Height,"vector PDF",.15);
+ string svg=Path.Combine(dir,"table.svg");
+ JobOutput.Export(svg,"svg",plan,loaded.Dpi);
+ var root=XDocument.Load(svg).Root;
+ var svgNamespace=root.Name.Namespace;
+ var paths=root.Descendants(svgNamespace+"path").ToList();
+ Check((string)root.Attribute("viewBox")=="0 0 60 45"&&paths.Count==7,"vector SVG exports the frame and six cells");
+ var rules=(string)paths[0].Attribute("d");
+ Check(rules.Contains("M24.875 5 L25.125 5")&&rules.Contains("M5 14.875")&&rules.Contains("M5 24.875"),
+  "SVG preserves the divider and equal row heights");
+ var rightSecondClip=root.Descendants(svgNamespace+"clipPath")
+  .Single(clip=>(string)clip.Attribute("id")=="c4").Element(svgNamespace+"rect");
+ Check((string)rightSecondClip.Attribute("x")=="25.7"&&(string)rightSecondClip.Attribute("y")=="15.7"&&
+  (string)rightSecondClip.Attribute("width")=="28.6"&&(string)rightSecondClip.Attribute("height")=="8.6",
+  "SVG clips the second right cell to its padded bounds");
+ string zpl=Path.Combine(dir,"table.zpl");
+ JobOutput.Export(zpl,"zpl",plan,loaded.Dpi);
+ using(var image=ZplImport.Render(File.ReadAllText(zpl),254,60,45,out _)){
+  Check(image.Size==new Size(600,450),"ZPL uses the exact page at its selected DPI");
+  CheckRules(image,60,45,"Zebra ZPL");
+ }
+
+ var blank=ProjectXml.Clone(loaded);
+ blank.Inputs[0].DefaultValue="";
+ var blankTable=blank.Symbols[0].Table;
+ blankTable.ShowDividers=false;
+ foreach(var row in blankTable.Rows){row.Left.Text=" ";row.Right.Text="";}
+ var blankDraft=QuickPrint.PrepareEditor(blank,DateTime.Today);
+ Check(!blankDraft.CanPrint&&blankDraft.Issues.Any(issue=>issue.Message==Loc.T("Dokument neobsahuje nič na tlač.")),
+  "a table without rules or resolved values is detected as blank");
+ var blankBatch=BatchProcessing.Prepare(blank,null,false,new(),-1,1,DateTime.Today).Single();
+ Check(blankBatch.Label==null&&blankBatch.Error==Loc.T("Dokument neobsahuje nič na tlač.")&&blankBatch.Row==1,
+  "a blank resolved table produces an actionable batch row error");
+ bool blankRejected=false;
+ try{OutputPlan.Create(blank);}catch(InvalidDataException){blankRejected=true;}
+ Check(blankRejected,"the output plan rejects a blank table-only label");
+ blankTable.ShowDividers=true;
+ Check(OutputPlan.Create(blank).Placements.Count==1,"dividers alone are genuine printable artwork");
+
+ body.Rows[1].Right.Text=string.Join(" ",Enumerable.Repeat("Long description",15));
+ var overflow=LabelChecks.Inspect(loaded).Single();
+ Check(!overflow.Blocking&&overflow.Element==-3&&overflow.Message.Contains("2"),
+  "table overflow identifies a specific cell in its original element");
+ using(var scene=VectorArt.Build(loaded)){
+  Check(scene.Shapes.All(shape=>shape.Element==-3&&shape.Clip.Left>=5&&shape.Clip.Right<=55&&shape.Clip.Top>=5&&shape.Clip.Bottom<=35),
+   "overflow is clipped to the fixed table frame and never adds page artwork");
+  Check(scene.Shapes.Any(shape=>shape.Clip.Top>15&&shape.Clip.Bottom<25&&shape.Clip.X>25),
+   "right column overflow remains clipped in the second row");
+ }
+ loaded.Symbols[0].Table.ShowDividers=false;
+ using(var image=Engine.Render(loaded))Check(!HasInk(image,60,45,25,32),"row and column rules can be hidden");
+ loaded.Symbols[0].Table.LeftColumnPercent=double.NaN;
+ bool invalid=false;
+ try{Engine.ValidateDraft(loaded);}catch(InvalidDataException){invalid=true;}
+ Check(invalid,"nonfinite column split is rejected in draft validation");
+}
 static void NativeColors(){
  const string red="#CC2244",blue="#3366CC",gold="#F0CC44",green="#119944";
  var label=LabelSettings.Default();

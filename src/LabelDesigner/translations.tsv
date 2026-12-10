@@ -1623,3 +1623,24 @@ Farby v palete {0}/{1}	Palette colors {0}/{1}	Barvy v paletě {0}/{1}	Színek a 
 Farba musí mať formát #RRGGBB.	Enter a color as #RRGGBB.	Barva musí mít formát #RRGGBB.	A szín formátuma #RRGGBB legyen.
 Neplatná paleta farieb.	Invalid color palette.	Neplatná paleta barev.	Érvénytelen színpaletta.
 Čiernobiely náhľad Zebra (ZPL)	Black-and-white Zebra preview (ZPL)	Černobílý náhled Zebra (ZPL)	Fekete-fehér Zebra előnézet (ZPL)
+Pridať tabuľku…	Add table…	Přidat tabulku…	Táblázat hozzáadása…
+Upraviť tabuľku…	Edit table…	Upravit tabulku…	Táblázat szerkesztése…
+Dvojstĺpcová tabuľka	Two-column table	Dvousloupcová tabulka	Kétoszlopos táblázat
+Šírka rámu	Frame width	Šířka rámu	Keret szélessége
+Výška rámu	Frame height	Výška rámu	Keret magassága
+Podiel ľavého stĺpca	Left column share	Podíl levého sloupce	Bal oldali oszlop aránya
+Zobraziť rám a oddeľovače	Show border and dividers	Zobrazit rám a oddělovače	Keret és elválasztók megjelenítése
+Riadky tabuľky	Table rows	Řádky tabulky	Táblázatsorok
+Text vľavo	Left text	Text vlevo	Bal oldali szöveg
+Zdroj vľavo	Left source	Zdroj vlevo	Bal oldali forrás
+Text vpravo	Right text	Text vpravo	Jobb oldali szöveg
+Zdroj vpravo	Right source	Zdroj vpravo	Jobb oldali forrás
+Pridať riadok	Add row	Přidat řádek	Sor hozzáadása
+Odstrániť riadok	Remove row	Odebrat řádek	Sor eltávolítása
+Posunúť hore	Move up	Posunout nahoru	Mozgatás felfelé
+Posunúť dole	Move down	Posunout dolů	Mozgatás lefelé
+Ľavý stĺpec {0:0.##} mm · Pravý stĺpec {1:0.##} mm · Výška riadka {2:0.##} mm	Left column {0:0.##} mm · Right column {1:0.##} mm · Row height {2:0.##} mm	Levý sloupec {0:0.##} mm · Pravý sloupec {1:0.##} mm · Výška řádku {2:0.##} mm	Bal oszlop {0:0.##} mm · Jobb oszlop {1:0.##} mm · Sormagasság {2:0.##} mm
+Hodnota sa doplní z pomenovaného vstupu.	The value comes from the named input.	Hodnota se doplní z pojmenovaného vstupu.	Az érték a névvel ellátott bemenetből származik.
+Neplatná dvojstĺpcová tabuľka.	Invalid two-column table.	Neplatná dvousloupcová tabulka.	Érvénytelen kétoszlopos táblázat.
+Tabuľka, riadok {0}, stĺpec {1} — {2}	Table, row {0}, column {1} — {2}	Tabulka, řádek {0}, sloupec {1} — {2}	Táblázat, {0}. sor, {1}. oszlop — {2}
+Text sa nezmestí do bunky tabuľky.	Text does not fit in the table cell.	Text se nevejde do buňky tabulky.	A szöveg nem fér el a táblázatcellában.

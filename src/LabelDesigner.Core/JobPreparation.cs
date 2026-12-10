@@ -21,7 +21,7 @@ namespace EanEtikety {
  public static class JobPreparation {
   public static bool HasDynamicArtwork(LabelSettings label)=>label.Languages!=null||ConditionalVisibility.HasRules(label)||
    TextStyleRule.HasRules(label)||HasImageMappings(label)||LabelDataFormat.HasFields(label)||FieldCalculation.HasFields(label)||NamedInputBinding.HasFields(label)||
-   label.VerticalStacks.Count>0||label.Inputs.Count>0;
+   label.VerticalStacks.Count>0||label.Inputs.Count>0||LabelTableInputs.HasBindings(label);
   static bool HasImageMappings(LabelSettings label)=>label.Symbols?.Exists(symbol=>symbol?.ImageMapping!=null)==true;
 
   internal static LabelSettings CloneForPreparation(LabelSettings template){

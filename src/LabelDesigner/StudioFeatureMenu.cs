@@ -55,6 +55,7 @@ public partial class MainForm {
    EditorMenuItem("add-code"),
    EditorMenuItem("add-line"),
    EditorMenuItem("add-rectangle"),
+   EditorMenuItem("add-label-table"),
    FeatureItem("Symbol Zálohované",HeaderIcon.Deposit,()=>EditSymbol(-2)),EditorMenuItem("paste-image")});
   if(hideBarcode)insertMenu.Items.Insert(5,FeatureItem("Obnoviť hlavný kód",HeaderIcon.Barcode,AddBarcodeObject));
  }

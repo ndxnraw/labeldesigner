@@ -147,12 +147,17 @@ namespace EanEtikety {
       var remap=new Dictionary<string,string>(StringComparer.Ordinal);
       foreach(int element in Elements.Indices(label))remap[Elements.FieldTarget(Elements.SourceIndex(label,element))]=Elements.FieldTarget(element);
       var filteredColumns=new Dictionary<string,int>(StringComparer.Ordinal);
-      foreach(var pair in columns)if(remap.TryGetValue(pair.Key,out string target))filteredColumns[target]=pair.Value;
+      foreach(var pair in columns){
+       if(TemplateInput.TryTarget(pair.Key,out _))filteredColumns[pair.Key]=pair.Value;
+       else if(remap.TryGetValue(pair.Key,out string target))filteredColumns[target]=pair.Value;
+      }
       columns=filteredColumns;
       foreach(var issue in record.Issues)if(issue.Target!=null&&remap.TryGetValue(issue.Target,out string target))issue.Target=target;
      }
      foreach(var error in ruleErrors)record.AddIssue(error.Column,null,error.Message);
     }
+    List<(SymbolItem Symbol,LabelIssue Issue)> tableFailures=null;
+    LabelTableInputs.Apply(label,inputs,(symbol,issue)=>(tableFailures??=new()).Add((symbol,issue)));
     if(outputCulture!=null)LabelDataFormat.ApplyFields(label,outputCulture,field=>
      kinds.GetValueOrDefault(Elements.SourceIndex(label,field)),
      (field,message)=>AddFieldIssue(record,columns,Elements.FieldTarget(field),Describe(field,message)));
@@ -165,7 +170,7 @@ namespace EanEtikety {
      record.AddIssue(columns.GetValueOrDefault(target,-1),target,issue.Message,issue.Blocking);
     }
     ValidatePreparedLabel(record,label,columns,Describe,
-     field=>bound.ContainsKey(Elements.SourceIndex(label,field)));
+     field=>bound.ContainsKey(Elements.SourceIndex(label,field)),tableFailures);
    }catch(OperationCanceledException){throw;}
     catch(Exception ex){record.AddIssue(-1,null,ex.Message);}
    WorkContext.Check();
@@ -190,7 +195,7 @@ namespace EanEtikety {
   }
 
   static void ValidatePreparedLabel(BatchRecord record,LabelSettings label,Dictionary<string,int> columns,
-      Func<int,string,string> describe,Predicate<int> linked) {
+      Func<int,string,string> describe,Predicate<int> linked,List<(SymbolItem Symbol,LabelIssue Issue)> tableFailures) {
    try { Engine.Validate(label); }
    catch(OperationCanceledException){throw;}
    catch(Exception) {
@@ -228,8 +233,18 @@ namespace EanEtikety {
     string message=bound?describe(i,warning):QuickPrint.Name(label,i)+" — "+warning;
     record.AddIssue(columns.TryGetValue(target,out int column)?column:-1,target,message,false);
    }
+   if(tableFailures!=null)foreach(var (symbol,issue) in tableFailures)
+    AddTableIssue(issue,-3-label.Symbols.IndexOf(symbol));
+   for(int i=0;i<label.Symbols.Count;i++)
+    if(label.Symbols[i].Table!=null)
+     foreach(var issue in LabelTableContent.Inspect(label.Symbols[i],-3-i))AddTableIssue(issue,issue.Element);
    if(record.Error==null)record.Label=label;
    else record.PartialPreview=label;
+
+   void AddTableIssue(LabelIssue issue,int element){
+    int column=issue.InputId==null?-1:columns.GetValueOrDefault(TemplateInput.Target(issue.InputId),-1);
+    record.AddIssue(column,Elements.FieldTarget(element),issue.Message,issue.Blocking);
+   }
   }
 
   static bool ValidField(BatchRecord record,Dictionary<string,int> columns,int field,Func<int,string,string> describe,Action validate) {
