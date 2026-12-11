@@ -11,7 +11,7 @@ namespace EanEtikety {
   const string VariantGeometryHint="Náhľad variantu · rozmery a polohu upravíte v správe variantov.";
   List<LabelLayoutVariant> labelLayoutVariants=new();
   string activeLayoutVariantId;
-  Button canvasLayoutVariant;
+  ModernButton canvasLayoutVariant;
   UiContextMenuStrip canvasLayoutMenu;
   bool LayoutVariantPreviewActive=>activeLayoutVariantId!=null;
 

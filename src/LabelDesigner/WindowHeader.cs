@@ -22,6 +22,12 @@ public partial class MainForm {
   if(studio==null||editorTools==null||layingOutHeader||WindowState==FormWindowState.Minimized||ClientSize.Width<=0||editorTools.Width<=0)return;
   layingOutHeader=true;
   try{
+   foreach(Control control in editorTools.Controls)
+    if(control is HeaderActionButton history){
+     int side=Math.Max(LogicalToDeviceUnits(36),history.Font.Height+12);
+     history.Size=new Size(side,side);
+    }
+   if(compactHeaderCommands!=null)FitEditorCommands(editorTools,compactHeaderCommands);
    float dpi=DeviceDpi/96f;
    float height=ToolbarHeight(editorTools,editorTools.ClientSize.Width,(int)Math.Ceiling(44*dpi));
    if(Math.Abs(studio.RowStyles[0].Height-height)>.5)studio.RowStyles[0].Height=height;

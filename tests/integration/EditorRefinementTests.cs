@@ -2528,6 +2528,16 @@ class EditorRefinementTests {
   Drive(owner,"namedTextStyles",manager=>{
    Drive(owner,"namedTextStyleName",edit=>{
     Find(edit,"namedTextStyleName").Text="Product style";
+    var alignment=Find(edit,"namedTextStyleAlignment");
+    var directions=All<RadioButton>(alignment).OrderBy(choice=>choice.TabIndex).ToArray();
+    Check(directions.Length==2&&directions[0].Checked,"both alignments are visible and left is initially selected");
+    edit.Font=UiFonts.Get(21);
+    edit.PerformLayout();Application.DoEvents();
+    Check(directions.All(choice=>choice.Visible&&alignment.ClientRectangle.Contains(choice.Bounds)&&choice.Height>=choice.Font.Height),
+     "both alignment choices fit with 200% text");
+    directions[0].Focus();
+    Check((bool)Call(directions[0],"ProcessDialogKey",Keys.Right)&&directions[1].Checked&&!directions[0].Checked,
+     "arrow keys choose center alignment without opening a dropdown");
     ((NumericUpDown)Find(edit,"namedTextStyleSize")).Value=18;
     ((CheckBox)Find(edit,"namedTextStyleFit")).Checked=true;
     ((NumericUpDown)Find(edit,"namedTextStyleMinimum")).Value=9;
@@ -2537,7 +2547,8 @@ class EditorRefinementTests {
    manager.AcceptButton.PerformClick();
   },()=>{((Button)Find(owner,"multiTextStyles")).PerformClick();return null;});
   var current=(LabelSettings)Call(owner,"Read");
-  Check(current.NamedTextStyles.Count==1&&current.Texts[0].Size==18&&current.Texts[1].Size==18&&current.Texts[2].Size==10&&
+  Check(current.NamedTextStyles.Count==1&&current.NamedTextStyles[0].Center&&current.Texts[0].Center&&current.Texts[1].Center&&
+   current.Texts[0].Size==18&&current.Texts[1].Size==18&&current.Texts[2].Size==10&&
    NamedTextStyle.ForField(current,2)==null&&preview.Selection.Count==3&&current.Texts[0].AutoWidth&&
    StyledText.At(current.Texts[0],0)==(TextEmphasis.Bold|TextEmphasis.Italic),
    "actual editor assigns a created style to selected unlocked texts and keeps mixed formatting");
@@ -2782,6 +2793,10 @@ class EditorRefinementTests {
   foreach(string name in new[]{"projectCommand","insertCommand","batchCommand","viewCommand","exportCommand","printCommand"})
    Check(row.Controls.ContainsKey(name)&&row.Controls[name].Text.Length>0,"visible named command: "+name);
   var preview=F<PreviewPanel>(form,"preview");var zoom=F<Button>(form,"canvasZoomMode");
+  var template=(LabelSettings)Call(form,"Read");
+  const string longName="Názov produktu a dlhý text pre zoradenie vrstiev";
+  template.Texts[0].Text=longName;
+  Call(form,"Apply",template);
   Check(zoom.Parent.Parent==preview.Parent,"zoom belongs to the canvas area");
   preview.Focus();Key(form,Keys.Control|Keys.Oemplus);Check(preview.ViewZoom>0,"keyboard zoom changes only canvas scale");
   Key(form,Keys.Control|Keys.D0);Check(preview.ViewZoom==0,"keyboard resets fit");
@@ -2790,6 +2805,9 @@ class EditorRefinementTests {
   preview.SelectElement(0);var number=F<NumericUpDown[]>(form,"inspectNumbers");
   Check(number[0].PointToScreen(Point.Empty).Y==number[1].PointToScreen(Point.Empty).Y,"X and Y share a row at standard text size");
   var list=F<ListBox>(form,"elementList");Check(list.ContextMenuStrip!=null,"layer operations are available in context");
+  Check(!list.HorizontalScrollbar,"long element names cannot add a horizontal scrollbar");
+  var picker=(ComboBox)form.Controls.Find("canvasScenario",true).Single();
+  Check(!picker.Visible,"empty scenario picker does not take canvas space");
   Call(form,"BuildInsertMenu");
   var insert=F<ContextMenuStrip>(form,"insertMenu");
   Check(insert.Items.Count==10&&insert.Items[1].Text==Loc.T("Knižnica blokov…")&&
@@ -2803,6 +2821,10 @@ class EditorRefinementTests {
   var italic=form.Controls.Find("formatItalic",true)[0];
   Check((italic.AccessibilityObject.State&AccessibleStates.Pressed)!=0,"formatting reports the selected style");
   var tabs=F<ModernTabs>(form,"workspaceTabs");tabs.SelectedIndex=0;list.Focus();
+  SendMessage(list.Handle,0x100,new IntPtr((int)Keys.Up),IntPtr.Zero);
+  Check(preview.SelectedIndex==-1,"the layer list changes canvas selection with the Up key");
+  SendMessage(list.Handle,0x100,new IntPtr((int)Keys.Down),IntPtr.Zero);
+  Check(preview.SelectedIndex==0,"the layer list changes canvas selection with the Down key");
   Key(form,Keys.Shift|Keys.F10);
   Check(list.ContextMenuStrip.Visible,"keyboard opens the contextual layer commands");
   list.ContextMenuStrip.Close();
@@ -2813,7 +2835,8 @@ class EditorRefinementTests {
    var font=UiFonts.Get(10.5f*size/100);
    form.Font=font;foreach(var control in All<Control>(form))control.Font=font;
    form.PerformLayout();Application.DoEvents();Call(form,"UpdateToolbarLayout");Application.DoEvents();
-   foreach(Control button in row.Controls)Check(row.ClientRectangle.Contains(button.Bounds),"toolbar command fits at "+size+"%: "+button.Text);
+   foreach(Control button in row.Controls)Check(row.ClientRectangle.Contains(button.Bounds)&&button.Top==row.Controls[0].Top,
+    "toolbar command fits on one row at "+size+"%: "+button.AccessibleName);
    foreach(string action in new[]{"newProjectTab","closeProjectTab"}){
     var button=form.Controls.Find(action,true).Single();
     Check(button.Visible&&button.Height>=24&&button.Width>=24&&!string.IsNullOrEmpty(button.AccessibleName),
@@ -2825,19 +2848,50 @@ class EditorRefinementTests {
     Check(center.ToArgb()!=surface.ToArgb(),"project tab glyph remains visible at "+size+"%: "+action);
    }
    Check(zoom.Visible&&zoom.Height>=font.Height,"zoom stays reachable at "+size+"%");
-   Check(preview.ClientSize.Width>200&&preview.ClientSize.Height>150,"canvas remains usable at "+size+"%: "+preview.ClientSize);
+   Check(preview.ClientSize.Width>200&&preview.ClientSize.Height>240,"canvas retains room at "+size+"%: "+preview.ClientSize);
    var variants=F<Button>(form,"canvasLayoutVariant");
    Check(variants.Visible&&variants.Parent.ClientRectangle.Contains(variants.Bounds),"layout menu fits beside the canvas at "+size+"%");
+   var canvasButtons=zoom.Parent.Controls.OfType<Button>().ToArray();
+   Snapshot(form,Path.Combine(dir,"editor-shell-"+size+".png"));
+   Check(canvasButtons.All(button=>button.Visible&&button.Top==zoom.Top&&button.CanSelect&&
+    zoom.Parent.ClientRectangle.Contains(button.Bounds)),"canvas tools fit on one keyboard-accessible row at "+size+"%: "+
+    zoom.Parent.ClientRectangle+" "+string.Join(", ",canvasButtons.Select(button=>button.Name+" "+button.Bounds)));
    var formatting=F<FlowLayoutPanel>(form,"formattingBar");
    foreach(Control button in formatting.Controls)
     Check(formatting.ClientRectangle.Contains(button.Bounds),"formatting command is visible at "+size+"%");
-   foreach(var tab in All<Button>(tabs))
-    foreach(string word in tab.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries))
-     Check(TextRenderer.MeasureText(word,tab.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+10<=tab.Width,
-      "tab caption remains readable at "+size+"%: "+tab.Text);
-   Check(list.Height>100,"element list retains usable space at "+size+"%");
-   Snapshot(form,Path.Combine(dir,"editor-shell-"+size+".png"));
+   foreach(var tab in All<Button>(tabs).Where(button=>button.AccessibleRole==AccessibleRole.PageTab)){
+    Check(tab.Parent.ClientRectangle.Contains(tab.Bounds)&&!string.IsNullOrEmpty(tab.AccessibleName),
+     "editor tab is visible and named at "+size+"%: "+tab.Text);
+    if((bool)tab.GetType().GetProperty("IconOnly",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(tab))
+     Check(F<UiToolTip>(form,"headerTips").GetToolTip(tab)==tab.Text,"compact tab preserves its tooltip");
+   }
+   Check(list.Height>100&&list.ItemHeight>=font.Height,"element list retains usable space and readable rows at "+size+"%");
+   int nameIndex=Enumerable.Range(0,list.Items.Count).Single(index=>list.GetItemText(list.Items[index])==longName);
+   var hit=list.GetItemRectangle(nameIndex);
+   Call(list,"OnMouseMove",new MouseEventArgs(MouseButtons.None,0,6,hit.Top+2,0));
+   Check(F<UiToolTip>(form,"headerTips").GetToolTip(list)==longName,"the full layer name is available at "+size+"%");
   }
+  var canvasTabs=All<Button>(tabs).Where(button=>button.AccessibleRole==AccessibleRole.PageTab).ToArray();
+  Key(canvasTabs[0],Keys.Right);Check(tabs.SelectedIndex==1,"Right navigates the compact workspace tabs");
+  Key(canvasTabs[1],Keys.Left);Check(tabs.SelectedIndex==0,"Left returns to elements");
+  var alignment=form.Controls.Find("inspectAlignment",true).Single();
+  var directions=All<RadioButton>(alignment).OrderBy(choice=>choice.TabIndex).ToArray();
+  Check(directions.All(choice=>choice.Visible&&alignment.ClientRectangle.Contains(choice.Bounds)),
+   "the inspector displays both alignment choices with 200% text");
+  directions[0].Focus();
+  Check((bool)Call(directions[0],"ProcessDialogKey",Keys.Right)&&((LabelSettings)Call(form,"Read")).Texts[0].Center,
+   "Right centers the selected text through the inspector");
+  Check((bool)Call(directions[1],"ProcessDialogKey",Keys.Left)&&!((LabelSettings)Call(form,"Read")).Texts[0].Center,
+   "Left restores left alignment through the inspector");
+  template.Scenarios.Add(new LabelScenario{Name="Kontrolný scenár"});
+  Call(form,"Apply",template);Application.DoEvents();
+  Snapshot(form,Path.Combine(dir,"editor-shell-scenario-200.png"));
+  Check(picker.Visible&&picker.Height>=picker.Font.Height&&picker.Parent.ClientRectangle.Contains(picker.Bounds),
+   "saved scenario stays reachable and readable at 200%: visible="+picker.Visible+" "+picker.Bounds+
+   " font height="+picker.Font.Height+" toolbar="+picker.Parent.ClientRectangle);
+  picker.Focus();
+  SendMessage(picker.Handle,0x100,new IntPtr((int)Keys.Down),IntPtr.Zero);
+  Check(picker.SelectedIndex==1,"saved scenario is selected using the keyboard");
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
  [STAThread]static void Main(string[] args){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);EditablePdfImport(args[0]);EditableZplImport(args[0]);EditorCommandSearch(args[0]);CanvasImages(args[0]);ProductCatalogQuickPrint(args[0]);NamedInputArtworkBindings(args[0]);NamedTemplateInputs(args[0]);CalculatedFields(args[0]);VerticalStacks(args[0]);TemplateScenarios(args[0]);SafetyZones(args[0]);ReferenceUnderlay(args[0]);LayoutVariants(args[0]);LayoutVariantWindows(args[0]);ResizeLabel(args[0]);ReusableBlocks(args[0]);TextLanguages(args[0]);MappedArtwork(args[0]);ConditionalOutput(args[0]);EditorShell(args[0]);PdfWorkspace(args[0]);PanelPersistence(args[0]);GuidedGs1(args[0]);Gs1Theme(args[0]);GuidedGs1Locales(args[0]);WheelEditing(args[0]);WheelViewport();NativeWheelEditing();ComboWheels();SettingExplanations();ComboCaptions();ComboRows();PrintTextLayout(args[0]);TabCaptions();Sizing();MoreSizing();FixedText(args[0]);NamedTextStyles(args[0]);ConditionalTextStyles(args[0]);ConditionalStyleEditor(args[0]);NamedStyleEditor(args[0]);StyledField(args[0]);FixedTextEditor(args[0]);Editor(args[0]);PrintSections(args[0]);File.WriteAllText(Path.Combine(args[0],"passed.txt"),"PASS "+count+" editor refinement checks");}catch(Exception ex){File.WriteAllText(Path.Combine(args[0],"failed.txt"),ex.ToString());Environment.ExitCode=1;}}

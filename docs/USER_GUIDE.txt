@@ -7,6 +7,9 @@ Balík obsahuje .NET 10 a funguje offline bez inštalácie runtime.
 
 NOVÉ FUNKCIE Pre-release
 Lišta ponúka Projekt, Vložiť, Dávka, Zobrazenie, Nástroje, Exportovať a Tlač.
+Keď sa názvy príkazov nezmestia, niektoré sa zobrazia ako ikony s popisom.
+Pod plátnom je mierka, výber variantu a prístup k scenárom. Výber scenára
+sa zobrazí po uložení prvého scenára.
 V ponuke Projekt otvoríte a uložíte súbory alebo vyberiete šablónu.
 Vložiť obsahuje text, obrázok, výber kódu, tvary a symbol Zálohované.
 Centrovať kód je vo vlastnostiach vybraného hlavného kódu; zamknutý kód sa nemení.
@@ -76,7 +79,10 @@ a vlastnosti ovládačov tlačiarní spravuje Windows.
 PRVKY A KONTROLA PRED VÝSTUPOM
 Ľavý panel spoločných kariet obsahuje Prvky, Kontrolu, Etiketu a Papier.
 Prvky sú zoradené od popredia a zdieľajú výber s plátnom. Zoznam označuje
-skupiny a zamknuté prvky. Kontextovú ponuku otvorte pravým tlačidlom alebo
+skupiny a zamknuté prvky. Dlhý názov sa skráti a po podržaní myši sa zobrazí
+celý. Zarovnanie textu Vľavo alebo Na stred vyberiete priamo vo vlastnostiach
+aj v textovom štýle. Medzi voľbami prejdete šípkami.
+Kontextovú ponuku otvorte pravým tlačidlom alebo
 Shift+F10. V nej zmeníte poradie, zamknutie alebo otvoríte úpravu prvku.
 Viacnásobný výber ukazuje spoločné akcie, aby sa omylom neupravoval iba prvý prvok.
 F2 v zozname upraví odomknutý prvok, F4 otvorí vlastnosti, F8 kontrolu.

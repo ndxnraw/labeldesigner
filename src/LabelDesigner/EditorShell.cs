@@ -1,12 +1,17 @@
 using System;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace EanEtikety {
  public partial class MainForm {
   UiContextMenuStrip projectMenu,insertMenu;
   Button canvasZoomMode,zoomIn,zoomOut;
+  FlowLayoutPanel canvasTools;
+  ModernButton scenarioAction;
+  ModernButton[] compactHeaderCommands;
+  bool layingOutCanvasTools;
   static readonly double[] ZoomPresets={0,.5,1,1.5,2,3,4,6,8};
   static readonly double[] ZoomSteps={.125,.25,.5,.75,1,1.5,2,3,4,6,8};
 
@@ -69,10 +74,12 @@ namespace EanEtikety {
    printPrimary=NamedEditorButton("printCommand",print.Title,()=>RunEditorCommand(print),print.Icon);
    printPrimary.AccessibleDescription="Ctrl+P";
    AddEditorCommand(printPrimary);
+   compactHeaderCommands=new[]{"moreCommand","viewCommand","batchCommand","exportCommand","projectCommand","insertCommand"}
+    .Select(name=>(ModernButton)headerCommands.Controls[name]).ToArray();
   }
 
-  Button NamedEditorButton(string name,string title,Action action,HeaderIcon? glyph=null) {
-   var button=Btn(Loc.T(title),action,glyph);
+  ModernButton NamedEditorButton(string name,string title,Action action,HeaderIcon? glyph=null) {
+   var button=(ModernButton)Btn(Loc.T(title),action,glyph);
    button.Name=name;
    button.AccessibleName=button.Text;
    button.MinimumSize=new Size(36,36);
@@ -81,7 +88,17 @@ namespace EanEtikety {
    return button;
   }
 
+  void PrepareEditorTool(ModernButton button,Action update) {
+   button.Padding=new Padding(2,0,2,0);
+   button.Margin=new Padding(0,2,4,2);
+   button.FontChanged+=delegate{update();};
+   button.TextChanged+=delegate{update();};
+   headerTips.SetToolTip(button,button.AccessibleName);
+  }
+
   void AddEditorCommand(Button button) {
+   if(button is ModernButton modern)PrepareEditorTool(modern,UpdateToolbarLayout);
+   else button.Margin=new Padding(0,2,4,2);
    button.TabIndex=headerCommands.Controls.Count;
    headerCommands.Controls.Add(button);
   }
@@ -116,7 +133,7 @@ namespace EanEtikety {
    zoomMenu.Opening+=delegate{
     for(int i=0;i<ZoomPresets.Length;i++)((ToolStripMenuItem)zoomMenu.Items[i]).Checked=preview.ViewZoom==ZoomPresets[i];
    };
-   var controls=new FlowLayoutPanel {
+   canvasTools=new FlowLayoutPanel {
     Dock=DockStyle.Top,AutoSize=true,WrapContents=true,Margin=Padding.Empty,Padding=new Padding(4,0,0,0),
     AccessibleName=Loc.T("Mierka plátna")
    };
@@ -124,25 +141,55 @@ namespace EanEtikety {
    zoomOut.AccessibleName=Loc.T("Zmenšiť náhľad");
    zoomIn=NamedEditorButton("canvasZoomIn","+",()=>AdjustCanvasZoom(true));
    zoomIn.AccessibleName=Loc.T("Zväčšiť náhľad");
-   canvasZoomMode=NamedEditorButton("canvasZoomMode","Prispôsobiť",
+   canvasZoomMode=NamedEditorButton("canvasZoomMode","Do okna",
     ()=>zoomMenu.Show(canvasZoomMode,new Point(0,0),ToolStripDropDownDirection.AboveRight));
    canvasZoomMode.AccessibleRole=AccessibleRole.ButtonMenu;
-   controls.Controls.AddRange(new Control[]{zoomOut,canvasZoomMode,zoomIn});
-   AddLayoutVariantControls(controls);
-   AddScenarioControls(controls);
-   area.Controls.Add(controls,0,1);
+   canvasTools.Controls.AddRange(new Control[]{zoomOut,canvasZoomMode,zoomIn});
+   AddLayoutVariantControls(canvasTools);
+   AddScenarioControls(canvasTools);
+   foreach(var button in canvasTools.Controls.OfType<ModernButton>())PrepareEditorTool(button,UpdateCanvasTools);
+   area.Controls.Add(canvasTools,0,1);
+   canvasTools.SizeChanged+=delegate{UpdateCanvasTools();};
    AddCanvasImageCropControls(area);
    preview.ZoomChanged+=delegate{RefreshCanvasZoom();PositionInlineText();};
    RefreshCanvasZoom();
    return area;
   }
 
+  void UpdateCanvasTools(){
+   if(canvasTools==null||scenarioAction==null||layingOutCanvasTools||canvasTools.ClientSize.Width<=0)return;
+   layingOutCanvasTools=true;
+   try{FitEditorCommands(canvasTools,scenarioAction,canvasLayoutVariant);}
+   finally{layingOutCanvasTools=false;}
+  }
+
+  // Keep the command instances and tab order when switching between captions and icons.
+  static void FitEditorCommands(FlowLayoutPanel row,params ModernButton[] compactFirst){
+   int available=row.ClientSize.Width-row.Padding.Horizontal;
+   int width=0;
+   foreach(Control control in row.Controls){
+    if(!control.Visible)continue;
+    width+=(control is ModernButton button?Math.Max(button.MinimumSize.Width,button.CaptionWidth):control.Width)+control.Margin.Horizontal;
+   }
+   row.SuspendLayout();
+   try{
+    foreach(var button in compactFirst){
+     bool compact=width>available;
+     button.IconOnly=compact;
+     if(compact)width-=Math.Max(button.MinimumSize.Width,button.CaptionWidth)-button.IconPreferredSize.Width;
+    }
+   }finally{row.ResumeLayout(true);}
+  }
+
   static string ZoomCaption(double value)=>value==0?Loc.T("Prispôsobiť"):(value*100).ToString("0.#",CultureInfo.CurrentCulture)+" %";
 
   void RefreshCanvasZoom() {
    if(canvasZoomMode==null)return;
-   canvasZoomMode.Text=ZoomCaption(preview.ViewZoom);
-   canvasZoomMode.AccessibleName=Loc.T("Mierka plátna")+" · "+canvasZoomMode.Text;
+   canvasZoomMode.Text=preview.ViewZoom==0?Loc.T("Do okna"):ZoomCaption(preview.ViewZoom);
+   canvasZoomMode.AccessibleName=Loc.T("Mierka plátna")+" · "+ZoomCaption(preview.ViewZoom);
+   headerTips.SetToolTip(canvasZoomMode,canvasZoomMode.AccessibleName);
+   headerTips.SetToolTip(zoomOut,zoomOut.AccessibleName);
+   headerTips.SetToolTip(zoomIn,zoomIn.AccessibleName);
   }
 
   void AdjustCanvasZoom(bool increase) {

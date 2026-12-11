@@ -18,7 +18,7 @@ namespace EanEtikety {
    var style=namedTextStyles.Find(item=>item.Id==TextStyleId(index));
    bool direct=style==null;
    textStylesAction.AccessibleDescription=style?.Name??Loc.T("Vlastné formátovanie");
-   inspectFont.Enabled=inspectNumbers[4].Enabled=inspectCenter.Enabled=inspectFixedFit.Enabled=inspectFitMinimum.Enabled=direct;
+   inspectFont.Enabled=inspectNumbers[4].Enabled=inspectAlignment.Enabled=inspectFixedFit.Enabled=inspectFitMinimum.Enabled=direct;
    inspectAutoWidth.Enabled&=direct||style.MinimumFitSize==0;
   }
 
@@ -157,8 +157,8 @@ namespace EanEtikety {
    StackField(fields,Loc.T("Font"),font);
    var size=Number(fields,"Veľkosť (pt)",(decimal)style.Size,4,144,2);
    size.Name="namedTextStyleSize";
-   var alignment=Choice(fields,"Zarovnanie",new[]{"Vľavo","Na stred"},style.Center?1:0);
-   alignment.Name="namedTextStyleAlignment";
+   var alignment=new TextAlignmentChoices{Name="namedTextStyleAlignment",Centered=style.Center};
+   StackField(fields,Loc.T("Zarovnanie"),alignment);
    var fit=Check(fields,"Prispôsobiť text pevnému poľu",style.MinimumFitSize>0);
    fit.Name="namedTextStyleFit";
    var minimum=Number(fields,"Minimálne písmo (pt)",style.MinimumFitSize>0?(decimal)style.MinimumFitSize:6m,4,size.Value,2);
@@ -170,7 +170,7 @@ namespace EanEtikety {
     style.Name=name.Text.Trim();
     style.FontName=(string)font.SelectedItem;
     style.Size=(double)size.Value;
-    style.Center=alignment.SelectedIndex==1;
+    style.Center=alignment.Centered;
     style.MinimumFitSize=fit.Checked?(double)minimum.Value:0;
     style.Validate();
     if(template.NamedTextStyles.Exists(item=>item.Id!=style.Id&&string.Equals(item.Name.Trim(),style.Name,StringComparison.OrdinalIgnoreCase)))

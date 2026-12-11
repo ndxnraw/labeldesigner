@@ -44,6 +44,17 @@ public class ModernComboBox:ComboBox {
 public class ModernButton:Button {
  HeaderIcon? glyph;
  GraphicsPath glyphPath;
+ bool iconOnly;
+ [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+ internal bool IconOnly {
+  get=>iconOnly;
+  set{
+   if(iconOnly==value)return;
+   iconOnly=value;
+   if(AutoSize)Parent?.PerformLayout(this,nameof(IconOnly));
+   Invalidate();
+  }
+ }
  [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
  internal HeaderIcon? Glyph {
   get=>glyph;
@@ -58,12 +69,16 @@ public class ModernButton:Button {
  }
  int GlyphSize=>Math.Max(16,Font.Height-3);
  int GlyphSpace=>glyph.HasValue?GlyphSize+8:0;
+ internal int CaptionPadding=>16+Padding.Horizontal+GlyphSpace;
+ internal Size IconPreferredSize=>new Size(Math.Max(MinimumSize.Width,GlyphSize+16),Math.Max(MinimumSize.Height,GlyphSize+12));
+ internal int CaptionWidth=>TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+CaptionPadding;
  public override Size GetPreferredSize(Size proposedSize){
   if(!AutoSize)return base.GetPreferredSize(proposedSize);
-  int width=TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+16+Padding.Horizontal+GlyphSpace;
+  if(IconOnly&&glyph.HasValue)return IconPreferredSize;
+  int width=CaptionWidth;
   if((Dock==DockStyle.Top||Dock==DockStyle.Bottom)&&Parent!=null)width=Parent.ClientSize.Width-Parent.Padding.Horizontal-Margin.Horizontal;
-  if(width<=0||width>100000)width=TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+16+Padding.Horizontal+GlyphSpace;
-  int height=TextRenderer.MeasureText(Text,Font,new Size(Math.Max(1,width-16-Padding.Horizontal-GlyphSpace),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+  if(width<=0||width>100000)width=CaptionWidth;
+  int height=TextRenderer.MeasureText(Text,Font,new Size(Math.Max(1,width-CaptionPadding),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
   height=Math.Max(height,glyph.HasValue?GlyphSize:0)+12+Padding.Vertical;
   return new Size(Math.Max(MinimumSize.Width,width),Math.Max(MinimumSize.Height,height));
  }
@@ -79,10 +94,11 @@ public class ModernButton:Button {
   var flags=TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak|TextFormatFlags.PreserveGraphicsClipping;
   flags|=!UseMnemonic?TextFormatFlags.NoPrefix:ShowKeyboardCues?0:TextFormatFlags.HidePrefix;
   var textArea=Rectangle.Inflate(r,-4,-3);
-  if(glyphPath!=null&&textArea.Width>GlyphSpace+8&&textArea.Height>=GlyphSize){
+  bool icon=IconOnly&&glyphPath!=null;
+  if(glyphPath!=null&&textArea.Width>=GlyphSize&&textArea.Height>=GlyphSize&&(icon||textArea.Width>GlyphSpace+8)){
    var state=g.Save();
    try{
-    g.TranslateTransform(textArea.Left+4,textArea.Top+(textArea.Height-GlyphSize)/2f);
+    g.TranslateTransform(textArea.Left+(icon?(textArea.Width-GlyphSize)/2f:4),textArea.Top+(textArea.Height-GlyphSize)/2f);
     g.ScaleTransform(GlyphSize/20f,GlyphSize/20f);
     using(var pen=new Pen(ink,1.6f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawPath(pen,glyphPath);
    }finally{g.Restore(state);}
@@ -90,7 +106,7 @@ public class ModernButton:Button {
    textArea.Width-=GlyphSpace+4;
    flags&=~TextFormatFlags.HorizontalCenter;
   }
-  TextRenderer.DrawText(g,Text,Font,textArea,ink,flags);
+  if(!icon)TextRenderer.DrawText(g,Text,Font,textArea,ink,flags);
   if(Focused&&Width>12&&Height>12)ControlPaint.DrawFocusRectangle(g,new Rectangle(5,5,Width-10,Height-10),ink,back);
  }
  protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
@@ -98,9 +114,30 @@ public class ModernButton:Button {
  protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);Invalidate();}
  protected override void Dispose(bool disposing){if(disposing)glyphPath?.Dispose();base.Dispose(disposing);}
 }
+internal sealed class TextAlignmentChoices:FlowLayoutPanel {
+ readonly RadioButton left=new RadioButton{Text=Loc.T("Vľavo"),AutoSize=true,UseMnemonic=false,TabIndex=0,Margin=new Padding(0,0,12,0)};
+ readonly RadioButton center=new RadioButton{Text=Loc.T("Na stred"),AutoSize=true,UseMnemonic=false,TabIndex=1,Margin=Padding.Empty};
+ [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+ internal bool Centered {
+  get=>center.Checked;
+  set{if(value)center.Checked=true;else left.Checked=true;}
+ }
+ internal event EventHandler AlignmentChanged {
+  add=>center.CheckedChanged+=value;
+  remove=>center.CheckedChanged-=value;
+ }
+ internal TextAlignmentChoices(){
+  AutoSize=true;
+  AccessibleName=Loc.T("Zarovnanie");
+  AccessibleRole=AccessibleRole.Grouping;
+  Controls.AddRange(new Control[]{left,center});
+  left.Checked=true;
+ }
+}
 public class ModernTabs:TableLayoutPanel {
  public bool Dark=true;FlowLayoutPanel header;Panel body;List<Button> buttons=new List<Button>();List<Panel> pages=new List<Panel>();int selected;bool refreshing;
  internal int CompactColumns;
+ internal UiToolTip CompactTabTips;
  internal bool SingleTabStop;
  sealed class TabButton:ModernButton {
   readonly ModernTabs owner;readonly int index;
@@ -120,6 +157,15 @@ public class ModernTabs:TableLayoutPanel {
  }
  public ModernTabs(){ColumnCount=1;ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));RowCount=2;RowStyles.Add(new RowStyle(SizeType.Absolute,47));RowStyles.Add(new RowStyle(SizeType.Percent,100));header=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0),AccessibleRole=AccessibleRole.PageTabList};body=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};Controls.Add(header,0,0);Controls.Add(body,0,1);}
  public Panel AddPage(string title){int i=pages.Count;var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,AccessibleName=title,AccessibleRole=AccessibleRole.PropertyPage};var button=new TabButton(this,i){Text=title,AccessibleName=title,Width=203,Height=43,FlatStyle=FlatStyle.Flat,Margin=new Padding(0,0,5,0),TabIndex=i};button.Click+=delegate{SelectedIndex=i;};buttons.Add(button);pages.Add(page);header.Controls.Add(button);body.Controls.Add(page);RefreshTabs();return page;}
+ internal Panel AddEditorPage(string title,HeaderIcon icon){
+  var page=AddPage(title);
+  var button=(TabButton)buttons[^1];
+  button.Glyph=icon;
+  button.TextChanged+=delegate{CompactTabTips.SetToolTip(button,button.Text);};
+  CompactTabTips.SetToolTip(button,title);
+  RefreshTabs();
+  return page;
+ }
  [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]public int SelectedIndex{get{return selected;}set{if(value<0||value>=pages.Count)throw new ArgumentOutOfRangeException("value");int old=selected;selected=value;RefreshTabs();if(old!=selected){((TabButton)buttons[old]).NotifySelection();((TabButton)buttons[selected]).NotifySelection();}}}
  public void SetTitle(int index,string title){buttons[index].Text=title;buttons[index].AccessibleName=title;pages[index].AccessibleName=title;RefreshTabs();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){if(pages.Count>0&&(key==(Keys.Control|Keys.PageDown)||key==(Keys.Control|Keys.PageUp))){SelectedIndex=(selected+(key==(Keys.Control|Keys.PageDown)?1:pages.Count-1))%pages.Count;buttons[selected].Focus();return true;}return base.ProcessCmdKey(ref msg,key);}
@@ -132,15 +178,28 @@ public class ModernTabs:TableLayoutPanel {
   int minimumHeight=CompactColumns>0?36:Math.Max(43,(int)Math.Ceiling(43*Font.Height/(double)UiFonts.Default.Height));
   var widths=new int[buttons.Count];int total=0;bool oversized=false;
   for(int i=0;i<buttons.Count;i++){
-   var button=buttons[i];
+   var button=(TabButton)buttons[i];
    if(CompactColumns>0) {
     int minimum=1;
     foreach(string word in button.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries))
-     minimum=Math.Max(minimum,TextRenderer.MeasureText(word,button.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+16);
+     minimum=Math.Max(minimum,TextRenderer.MeasureText(word,button.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+button.CaptionPadding);
     int equalWidth=buttons.Count>CompactColumns?available/CompactColumns-5:1;
     widths[i]=Math.Max(equalWidth,Math.Min(Math.Max(1,available-5),minimum));
    } else widths[i]=TextRenderer.MeasureText(button.Text,button.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+16;
    total+=widths[i]+5;oversized|=widths[i]>available;
+  }
+  bool compactIcons=false;
+  if(CompactTabTips!=null){
+   for(int i=1;i<widths.Length;i+=2)compactIcons|=widths[i-1]+widths[i]+10>available;
+  }
+  if(compactIcons){
+   total=0;oversized=false;
+   for(int i=0;i<buttons.Count;i++){
+    widths[i]=((ModernButton)buttons[i]).IconPreferredSize.Width;
+    total+=widths[i]+5;oversized|=widths[i]>available;
+   }
+   if(total>available)
+    for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(widths[i],available/2-5);
   }
   int extra=total<=available?(available-total)/buttons.Count:0,rowWidth=0,rowStart=0,rowHeight=0,headerHeight=0;
   header.WrapContents=!oversized;header.AutoScroll=oversized;
@@ -153,8 +212,11 @@ public class ModernTabs:TableLayoutPanel {
    var b=buttons[i];b.Width=widths[i]+extra;b.Margin=new Padding(0,0,5,4);
    if(!oversized&&rowWidth>0&&rowWidth+b.Width+5>available)FinishRow(i);
    rowWidth+=b.Width+5;
-   int captionHeight=TextRenderer.MeasureText(b.Text,b.Font,new Size(Math.Max(1,b.Width-16),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
-   rowHeight=Math.Max(rowHeight,Math.Max(minimumHeight,captionHeight+12));
+   var tab=(TabButton)b;
+   tab.IconOnly=compactIcons;
+   int height=compactIcons?tab.IconPreferredSize.Height:
+    TextRenderer.MeasureText(b.Text,b.Font,new Size(Math.Max(1,b.Width-tab.CaptionPadding),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+12;
+   rowHeight=Math.Max(rowHeight,Math.Max(minimumHeight,height));
   }
   FinishRow(buttons.Count);
   RowStyles[0].Height=headerHeight+(oversized?SystemInformation.HorizontalScrollBarHeight:0);bool hc=StudioTheme.HighContrast;

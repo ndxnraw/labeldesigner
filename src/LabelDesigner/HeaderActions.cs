@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Collections.Generic;
 namespace EanEtikety {
-public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete}
+public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
 public sealed class HeaderActionButton:Button {
@@ -24,6 +24,8 @@ public sealed class HeaderActionButton:Button {
  case HeaderIcon.Barcode:for(int i=0;i<6;i++){p.StartFigure();p.AddLine(2+i*3,3,2+i*3,16);}p.StartFigure();p.AddLine(2,19,18,19);break;
  case HeaderIcon.Data:p.AddEllipse(2,2,16,5);p.StartFigure();p.AddLine(2,4,2,16);p.AddArc(2,13,16,5,0,180);p.AddLine(18,16,18,4);p.StartFigure();p.AddArc(2,8,16,5,0,180);break;
  case HeaderIcon.Check:p.AddLines(new[]{new PointF(2,10),new PointF(7,15),new PointF(18,4)});break;
+ case HeaderIcon.Layers:p.AddPolygon(new[]{new PointF(2,7),new PointF(10,2),new PointF(18,7),new PointF(10,12)});p.StartFigure();p.AddLines(new[]{new PointF(2,11),new PointF(10,16),new PointF(18,11)});p.StartFigure();p.AddLines(new[]{new PointF(2,15),new PointF(10,20),new PointF(18,15)});break;
+ case HeaderIcon.Label:p.AddPolygon(new[]{new PointF(2,6),new PointF(12,6),new PointF(18,12),new PointF(12,18),new PointF(2,18)});p.StartFigure();p.AddEllipse(11,10,3,3);break;
  case HeaderIcon.Diagnostics:p.AddRectangle(new RectangleF(2,2,16,16));p.StartFigure();p.AddLines(new[]{new PointF(3,11),new PointF(6,11),new PointF(8,6),new PointF(11,15),new PointF(14,9),new PointF(17,9)});break;
  case HeaderIcon.Update:p.AddArc(2,2,16,16,30,290);p.StartFigure();p.AddLines(new[]{new PointF(16,1),new PointF(19,7),new PointF(13,7)});break;
  case HeaderIcon.Delete:p.AddLines(new[]{new PointF(5,6),new PointF(6,18),new PointF(14,18),new PointF(15,6)});p.StartFigure();p.AddLine(3,5,17,5);p.StartFigure();p.AddLines(new[]{new PointF(8,5),new PointF(8,2),new PointF(12,2),new PointF(12,5)});break;

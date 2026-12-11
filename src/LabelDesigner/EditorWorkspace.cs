@@ -3,12 +3,25 @@ namespace EanEtikety {
  public partial class MainForm {
   ModernTabs workspaceTabs;IssueView problemView;TableLayoutPanel selectionInspector;Label selectionOverview;Button selectionVisibility;readonly List<Button> selectionActions=new List<Button>();
   void InitializeEditorWorkspace(TableLayoutPanel stack,Panel left,Control labelSettings,Control paperSettings){
-   workspaceTabs=new ModernTabs{Dock=DockStyle.Fill,AccessibleName=Loc.T("Panely editora"),CompactColumns=2};
-   var layers=workspaceTabs.AddPage(Loc.T("Prvky"));
-   var problems=workspaceTabs.AddPage(Loc.T("Kontrola"));
-   workspaceTabs.AddPage(Loc.T("Etiketa")).Controls.Add(labelSettings);
-   workspaceTabs.AddPage(Loc.T("Papier")).Controls.Add(paperSettings);
-   elementList=new ListBox{Dock=DockStyle.Fill,BorderStyle=BorderStyle.None,IntegralHeight=false,SelectionMode=SelectionMode.MultiExtended,HorizontalScrollbar=true,AccessibleName=Loc.T("Prvky")};
+   workspaceTabs=new ModernTabs{Dock=DockStyle.Fill,AccessibleName=Loc.T("Panely editora"),CompactColumns=2,CompactTabTips=headerTips};
+   var layers=workspaceTabs.AddEditorPage(Loc.T("Prvky"),HeaderIcon.Layers);
+   layers.AutoScroll=false;
+   var problems=workspaceTabs.AddEditorPage(Loc.T("Kontrola"),HeaderIcon.Check);
+   workspaceTabs.AddEditorPage(Loc.T("Etiketa"),HeaderIcon.Label).Controls.Add(labelSettings);
+   workspaceTabs.AddEditorPage(Loc.T("Papier"),HeaderIcon.Table).Controls.Add(paperSettings);
+   elementList=new ListBox{Dock=DockStyle.Fill,BorderStyle=BorderStyle.None,IntegralHeight=false,
+    SelectionMode=SelectionMode.MultiExtended,DrawMode=DrawMode.OwnerDrawFixed,AccessibleName=Loc.T("Prvky")};
+   elementList.DrawItem+=DrawEditorLayer;
+   elementList.FontChanged+=delegate{elementList.ItemHeight=elementList.Font.Height+4;};
+   elementList.ItemHeight=elementList.Font.Height+4;
+   elementList.MouseMove+=delegate(object sender,MouseEventArgs args){
+    int index=elementList.IndexFromPoint(args.Location);
+    string fullName=index<0?null:elementList.GetItemText(elementList.Items[index]);
+    if(fullName!=null&&TextRenderer.MeasureText(fullName,elementList.Font,Size.Empty,LayerTextFlags).Width<=elementList.ClientSize.Width-8)
+     fullName=null;
+    if((fullName??"")!=headerTips.GetToolTip(elementList))headerTips.SetToolTip(elementList,fullName);
+   };
+   elementList.MouseLeave+=delegate{headerTips.SetToolTip(elementList,null);};
    layers.Controls.Add(elementList);
    BuildLayerMenu();
    elementList.SelectedIndexChanged+=delegate{if(!studioSync)SelectFromLayerList();};
@@ -32,6 +45,17 @@ namespace EanEtikety {
    stack.AutoSize=false;
    stack.Dock=DockStyle.Fill;
    stack.RowStyles[0]=new RowStyle(SizeType.Percent,100);
+  }
+  const TextFormatFlags LayerTextFlags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
+  void DrawEditorLayer(object sender,DrawItemEventArgs args){
+   args.DrawBackground();
+   if(args.Index>=0&&args.Index<elementList.Items.Count){
+    var bounds=Rectangle.Inflate(args.Bounds,-4,0);
+    bounds.Width=Math.Min(bounds.Width,elementList.ClientSize.Width-8);
+    if(bounds.Width>0)TextRenderer.DrawText(args.Graphics,elementList.GetItemText(elementList.Items[args.Index]),
+     args.Font,bounds,args.ForeColor,LayerTextFlags|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter|TextFormatFlags.PreserveGraphicsClipping);
+   }
+   args.DrawFocusRectangle();
   }
   void BuildLayerMenu(){
    layerMenu=new UiContextMenuStrip();

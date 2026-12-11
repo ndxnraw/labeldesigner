@@ -1026,6 +1026,7 @@ Tlač…	Print…	Tisk…	Nyomtatás…
 Príkazy editora	Editor commands	Příkazy editoru	Szerkesztőparancsok
 Plátno etikety	Label canvas	Plátno etikety	Címkevászon
 Mierka plátna	Canvas zoom	Měřítko plátna	Vászon nagyítása
+Do okna	Fit	Do okna	Ablakhoz
 Zmenšiť náhľad	Zoom out	Oddálit náhled	Előnézet kicsinyítése
 Zväčšiť náhľad	Zoom in	Přiblížit náhled	Előnézet nagyítása
 Stav editora	Editor status	Stav editoru	Szerkesztő állapota
@@ -1215,6 +1216,7 @@ Voľná zóna „{0}“ presahuje etiketu.	Reserved zone “{0}” extends beyon
 Scenár náhľadu	Preview scenario	Scénář náhledu	Előnézeti forgatókönyv
 Bežný náhľad	Standard preview	Běžný náhled	Normál előnézet
 Testovacie scenáre…	Test scenarios…	Testovací scénáře…	Tesztforgatókönyvek…
+Scenáre	Scenarios	Scénáře	Forgatókönyvek
 Scenáre použijete na skúšanie návrhu v editore. Tlač a export používajú údaje šablóny.	Use scenarios to test the design in the editor. Printing and export use the template data.	Scénáře slouží k testování návrhu v editoru. Tisk a export používají údaje šablony.	A forgatókönyvekkel a szerkesztőben tesztelheti a tervet. A nyomtatás és az export a sablon adatait használja.
 Upraviť	Edit	Upravit	Szerkesztés
 Zobraziť na plátne	Show on canvas	Zobrazit na plátně	Megjelenítés a vásznon

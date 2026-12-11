@@ -14,14 +14,23 @@ namespace EanEtikety {
   bool refreshingScenarios;
 
   void AddScenarioControls(FlowLayoutPanel controls){
-   scenarioPicker=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=170,
-    Name="canvasScenario",AccessibleName=Loc.T("Scenár náhľadu"),Margin=new Padding(8,8,3,3)};
+   scenarioPicker=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList,AutoSize=false,Width=170,
+    Name="canvasScenario",AccessibleName=Loc.T("Scenár náhľadu"),Margin=new Padding(0,6,4,2)};
    ComboStyle(scenarioPicker);
+   scenarioPicker.FontChanged+=delegate{
+    scenarioPicker.ItemHeight=scenarioPicker.Font.Height+4;
+    scenarioPicker.MinimumSize=new Size(0,scenarioPicker.Font.Height+8);
+    scenarioPicker.Height=scenarioPicker.MinimumSize.Height;
+    UpdateCanvasTools();
+   };
    scenarioPicker.SelectedIndexChanged+=delegate{
     if(!refreshingScenarios)SelectScenario((scenarioPicker.SelectedItem as LabelScenario)?.Id);
    };
+   scenarioAction=NamedEditorButton("manageScenarios","Scenáre",ManageScenarios,HeaderIcon.Data);
+   scenarioAction.AccessibleName=Loc.T("Testovacie scenáre…");
+   headerTips.SetToolTip(scenarioAction,scenarioAction.AccessibleName);
+   controls.Controls.Add(scenarioAction);
    controls.Controls.Add(scenarioPicker);
-   controls.Controls.Add(NamedEditorButton("manageScenarios","Testovacie scenáre…",ManageScenarios,HeaderIcon.Data));
    RefreshScenarioPicker();
   }
 
@@ -36,8 +45,11 @@ namespace EanEtikety {
     int index=labelScenarios.FindIndex(item=>item.Id==activeScenarioId);
     if(index<0)activeScenarioId=null;
     scenarioPicker.SelectedIndex=index+1;
-    scenarioPicker.Enabled=labelScenarios.Count>0;
+    scenarioPicker.Visible=labelScenarios.Count>0;
    }finally{scenarioPicker.EndUpdate();refreshingScenarios=false;}
+   scenarioAction.AccessibleName=Loc.T("Testovacie scenáre…");
+   headerTips.SetToolTip(scenarioAction,scenarioAction.AccessibleName);
+   UpdateCanvasTools();
   }
 
   void SelectScenario(string id){

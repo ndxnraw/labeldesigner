@@ -278,11 +278,13 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   [História tlače](PRINT_HISTORY.md).
 
 - **Pracovný priestor editora:** Projekt, Vložiť, Dávka, Zobrazenie, Nástroje,
-  Exportovať a Tlač sú na jednej lište. Vľavo sú karty Prvky, Kontrola, Etiketa
-  a Papier. Vlastnosti združujú obsah, typografiu, polohu a rozmery. Tučné písmo
-  a kurzívu možno použiť priamo na výber v textovom poli. Mierka pod plátnom mení
-  iba jeho zobrazenie. Tabuľku otvoríte v ponuke Zobrazenie a centrovanie je vo
-  vlastnostiach hlavného kódu. Bočné panely si uchovávajú šírku.
+  Exportovať a Tlač sú na jednej lište. Pri menšej šírke alebo väčšom písme
+  môžu niektoré príkazy zobraziť iba ikonu s popisom. V zozname Prvky ostáva
+  zvislé posúvanie a pri dlhom názve ukáže bublina celý text. Vlastnosti združujú
+  obsah, typografiu, polohu a rozmery. Zarovnanie **Vľavo** alebo **Na stred**
+  zvolíte priamo vo vlastnostiach a pri úprave textového štýlu. Mierka, varianty
+  a scenáre sú pri plátne. Výber scenára sa zobrazí po uložení prvého scenára.
+  Tabuľku otvoríte v ponuke Zobrazenie. Bočné panely si uchovávajú šírku.
 - **Tlač a export:** náhľad prepína medzi celou stranou a detailom vybranej
   etikety. Súhrn zvýrazní výsledný počet etikiet a strán vrátane opakovaní.
   Kontrola ponúkne prechod na opraviteľný prvok alebo riadok dávky.

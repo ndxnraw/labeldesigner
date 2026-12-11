@@ -76,10 +76,12 @@ template entry, batch data, print and PDF/SVG/Word/ZPL output.
 BackgroundBatchTests verifies that the quick-print form displays overflow at
 the editable field and allows the user to continue to output review.
 EditorRefinementTests opens the unified editor at 1024 × 640 and checks the
-toolbar, layer tabs, property layout and canvas zoom at 100%, 150% and 200%
-font sizes. It dispatches the zoom shortcuts, F4, F8, Shift+F10 and Enter. It
-also verifies formatting the selection through Ctrl+I and its accessible
-pressed state. The font changes are synthetic and do not switch monitors.
+toolbar, layer tabs, property layout and canvas controls at 100%, 150% and
+200% font sizes. It verifies full layer names in tooltips, the hidden empty
+scenario picker and alignment choices. It uses arrow keys in the element
+list, panel tabs, scenario picker and text alignment, plus zoom shortcuts,
+F4, F8, Shift+F10, Enter and the accessible pressed state after Ctrl+I.
+The font changes are synthetic and do not switch monitors.
 
 EditorRefinementTests also exercises mixed bold and italic spans, repeated
 variable substitutions, edits and undo, fitting, the print preview and
