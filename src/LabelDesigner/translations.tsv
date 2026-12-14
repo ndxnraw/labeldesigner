@@ -270,6 +270,12 @@ Pokračovať v tlači?	Continue printing?	Pokračovat v tisku?	Folytatja a nyomt
 Podľa etikety	Label size	Podle etikety	Címkeméret
 Vlastné rozmery	Custom size	Vlastní rozměry	Egyéni méret
 Formát papiera	Paper size	Formát papíru	Papírméret
+Okraje papiera	Paper margins	Okraje papíru	Papírmargók
+Ľavý (mm)	Left (mm)	Levý (mm)	Bal (mm)
+Pravý (mm)	Right (mm)	Pravý (mm)	Jobb (mm)
+Horný (mm)	Top (mm)	Horní (mm)	Felső (mm)
+Dolný (mm)	Bottom (mm)	Dolní (mm)	Alsó (mm)
+Jednotky	Units	Jednotky	Mértékegység
 Ľavý okraj (mm)	Left margin (mm)	Levý okraj (mm)	Bal margó (mm)
 Pravý okraj (mm)	Right margin (mm)	Pravý okraj (mm)	Jobb margó (mm)
 Horný okraj (mm)	Top margin (mm)	Horní okraj (mm)	Felső margó (mm)
@@ -301,6 +307,10 @@ Súbor	File	Soubor	Fájl
 Exportovať	Export	Exportovat	Exportálás
 Tabuľka	Table	Tabulka	Táblázat
 Ľavý panel	Left panel	Levý panel	Bal oldali panel
+Režim sústredenej práce	Focus mode	Režim soustředění	Fókusz mód
+Šírka ľavého panela	Left panel width	Šířka levého panelu	Bal oldali panel szélessége
+Šírka vlastností	Properties panel width	Šířka panelu vlastností	Tulajdonságpanel szélessége
+Šípky menia šírku. Dvojklik alebo Enter skryje panel.	Use the arrow keys to resize. Double-click or press Enter to hide the panel.	Šipky mění šířku. Dvojklik nebo Enter skryje panel.	A nyilakkal változtatható a szélesség. A dupla kattintás vagy az Enter elrejti a panelt.
 Vlastnosti	Properties	Vlastnosti	Tulajdonságok
 Obnoviť rozloženie	Reset layout	Obnovit rozložení	Elrendezés visszaállítása
 Panely	Panels	Panely	Panelek

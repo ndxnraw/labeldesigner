@@ -88,6 +88,12 @@ Viacnásobný výber ukazuje spoločné akcie, aby sa omylom neupravoval iba prv
 F2 v zozname upraví odomknutý prvok, F4 otvorí vlastnosti, F8 kontrolu.
 Ctrl+PageUp/PageDown prepína karty vo vybranom paneli.
 
+Na karte Etiketa zvoľte mm alebo cm kliknutím alebo šípkami. Skutočná
+veľkosť etikety sa tým nemení. Šírka a výška sa pri nedostatku miesta
+zoradia pod seba. Na karte Papier pri voľbe Podľa etikety uvidíte výsledný
+rozmer strany. Pri štandardnom formáte upravíte okraje. Ak potrebujete
+zadať aj šírku a výšku papiera, vyberte Vlastné rozmery.
+
 PRAVÝ PANEL VLASTNOSTÍ
 Po výbere textu môžete hneď upraviť jeho obsah, písmo, veľkosť, farbu
 a zarovnanie. Poloha a rozmery sú pri prvom výbere rozbalené. Ak je málo
@@ -516,8 +522,18 @@ Dvojklik otvorí textový vstup priamo na plátne. Font, veľkosť, tučné pís
 sú vo vlastnostiach textu. Symbol Zálohované si zachováva vektorovú kvalitu.
 
 Tabuľku otvoríte cez Zobrazenie → Tabuľka. Jej výšku zmeníte ťahaním predelu.
-Ponuka Zobrazenie skryje bočné panely alebo obnoví rozloženie. Rozloženie sa
-pamätá samostatne od dokumentu. Menšie okná umožňujú rolovanie nastavení.
+Šírku bočného panela zmeníte ťahaním predelu pri plátne. Na predel prejdete
+aj klávesom Tab. Šípkami vľavo a vpravo ho posuniete, so Shiftom po jednom
+pixeli. Dvojklik alebo Enter panel skryje. V ponuke Zobrazenie ho môžete
+opäť zobraziť alebo obnoviť pôvodné rozloženie. Šírky sa ukladajú lokálne
+a platia aj po opätovnom spustení. Pri zúžení okna sa dočasne prispôsobia.
+
+Zobrazenie → Režim sústredenej práce (F11) uvoľní plátno skrytím bočných
+panelov a spodnej tabuľky. Ďalšie F11 obnoví predchádzajúce rozloženie.
+F4 alebo F8 režim ukončí a otvorí vlastnosti alebo kontrolu. Ak už F11
+používate ako vlastnú skratku, zostane vám. Režim zapnete cez Zobrazenie
+alebo vyhľadaním príkazu cez Ctrl+K.
+
 Priblíženie sa týka len obrazovky. Voľba Prispôsobiť ukáže celú etiketu.
 
 Ikona Nastavenia obsahuje jazyk (slovenčina, angličtina, čeština,

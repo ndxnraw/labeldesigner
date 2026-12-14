@@ -31,7 +31,7 @@ public partial class MainForm {
  static void StackAdd(TableLayoutPanel p,Control c){c.Dock=DockStyle.Top;c.Margin=new Padding(0,4,0,8);c.TabIndex=p.Controls.Count;p.Controls.Add(c,0,p.RowCount++);p.RowStyles.Add(new RowStyle(SizeType.AutoSize));}
  void StackField(TableLayoutPanel p,string title,Control c){c.AccessibleName=title;var label=new Label{Text=title,AutoSize=true,UseMnemonic=false};label.TextChanged+=delegate{c.AccessibleName=label.Text;};StackAdd(p,label);StackAdd(p,c);}
  void MoveField(TableLayoutPanel source,Control c,TableLayoutPanel target){var label=source.GetControlFromPosition(0,source.GetRow(c));StackField(target,label==null?c.AccessibleName:label.Text,c);}
- void BuildStudio(){SuspendLayout();var old=Controls[0];var basic=(TableLayoutPanel)units.Parent;var paper=(TableLayoutPanel)paperPreset.Parent;
+ void BuildStudio(){SuspendLayout();var old=Controls[0];var basic=(TableLayoutPanel)units.Parent;
   studio=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(6,0,6,6)};studio.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));studio.RowStyles.Add(new RowStyle(SizeType.Absolute,44));studio.RowStyles.Add(new RowStyle(SizeType.Absolute,46));studio.RowStyles.Add(new RowStyle(SizeType.Percent,100));studio.RowStyles.Add(new RowStyle(SizeType.Absolute,34));Controls.Add(studio);
   var top=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,Margin=new Padding(0)};headerSurface=top;top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));studio.Controls.Add(top,0,0);
 
@@ -39,13 +39,16 @@ public partial class MainForm {
   BuildProjectTabs();
   tableSplit=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Horizontal,Panel2Collapsed=true,SplitterWidth=6,Panel1MinSize=180,Panel2MinSize=100};studio.Controls.Add(tableSplit,0,2);grid.Dock=DockStyle.Fill;for(int i=1;i<=5;i++)grid.Columns[i].DefaultCellStyle.Format="0.###";tableSplit.Panel2.Controls.Add(grid);
   studioBody=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1};studioBody.RowStyles.Add(new RowStyle(SizeType.Percent,100));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,240));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));studioBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,300));tableSplit.Panel1.Controls.Add(studioBody);
-  var left=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(0,0,8,0)};studioBody.Controls.Add(left,0,0);var leftStack=Stack();left.Controls.Add(leftStack);
+  var left=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty};studioBody.Controls.Add(left,0,0);var leftStack=Stack();left.Controls.Add(leftStack);
   var lp=Stack();var pp=Stack();
-  MoveField(basic,units,lp);foreach(string key in new[]{"Width","Height"})MoveField(basic,nums[key],lp);MoveField(basic,dpi,lp);
-  var fields=new List<Control>();foreach(Control child in paper.Controls)if(!(child is Label))fields.Add(child);foreach(var child in fields)MoveField(paper,child,pp);
+  BuildWorkspaceSettings(lp,pp);
   InitializeEditorWorkspace(leftStack,left,lp,pp);
   studioBody.Controls.Add(BuildCanvasArea(),1,0);
-  inspectorHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(8,0,0,0)};studioBody.Controls.Add(inspectorHost,2,0);
+  var right=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty};
+  studioBody.Controls.Add(right,2,0);
+  inspectorHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};
+  right.Controls.Add(inspectorHost);
+  InitializePanelDividers(left,right);
   BuildCodeInspector(basic);
   BuildInspector();
   InitializeSelectionInspector();
@@ -184,7 +187,7 @@ public partial class MainForm {
  void StyleStudioMenus(){foreach(var menu in new[]{featureMenu,projectMenu,insertMenu,exportMenu,viewMenu,zoomMenu,canvasLayoutMenu,rotationMenu,layerMenu})if(menu!=null){menu.Renderer=new StudioFeatureRenderer(dark);menu.ForeColor=StudioTheme.Text(dark);if(menu==layerMenu)foreach(ToolStripItem item in menu.Items)if(item is StudioIconMenuItem icon)icon.RefreshIcon(menu.ForeColor,(int)(20*PanelScale));}}
  void RefreshStudioMenus(){RefreshHeaderActions();foreach(var menu in new[]{exportMenu,viewMenu,zoomMenu,rotationMenu,layerMenu})if(menu!=null)foreach(ToolStripItem item in menu.Items){item.Text=Loc.T(item.Text);var dropdown=item as ToolStripDropDownItem;if(dropdown!=null)foreach(ToolStripItem child in dropdown.DropDownItems)child.Text=Loc.T(child.Text);}RefreshCanvasLayout();RefreshCanvasZoom();UpdateToolbarLayout();}
  void LoadStudioLayout(){try{string path=startupPath+".layout";if(!File.Exists(path))return;var v=File.ReadAllLines(path);tableSplit.Panel2Collapsed=v[0]!="1";LoadStudioPanels(v);LoadCanvasViewOptions(v);int size;if(v.Length>3&&int.TryParse(v[3],out size))Shown+=delegate{if(!tableSplit.Panel2Collapsed)tableSplit.SplitterDistance=Math.Max(tableSplit.Panel1MinSize,Math.Min(tableSplit.Height-tableSplit.Panel2MinSize-6,size));};}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
- void SaveStudioLayout(){try{RememberStudioPanelWidths();Atomic(startupPath+".layout",delegate(string p){Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllLines(p,new[]{tableSplit.Panel2Collapsed?"0":"1",studioBody.ColumnStyles[0].Width>0?"1":"0",studioBody.ColumnStyles[2].Width>0?"1":"0",tableSplit.SplitterDistance.ToString(),leftPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),inspectorPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),preview.ShowRulers?"1":"0",preview.SnapToGuides?"1":"0"});});}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
+ void SaveStudioLayout(){try{RememberStudioPanelWidths();Atomic(startupPath+".layout",delegate(string p){Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllLines(p,new[]{TableVisibleInLayout?"1":"0",leftOpen?"1":"0",rightOpen?"1":"0",tableSplit.SplitterDistance.ToString(),leftPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),inspectorPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),preview.ShowRulers?"1":"0",preview.SnapToGuides?"1":"0"});});}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
  void StudioPreferences(){using(var dialog=new Form{Text=Loc.T("Nastavenia"),Size=new Size(440,330),MinimumSize=new Size(360,260),StartPosition=FormStartPosition.CenterParent,Font=Font,ShowInTaskbar=false,AutoScaleMode=AutoScaleMode.Dpi}){
   var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true};dialog.Controls.Add(viewport);var stack=Stack();viewport.Controls.Add(stack);var oldParent=language.Parent;int oldIndex=oldParent.Controls.GetChildIndex(language);
   var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,AutoSize=true,Padding=new Padding(12,4,12,8),FlowDirection=FlowDirection.RightToLeft};dialog.Controls.Add(actions);var close=Btn(Loc.T("Zavrieť"),()=>dialog.Close());actions.Controls.Add(close);dialog.CancelButton=close;
@@ -202,6 +205,7 @@ public partial class MainForm {
   if(key==Keys.F6||key==(Keys.Shift|Keys.F6)){CycleEditorSection(key==(Keys.Shift|Keys.F6));return true;}
   if(key==Keys.F8){FocusProblems();return true;}
   if(key==Keys.F4){FocusInspector();return true;}
+  if(key==Keys.F11&&!EditorShortcuts.ContainsValue(key)){ToggleFocusMode();return true;}
   if((key==(Keys.Shift|Keys.F10)||key==Keys.Apps)&&elementList!=null&&elementList.Focused){OpenLayerMenuFromKeyboard();return true;}
   if((key==Keys.F2||key==Keys.Enter)&&elementList!=null&&elementList.Focused){EditSelection();return true;}
   if(!EditingText()&&(key==(Keys.Control|Keys.Z)||key==(Keys.Control|Keys.Y))){StepHistory(key==(Keys.Control|Keys.Y));return true;}

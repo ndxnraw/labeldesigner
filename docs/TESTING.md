@@ -81,7 +81,15 @@ toolbar, layer tabs, property layout and canvas controls at 100%, 150% and
 scenario picker and alignment choices. It uses arrow keys in the element
 list, panel tabs, scenario picker and text alignment, plus zoom shortcuts,
 F4, F8, Shift+F10, Enter and the accessible pressed state after Ctrl+I.
-The font changes are synthetic and do not switch monitors.
+The adaptive workspace checks also reproduce the hosted runner's 38 px
+line height with a saved scenario. They verify the full picker bounds as
+the toolbar wraps and unwraps, direct mm/cm selection without changing
+physical dimensions, paper fields for label, A4 and custom formats, and
+keyboard access to the last margin. Mouse drags, arrows, Shift+arrows,
+Enter and F11 exercise panel sizing and restoration, including the bottom
+table and previously hidden panels. AccessibilityUiTests checks that an
+existing F11 assignment still takes priority. The font changes are
+synthetic and do not switch monitors.
 
 EditorRefinementTests also exercises mixed bold and italic spans, repeated
 variable substitutions, edits and undo, fitting, the print preview and

@@ -41,7 +41,10 @@ namespace EanEtikety {
    viewMenu.Items.Add(Loc.T(leftPanel.Title),null,delegate{RunEditorCommand(leftPanel);});
    viewMenu.Items.Add(Loc.T("Vlastnosti"),null,delegate{SetStudioPanel(2,studioBody.ColumnStyles[2].Width==0);});
    viewMenu.Items.Add(Loc.T("Obnoviť rozloženie"),null,delegate{ResetStudioPanels();});
-   viewMenu.Items.Add(Loc.T("Tabuľka"),null,delegate{tableSplit.Panel2Collapsed=!tableSplit.Panel2Collapsed;});
+   viewMenu.Items.Add(Loc.T("Tabuľka"),null,delegate{ToggleStudioTable();});
+   var focus=EditorMenuItem("focus-mode");
+   focus.Name="focusMode";
+   viewMenu.Items.Add(focus);
    AddCanvasViewOptions(viewMenu);
    AddEditorReferenceMenu(viewMenu);
    AddSafetyZoneMenu(viewMenu);
@@ -51,6 +54,8 @@ namespace EanEtikety {
     ((ToolStripMenuItem)viewMenu.Items[0]).ShortcutKeyDisplayString=CommandShortcutCaption(leftPanel);
     ((ToolStripMenuItem)viewMenu.Items[1]).Checked=studioBody.ColumnStyles[2].Width>0;
     ((ToolStripMenuItem)viewMenu.Items[3]).Checked=!tableSplit.Panel2Collapsed;
+    focus.Checked=focusMode;
+    focus.ShortcutKeyDisplayString=CommandShortcutCaption(FindEditorCommand("focus-mode"));
    };
    AddEditorMenu("viewCommand","Zobrazenie",viewMenu,HeaderIcon.Panels);
    AddEditorMenu("moreCommand","Nástroje",featureMenu,HeaderIcon.Tools,BuildFeatureMenu);
@@ -134,7 +139,7 @@ namespace EanEtikety {
     for(int i=0;i<ZoomPresets.Length;i++)((ToolStripMenuItem)zoomMenu.Items[i]).Checked=preview.ViewZoom==ZoomPresets[i];
    };
    canvasTools=new FlowLayoutPanel {
-    Dock=DockStyle.Top,AutoSize=true,WrapContents=true,Margin=Padding.Empty,Padding=new Padding(4,0,0,0),
+    Dock=DockStyle.Top,AutoSize=false,WrapContents=true,Margin=Padding.Empty,Padding=new Padding(4,0,0,0),
     AccessibleName=Loc.T("Mierka plátna")
    };
    zoomOut=NamedEditorButton("canvasZoomOut","−",()=>AdjustCanvasZoom(false));
@@ -150,6 +155,7 @@ namespace EanEtikety {
    foreach(var button in canvasTools.Controls.OfType<ModernButton>())PrepareEditorTool(button,UpdateCanvasTools);
    area.Controls.Add(canvasTools,0,1);
    canvasTools.SizeChanged+=delegate{UpdateCanvasTools();};
+   canvasTools.VisibleChanged+=delegate{UpdateCanvasTools();};
    AddCanvasImageCropControls(area);
    preview.ZoomChanged+=delegate{RefreshCanvasZoom();PositionInlineText();};
    RefreshCanvasZoom();
@@ -157,19 +163,39 @@ namespace EanEtikety {
   }
 
   void UpdateCanvasTools(){
-   if(canvasTools==null||scenarioAction==null||layingOutCanvasTools||canvasTools.ClientSize.Width<=0)return;
+   if(canvasTools==null||scenarioAction==null||layingOutCanvasTools||!canvasTools.Visible||canvasTools.ClientSize.Width<=0)return;
    layingOutCanvasTools=true;
-   try{FitEditorCommands(canvasTools,scenarioAction,canvasLayoutVariant);}
+   try{
+    int available=Math.Max(1,canvasTools.ClientSize.Width-canvasTools.Padding.Horizontal-scenarioPicker.Margin.Horizontal);
+    int preferred=Math.Min(available,Math.Max(LogicalToDeviceUnits(170),scenarioPicker.Font.Height*6));
+    FitEditorCommands(canvasTools,[scenarioAction,canvasLayoutVariant],preferred);
+    if(scenarioPicker.Visible){
+     int remaining=available-canvasTools.Controls.OfType<Button>().Where(b=>b.Visible).Sum(b=>b.Width+b.Margin.Horizontal);
+     int minimum=Math.Max(LogicalToDeviceUnits(120),TextRenderer.MeasureText(Loc.T("Bežný náhľad"),scenarioPicker.Font).Width+32);
+     scenarioPicker.Width=remaining>=minimum?Math.Min(preferred,remaining):available;
+    }
+    // The preferred height can omit a wrapped native combo in a table cell.
+    // Measure the actual rows after the final widths and icon choices are applied.
+    canvasTools.PerformLayout();
+    int height=canvasTools.Controls.Cast<Control>().Where(c=>c.Visible)
+     .Select(c=>c.Bottom+c.Margin.Bottom).DefaultIfEmpty(0).Max();
+    if(height>0)canvasTools.Height=height+canvasTools.Padding.Bottom;
+   }
    finally{layingOutCanvasTools=false;}
   }
 
   // Keep the command instances and tab order when switching between captions and icons.
-  static void FitEditorCommands(FlowLayoutPanel row,params ModernButton[] compactFirst){
+  static void FitEditorCommands(FlowLayoutPanel row,ModernButton[] compactFirst,int? comboWidth=null){
    int available=row.ClientSize.Width-row.Padding.Horizontal;
    int width=0;
    foreach(Control control in row.Controls){
     if(!control.Visible)continue;
-    width+=(control is ModernButton button?Math.Max(button.MinimumSize.Width,button.CaptionWidth):control.Width)+control.Margin.Horizontal;
+    width+=control.Margin.Horizontal;
+    width+=control switch{
+     ModernButton button=>Math.Max(button.MinimumSize.Width,button.CaptionWidth),
+     ComboBox=>comboWidth??control.Width,
+     _=>control.Width
+    };
    }
    row.SuspendLayout();
    try{

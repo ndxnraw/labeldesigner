@@ -287,7 +287,12 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   typu prvku do ukončenia práce. Zarovnanie **Vľavo** alebo **Na stred**
   zvolíte priamo vo vlastnostiach a pri úprave textového štýlu. Mierka, varianty
   a scenáre sú pri plátne. Výber scenára sa zobrazí po uložení prvého scenára.
-  Tabuľku otvoríte v ponuke Zobrazenie. Bočné panely si uchovávajú šírku.
+  Ak sa výber scenára nezmestí vedľa mierky, dostane vlastný riadok.
+  Na karte Etiketa prepnete mm a cm priamo. Papier ponúka iba polia
+  použiteľné pre zvolený formát. Šírku panelov upravíte ťahaním predelov
+  alebo šípkami. Editor si zapamätá šírky aj viditeľnosť panelov.
+  **Zobrazenie → Režim sústredenej práce** (F11) dočasne skryje oba panely
+  aj spodnú tabuľku. Ďalším stlačením F11 rozloženie obnovíte.
 - **Tlač a export:** náhľad prepína medzi celou stranou a detailom vybranej
   etikety. Súhrn zvýrazní výsledný počet etikiet a strán vrátane opakovaní.
   Kontrola ponúkne prechod na opraviteľný prvok alebo riadok dávky.

@@ -128,7 +128,8 @@ namespace EanEtikety {
     clear.Enabled=command!=null&&draft.TryGetValue(command.Id,out key);
     capture.Enabled=command!=null;
     capture.Text=EditorShortcutBindings.Format(key);
-    defaultValue.Text=command!=null&&command.Default!=Keys.None?EditorShortcutBindings.Format(command.Default):"—";
+    var shortcut=command==null?"":DefaultShortcutCaption(command,draft);
+    defaultValue.Text=shortcut.Length==0?"—":shortcut;
     feedback.Text="";
    }
    capture.CaptureKey=key=>{

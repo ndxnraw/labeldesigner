@@ -2942,7 +2942,144 @@ class EditorRefinementTests {
   Key(data,Keys.Left);Key(form,Keys.F4);Focused(F<Button>(form,"elementInputBinding"));
   Call(form,"Apply",LabelSettings.Default());form.Close();
  }
+ static void AdaptiveWorkspace(string dir){
+  using var form=new MainForm(Path.Combine(dir,"adaptive-workspace.xml"));
+  form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);
+  form.Size=form.MinimumSize;form.Show();form.Hide();form.Show();Application.DoEvents();
+  var picker=F<ComboBox>(form,"scenarioPicker");
+  var tools=F<FlowLayoutPanel>(form,"canvasTools");
+  var body=F<TableLayoutPanel>(form,"studioBody");
+  var preview=F<PreviewPanel>(form,"preview");
+  var template=LabelSettings.Default();
+  template.Scenarios.Add(new LabelScenario{Name="Kontrolný scenár"});
+  void SetFont(float points){
+   var face=UiFonts.Get(points);
+   foreach(var child in All<Control>(form))child.Font=face;
+   form.PerformLayout();Application.DoEvents();
+  }
+  void CheckTools(){
+   foreach(Control child in tools.Controls)if(child.Visible)
+    Check(tools.ClientRectangle.Contains(child.Bounds),"canvas command "+child.Name+" "+child.Bounds+" outside "+tools.ClientRectangle+" at "+child.Font.Height+" px");
+   Check(picker.Visible&&picker.Height>=picker.Font.Height+4,"scenario picker has room for enlarged text");
+  }
+  // The hosted Windows runner has a 38 pixel line height at 200%.
+  float runnerSize=21f*38/UiFonts.Get(21f).Height;
+  SetFont(runnerSize);
+  Call(form,"Apply",template);Application.DoEvents();
+  Snapshot(form,Path.Combine(dir,"scenario-runner.png"));
+  CheckTools();
+  var tabs=F<ModernTabs>(form,"workspaceTabs");
+  var paper=F<ComboBox>(form,"paperPreset");
+  var numbers=F<System.Collections.Generic.Dictionary<string,NumericUpDown>>(form,"nums");
+  var pages=F<System.Collections.Generic.List<Panel>>(tabs,"pages");
+  foreach(var size in new[]{10.5f,15.75f,21f}){
+   SetFont(size);
+   foreach(int width in new[]{1024,1136,1260,1440,1024}){
+    form.Width=width;Application.DoEvents();
+    CheckTools();
+   }
+   tabs.SelectedIndex=2;Application.DoEvents();
+   Check(numbers["Width"].Visible&&numbers["Height"].Visible&&!pages[2].HorizontalScroll.Visible,
+    "label fields fit at "+size);
+   if(size==10.5f)Check(!pages[2].VerticalScroll.Visible&&numbers["Width"].Top==numbers["Height"].Top,"label dimensions share a row");
+   Snapshot(form,Path.Combine(dir,"label-panel-"+(int)size+".png"));
+   tabs.SelectedIndex=3;paper.SelectedIndex=0;Application.DoEvents();
+   Check(!numbers["PageWidth"].Visible&&!numbers["MarginX"].Visible&&!pages[3].VerticalScroll.Visible,
+    "label-size paper hides inactive dimensions and margins");
+   paper.SelectedIndex=2;Application.DoEvents();
+   Check(!numbers["PageWidth"].Visible&&numbers["MarginRight"].Visible&&numbers["PageHeight"].Value==297,
+    "A4 retains preset height and shows editable margins");
+   paper.SelectedIndex=7;Application.DoEvents();
+   Check(numbers["PageWidth"].Visible&&numbers["PageHeight"].Visible&&!pages[3].HorizontalScroll.Visible,"custom paper shows both dimensions");
+   numbers["MarginBottom"].Focus();Application.DoEvents();
+   var margin=numbers["MarginBottom"];
+   Check(pages[3].ClientRectangle.Contains(pages[3].RectangleToClient(margin.Parent.RectangleToScreen(margin.Bounds))),
+    "bottom margin scrolls into view at "+size);
+   Snapshot(form,Path.Combine(dir,"paper-panel-"+(int)size+".png"));
+  }
+  tabs.SelectedIndex=2;Application.DoEvents();
+  var cm=(RadioButton)form.Controls.Find("unitCm",true).Single();
+  var mm=(RadioButton)form.Controls.Find("unitMm",true).Single();
+  var physical=(LabelSettings)Call(form,"Read");
+  mm.Focus();Check((bool)Call(mm,"ProcessDialogKey",Keys.Right)&&cm.Checked,"arrow selects centimetres");
+  var converted=(LabelSettings)Call(form,"Read");
+  Check(converted.Unit=="cm"&&converted.Width==physical.Width&&converted.PageHeight==physical.PageHeight&&
+   numbers["MarginBottom"].AccessibleName.Contains("(cm)"),"unit choices convert display and keep physical dimensions");
+  mm.Checked=true;
+  var left=form.Controls.Find("leftDivider",true).Single();
+  var right=form.Controls.Find("rightDivider",true).Single();
+  float WidthOf(int column)=>body.ColumnStyles[column].Width;
+  var before=ProjectXml.Encode((LabelSettings)Call(form,"Read"));
+  float initialLeft=WidthOf(0),initialRight=WidthOf(2);
+  Check(left.Focus(),"left divider is focusable");Key(left,Keys.Right);
+  Check(WidthOf(0)>initialLeft&&left.Focused,"Right widens left panel");
+  Check(right.Focus(),"right divider is focusable");Key(right,Keys.Left);
+  Check(WidthOf(2)>initialRight&&right.Focused,"Left widens right panel");
+  float wide=WidthOf(2);
+  Key(right,Keys.Shift|Keys.Right);
+  Check(WidthOf(2)==wide-1,"Shift and Right fine-tune by one pixel");
+  Key(right,Keys.Shift|Keys.F6);
+  Check(preview.Focused,"reverse section navigation from the right divider returns to the canvas");
+  void Drag(Control divider,int dx){
+   void Mouse(string method,int x)=>typeof(Control).GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance)
+    .Invoke(divider,new object[]{new MouseEventArgs(MouseButtons.Left,1,x,12,0)});
+   Mouse("OnMouseDown",3);Mouse("OnMouseMove",3+dx);Mouse("OnMouseUp",3);Application.DoEvents();
+  }
+  float leftKey=WidthOf(0),rightKey=WidthOf(2);
+  Drag(left,25);Drag(right,-30);
+  Check(WidthOf(0)>leftKey&&WidthOf(2)>rightKey,"both dividers support mouse dragging");
+  CheckTools();
+  Drag(right,-1000);
+  Check(preview.Width>=300,"panel resize leaves a usable canvas");
+  CheckTools();
+  Call(form,"ResetStudioPanels");Application.DoEvents();
+  Check(WidthOf(0)==initialLeft&&WidthOf(2)==initialRight,"reset default panel widths");
+  form.Width=1440;
+  Drag(left,160);Drag(right,-160);
+  float largeLeft=WidthOf(0),largeRight=WidthOf(2);
+  form.Width=1024;Application.DoEvents();
+  Check(WidthOf(0)<largeLeft&&WidthOf(2)<largeRight&&preview.Width>=300,"both panes yield to the canvas at minimum width");
+  form.Width=1440;Application.DoEvents();
+  Check(WidthOf(0)==largeLeft&&WidthOf(2)==largeRight,"widening the window restores preferred widths");
+  form.Width=1024;Application.DoEvents();
+  float narrowLeft=WidthOf(0),narrowRight=WidthOf(2);
+  Drag(left,-12);
+  Check(WidthOf(0)==narrowLeft-12&&WidthOf(2)==narrowRight,"resize under constraint does not move the opposite divider");
+  Call(form,"ResetStudioPanels");
+  Drag(left,32);Drag(right,-16);
+  float savedLeft=WidthOf(0),savedRight=WidthOf(2);
+  var split=F<SplitContainer>(form,"tableSplit");
+  split.Panel2Collapsed=false;
+  split.SplitterDistance=split.Height-135;
+  int tablePosition=split.SplitterDistance;
+  Key(form,Keys.F11);
+  Check(WidthOf(0)==0&&WidthOf(2)==0&&split.Panel2Collapsed&&preview.Focused,"focus mode frees the canvas");
+  CheckTools();
+  Snapshot(form,Path.Combine(dir,"focused-editor.png"));
+  Call(form,"SaveStudioLayout");
+  var saved=File.ReadAllLines(Path.Combine(dir,"adaptive-workspace.xml.layout"));
+  Check(saved[0]=="1"&&saved[1]=="1"&&saved[2]=="1"&&int.Parse(saved[3])==tablePosition,
+   "focus mode does not persist hidden panels or change table height");
+  Key(form,Keys.F11);
+  Check(WidthOf(0)==savedLeft&&WidthOf(2)==savedRight&&tabs.SelectedIndex==2,"F11 restores both widths and selected page");
+  Check(!split.Panel2Collapsed&&split.SplitterDistance==tablePosition,"F11 restores the table and divider");
+  split.Panel2Collapsed=true;
+  left.Focus();Key(left,Keys.Enter);
+  Check(!left.Visible&&preview.Focused,"Enter folds the focused panel");
+  Key(form,Keys.F11);Key(form,Keys.F11);
+  Check(WidthOf(0)==0&&WidthOf(2)==savedRight,"focus mode preserves a previously hidden panel");
+  var view=F<ContextMenuStrip>(form,"viewMenu");
+  view.Items["focusMode"].PerformClick();
+  Check(!right.Visible,"focus mode is also available on the View menu");
+  Key(form,Keys.F8);
+  Check(WidthOf(0)>0&&WidthOf(2)==savedRight&&tabs.SelectedIndex==1,"F8 exits focus mode into checks");
+  Key(form,Keys.F11);Key(form,Keys.F4);
+  Check(WidthOf(0)==savedLeft&&WidthOf(2)==savedRight&&F<Panel>(form,"inspectorHost").ContainsFocus,"F4 restores properties");
+  Check(ProjectXml.Encode((LabelSettings)Call(form,"Read"))==before,"workspace adjustments do not edit the project");
+  Call(form,"Apply",LabelSettings.Default());form.Close();
+ }
  static void EditorShell(string dir){
+  AdaptiveWorkspace(dir);
   InspectorLayout(dir);
   using var form=new MainForm(Path.Combine(dir,"studio-shell.xml"));
   form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Size=form.MinimumSize;form.Show();form.Hide();form.Show();Application.DoEvents();

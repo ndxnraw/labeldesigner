@@ -94,7 +94,9 @@ namespace EanEtikety {
      if(!known.Contains(id)||result.ContainsKey(id)||
       !int.TryParse((string)item.Attribute("key"),NumberStyles.None,CultureInfo.InvariantCulture,out int value))continue;
      var key=(Keys)value;
-     if(Problem(id,key,commands,result)==null)result.Add(id,key);
+     // Keep an existing F11 binding from before focus mode was introduced.
+     bool legacy=key==Keys.F11&&id!="focus-mode"&&!result.ContainsValue(key);
+     if(legacy||Problem(id,key,commands,result)==null)result.Add(id,key);
     }
    }catch(FileNotFoundException){}catch(XmlException){}
    return result;
@@ -121,8 +123,11 @@ namespace EanEtikety {
   internal Dictionary<string,Keys> EditorShortcuts=>
    editorShortcuts??=EditorShortcutBindings.Load(workspace?.DirectoryPath,EditorCommands);
 
+  static string DefaultShortcutCaption(EditorCommand command,Dictionary<string,Keys> aliases)=>
+   command.Default==Keys.F11&&aliases.ContainsValue(Keys.F11)?"":EditorShortcutBindings.Format(command.Default);
+
   internal string CommandShortcutCaption(EditorCommand command){
-   string primary=EditorShortcutBindings.Format(command.Default);
+   string primary=workspace==null?EditorShortcutBindings.Format(command.Default):DefaultShortcutCaption(command,EditorShortcuts);
    if(workspace==null||!EditorShortcuts.TryGetValue(command.Id,out Keys alias))return primary;
    string custom=EditorShortcutBindings.Format(alias);
    return primary.Length==0?custom:primary+" / "+custom;

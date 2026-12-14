@@ -12,6 +12,11 @@
   a rozbaľovacie polia prekresľujú označenie aktívneho prvku pri zmene výberu.
 - **F6 / Shift+F6:** presun medzi príkazovou lištou, ľavými kartami, plátnom
   a vlastnosťami. Skryté panely sa preskočia.
+- **Tab** umožní prejsť na predel pri plátne. Šípky vľavo a vpravo posúvajú
+  predel, so **Shiftom** po jednom pixeli. **Enter** skryje príslušný panel.
+- **F11** dočasne skryje bočné panely a tabuľku. Ďalšie stlačenie obnoví
+  ich pôvodný stav. Predtým priradená vlastná skratka F11 má prednosť.
+  Režim sústredenej práce nájdete aj cez **Ctrl+K** a v ponuke Zobrazenie.
 - **F4:** vlastnosti výberu; v prípade potreby sa panel zobrazí. Pri prázdnom výbere
   možno klávesnicou prečítať vysvetlenie, prečo sa neponúkajú úpravy.
 - **F8** otvorí kontrolu dokumentu. V zozname prvkov **F2** alebo **Enter** upraví

@@ -158,7 +158,7 @@ namespace EanEtikety {
    return heading;
   }
 
-  Control InspectorPair(TableLayoutPanel target,string firstTitle,Control first,string secondTitle,Control second) {
+  Control InspectorPair(TableLayoutPanel target,string firstTitle,Control first,string secondTitle,Control second,bool responsive=false) {
    var row=new TableLayoutPanel {AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=2};
    row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
    row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
@@ -168,7 +168,7 @@ namespace EanEtikety {
    row.Margin=new Padding(0,0,0,2);
    var firstLabel=AddCell(firstTitle,first,0);
    var secondLabel=AddCell(secondTitle,second,1);
-   FitInspectorPair(row,firstLabel,first,secondLabel,second,inspectorHost.Contains(target));
+   FitInspectorPair(row,firstLabel,first,secondLabel,second,responsive||inspectorHost.Contains(target));
    return row;
 
    Label AddCell(string title,Control field,int column) {
@@ -196,7 +196,8 @@ namespace EanEtikety {
     row.SuspendLayout();
     try{
      int width=row.ClientSize.Width;
-     int minimum=TextRenderer.MeasureText("-500,000",first.Font).Width+SystemInformation.VerticalScrollBarWidth+10;
+     string sample=first is NumericUpDown{Minimum:>=0}?"500,00":"-500,000";
+     int minimum=TextRenderer.MeasureText(sample,first.Font).Width+SystemInformation.VerticalScrollBarWidth+10;
      bool stack=responsive&&width<2*minimum+10;
      if(stack!=(row.ColumnCount==1)){
       row.ColumnStyles.Clear();

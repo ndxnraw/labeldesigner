@@ -1,6 +1,48 @@
 using System;using System.Collections.Generic;using System.Drawing;using System.Windows.Forms;
 namespace EanEtikety {
  public partial class MainForm {
+  Control paperDimensions,horizontalMargins,verticalMargins;
+  Label marginHeading,paperHint;
+
+  void BuildWorkspaceSettings(TableLayoutPanel label,TableLayoutPanel paper){
+   var choices=new FlowLayoutPanel{AutoSize=true,WrapContents=true,AccessibleRole=AccessibleRole.Grouping};
+   void Unit(string name,string symbol){
+    var option=new RadioButton{Name=name,Text=symbol,AutoSize=true,Margin=new Padding(0,0,symbol=="mm"?8:0,0),
+     TabIndex=choices.Controls.Count,Checked=Equals(units.SelectedItem,symbol)};
+    option.CheckedChanged+=delegate{if(option.Checked&&!Equals(units.SelectedItem,symbol))units.SelectedItem=symbol;};
+    units.SelectedIndexChanged+=delegate{option.Checked=Equals(units.SelectedItem,symbol);};
+    choices.Controls.Add(option);
+   }
+   Unit("unitMm","mm");Unit("unitCm","cm");
+   StackField(label,Loc.T("Jednotky"),choices);
+   Control Dimensions(TableLayoutPanel panel,string width,string height)=>
+    InspectorPair(panel,Loc.T("Šírka (mm)"),nums[width],Loc.T("Výška (mm)"),nums[height],true);
+   Dimensions(label,"Width","Height");
+   StackField(label,Loc.T("Rozlíšenie"),dpi);
+   FitInspectorCombo(dpi);
+   StackField(paper,Loc.T("Formát papiera"),paperPreset);
+   FitInspectorCombo(paperPreset);
+   paperDimensions=Dimensions(paper,"PageWidth","PageHeight");
+   marginHeading=InspectorHeading(paper,"Okraje papiera");
+   horizontalMargins=InspectorPair(paper,Loc.T("Ľavý (mm)"),nums["MarginX"],Loc.T("Pravý (mm)"),nums["MarginRight"],true);
+   verticalMargins=InspectorPair(paper,Loc.T("Horný (mm)"),nums["MarginY"],Loc.T("Dolný (mm)"),nums["MarginBottom"],true);
+   paperHint=ManagementLayout.Description("");
+   StackAdd(paper,paperHint);
+   CompactInspector(label);
+   CompactInspector(paper);
+   UpdatePaperFields();
+   UpdateUnitLabels(label);
+   UpdateUnitLabels(paper);
+  }
+
+  void UpdatePaperFields(){
+   if(paperHint==null)return;
+   bool usePaper=paperPreset.SelectedIndex>0;
+   paperDimensions.Visible=paperPreset.SelectedIndex==7;
+   marginHeading.Visible=horizontalMargins.Visible=verticalMargins.Visible=usePaper;
+   paperHint.Visible=!usePaper;
+   if(!usePaper)paperHint.Text=$"{nums["Width"].Value:0.###} × {nums["Height"].Value:0.###} {(unitFactor==10?"cm":"mm")}";
+  }
   ModernTabs workspaceTabs;IssueView problemView;TableLayoutPanel selectionInspector;Label selectionOverview;Button selectionVisibility;readonly List<Button> selectionActions=new List<Button>();
   void InitializeEditorWorkspace(TableLayoutPanel stack,Panel left,Control labelSettings,Control paperSettings){
    workspaceTabs=new ModernTabs{Dock=DockStyle.Fill,AccessibleName=Loc.T("Panely editora"),CompactColumns=2,CompactTabTips=headerTips};
@@ -165,7 +207,7 @@ namespace EanEtikety {
   void CycleEditorSection(bool backwards){
    if(studioBody==null)return;
    var left=studioBody.GetControlFromPosition(0,0);
-   Control[] sections={headerCommands,left,preview.Parent,inspectorHost};
+   Control[] sections={headerCommands,left,preview.Parent,inspectorHost.Parent};
    int current=Array.FindIndex(sections,section=>section.ContainsFocus);
    if(current<0)current=backwards?0:sections.Length-1;
    for(int step=1;step<=sections.Length;step++){

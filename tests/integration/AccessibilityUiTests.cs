@@ -122,7 +122,7 @@ class AccessibilityUiTests {
     list.SelectedIndex=0;
     list.Focus();
     Check(f.SelectNextControl(list,true,true,true,true)&&capture.Focused,"Tab reaches shortcut capture from command list");
-    foreach(var key in new[]{Keys.Control|Keys.K,Keys.Control|Keys.O,Keys.Control|Keys.B,Keys.F6,Keys.F10,Keys.Control|Keys.D0,Keys.A}){
+    foreach(var key in new[]{Keys.Control|Keys.K,Keys.Control|Keys.O,Keys.Control|Keys.B,Keys.F6,Keys.F10,Keys.F11,Keys.Control|Keys.D0,Keys.A}){
      Check(Key(capture,key)&&feedback.Text.Length>0&&capture.Text!="Ctrl+K","shortcut collision or unsupported key stays unassigned: "+key);
     }
     Check(Key(capture,Keys.F9)&&capture.Text=="F9","function shortcut is recorded directly from key press");
@@ -169,6 +169,20 @@ class AccessibilityUiTests {
     var capture=(TextBox)f.Controls.Find("shortcutCapture",true)[0];
     Check(capture.Text=="F12","reopening shortcut settings loads the other instance's saved change");
    });
+  }
+  new XElement("shortcuts",new XAttribute("version",1),Binding("left-panel",Keys.F11)).Save(path);
+  using(var owner=new MainForm(prefs)){
+   Show(owner);
+   var body=Field<TableLayoutPanel>(owner,"studioBody");
+   Field<PreviewPanel>(owner,"preview").Focus();
+   Check(Key(owner,Keys.F11)&&body.ColumnStyles[0].Width==0&&body.ColumnStyles[2].Width>0,
+    "an existing F11 binding takes priority over focus mode");
+   var view=Field<ContextMenuStrip>(owner,"viewMenu");
+   view.Show(owner,Point.Empty);
+   var item=(ToolStripMenuItem)view.Items["focusMode"];
+   Check(string.IsNullOrEmpty(item.ShortcutKeyDisplayString),"focus mode does not advertise an occupied shortcut");
+   view.Close();
+   Key(owner,Keys.F11);
   }
   new XElement("shortcuts",new XAttribute("version",1),
    Binding(commandId,Keys.Control|Keys.K),Binding("unknown",Keys.F9),

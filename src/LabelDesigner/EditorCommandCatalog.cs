@@ -47,6 +47,7 @@ namespace EanEtikety {
     new("add-label-table",AddLabelTableTitle,insert,HeaderIcon.Table,()=>EditLabelTable(-2),()=>symbols.Count<20&&!LayoutVariantPreviewActive),
     new("blocks","Knižnica blokov…",insert,HeaderIcon.Library,ShowBlockLibrary,WorkspaceReady),
     new("left-panel","Ľavý panel",view,HeaderIcon.Panels,()=>SetStudioPanel(0,studioBody.ColumnStyles[0].Width==0)),
+    new("focus-mode","Režim sústredenej práce",view,HeaderIcon.Panels,ToggleFocusMode,Default:Keys.F11),
     new("properties","Vlastnosti","Príkazy editora",HeaderIcon.Panels,FocusInspector,Default:Keys.F4),
     new("check","Kontrola",view,HeaderIcon.Check,FocusProblems,Default:Keys.F8),
     new("cut-contour","Obrys výseku…",view,HeaderIcon.Panels,EditCutContour),
