@@ -196,8 +196,7 @@ namespace EanEtikety {
     row.SuspendLayout();
     try{
      int width=row.ClientSize.Width;
-     string sample=first is NumericUpDown{Minimum:>=0}?"500,00":"-500,000";
-     int minimum=TextRenderer.MeasureText(sample,first.Font).Width+SystemInformation.VerticalScrollBarWidth+10;
+     int minimum=TextRenderer.MeasureText("-500,000",first.Font).Width+SystemInformation.VerticalScrollBarWidth+10;
      bool stack=responsive&&width<2*minimum+10;
      if(stack!=(row.ColumnCount==1)){
       row.ColumnStyles.Clear();

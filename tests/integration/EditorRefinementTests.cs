@@ -2968,6 +2968,14 @@ class EditorRefinementTests {
   Call(form,"Apply",template);Application.DoEvents();
   Snapshot(form,Path.Combine(dir,"scenario-runner.png"));
   CheckTools();
+  preview.SelectElement(0);Application.DoEvents();
+  // Showing the previously hidden text panel for the first time applies its DPI.
+  SetFont(runnerSize);
+  var properties=F<NumericUpDown[]>(form,"inspectNumbers");
+  Check(properties[0].Top<properties[1].Top&&properties[2].Top<properties[3].Top,
+   "position and dimensions both stack at the runner's 200% font height "+properties[0].Font.Height+
+   " px, fields "+string.Join(", ",properties.Select(p=>p.Bounds)));
+  preview.SelectElement(-1);Application.DoEvents();
   var tabs=F<ModernTabs>(form,"workspaceTabs");
   var paper=F<ComboBox>(form,"paperPreset");
   var numbers=F<System.Collections.Generic.Dictionary<string,NumericUpDown>>(form,"nums");
