@@ -148,7 +148,20 @@ namespace EanEtikety {
   void SelectEditorIssue(LabelIssue issue){preview.HighlightedSafetyZone=issue?.SafetyZone;if(issue!=null&&issue.Element!=-2){preview.SelectElement(issue.Element);preview.ProblemElements.Clear();preview.ProblemElements.Add(issue.Element);}preview.Invalidate();}
   void SyncIssueViews(){if(problemView==null)return;var issues=scenarioPreviewIssues??labelIssues;problemView.SetIssues(issues);workspaceTabs.SetTitle(1,Loc.T("Kontrola")+(issues.Count==0?"":" ("+issues.Count+")"));}
   void FocusProblems(){if(workspaceTabs==null)return;if(studioBody.ColumnStyles[0].Width==0)SetStudioPanel(0,true);workspaceTabs.SelectedIndex=1;problemView.FocusList();}
-  void FocusInspector(){if(studioBody.ColumnStyles[2].Width==0)SetStudioPanel(2,true);if(preview.Selection.Count!=1){selectionOverview.Focus();return;}if(SelectedInputBinding(preview.SelectedIndex)!=null){(preview.SelectedIndex==-1?codeInputBinding:elementInputBinding).Focus();return;}if(preview.SelectedIndex==-1)ean.Focus();else if(preview.SelectedIndex>=0){if(elementMetadata.Exists(meta=>meta.Index==preview.SelectedIndex&&meta.Calculation!=null))textCalculation.Focus();else if(HasTextTranslations(preview.SelectedIndex))textTranslations.Focus();else inspectText.Focus();}else inspectNumbers[0].Focus();}
+  void FocusInspector(){
+   if(studioBody.ColumnStyles[2].Width==0)SetStudioPanel(2,true);
+   int index=preview.SelectedIndex;
+   Control target;
+   if(preview.Selection.Count!=1||index==-2)target=selectionOverview;
+   else if(SelectedInputBinding(index)!=null)target=index==-1?codeInputBinding:elementInputBinding;
+   else if(index==-1)target=ean.Visible?ean:gs1Button;
+   else if(index<0)target=inspectNumbers[0];
+   else if(elementMetadata.Exists(meta=>meta.Index==index&&meta.Calculation!=null))target=textCalculation;
+   else target=HasTextTranslations(index)?textTranslations:inspectText;
+   if(target.Parent==textData.Body)textData.Expand();
+   if(target==inspectNumbers[0])textPosition.Expand();
+   if(target.CanSelect)target.Focus();
+  }
   void CycleEditorSection(bool backwards){
    if(studioBody==null)return;
    var left=studioBody.GetControlFromPosition(0,0);

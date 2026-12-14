@@ -218,6 +218,32 @@ alias, and keeping editing-side shortcuts in text inputs. Checking occupied
 keys, cancelling, saving and reading local shortcuts are covered by
 `AccessibilityUiTests`.
 
+`EditorRefinementTests` records the properties panel in `inspector-scroll.csv`.
+The first three measurements are the minimum downward scroll in pixels needed
+to see the bottom of both font controls, both text dimensions and both barcode
+dimensions, respectively. Each measurement starts at the top of the panel
+with a default label and the initial section states. The two range columns
+measure total scrollable overflow. Tests set the Windows Forms control fonts
+to 100%, 150% and 200% in three window sizes, independently of monitor DPI.
+They check overlap, horizontal scrolling, caption wrapping, keyboard focus
+and section state across different selections. Screenshots include all four
+interface languages at 200%.
+
+The following measurements compare the same Slovak editor on the same machine
+before (commit `1d90bba4d803`) and after the properties panel changes.
+
+| Window | Font | Font controls (px) | Text dimensions (px) | Barcode dimensions (px) |
+|---|---:|---:|---:|---:|
+| 1024 × 640 | 100% | 73 → 0 | 368 → 0 | 0 → 0 |
+| 1024 × 640 | 150% | 457 → 0 | 919 → 291 | 318 → 213 |
+| 1024 × 640 | 200% | 686 → 0 | 1439 → 601 | 859 → 554 |
+| 1366 × 768 | 100% | 0 → 0 | 240 → 0 | 0 → 0 |
+| 1366 × 768 | 150% | 329 → 0 | 791 → 163 | 190 → 85 |
+| 1366 × 768 | 200% | 558 → 0 | 1311 → 473 | 731 → 426 |
+| 1920 × 1080 | 100% | 0 → 0 | 0 → 0 | 0 → 0 |
+| 1920 × 1080 | 150% | 17 → 0 | 479 → 0 | 0 → 0 |
+| 1920 × 1080 | 200% | 246 → 0 | 999 → 161 | 419 → 114 |
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

@@ -45,9 +45,14 @@ public partial class MainForm {
   var fields=new List<Control>();foreach(Control child in paper.Controls)if(!(child is Label))fields.Add(child);foreach(var child in fields)MoveField(paper,child,pp);
   InitializeEditorWorkspace(leftStack,left,lp,pp);
   studioBody.Controls.Add(BuildCanvasArea(),1,0);
-  inspectorHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(8,0,0,0)};studioBody.Controls.Add(inspectorHost,2,0);codeInspector=Stack();inspectorHost.Controls.Add(codeInspector);
-  StackAdd(codeInspector,new Label{Text=Loc.T("Čiarový kód"),Font=new Font(Font,FontStyle.Bold),AutoSize=true});MoveField(basic,kind,codeInspector);MoveField(basic,ean,codeInspector);codeInputBinding=Btn(Loc.T(InputBindingTitle),EditNamedInputBinding,HeaderIcon.Data);codeInputBinding.Name="mainCodeInputBinding";StackAdd(codeInspector,codeInputBinding);StackAdd(codeInspector,formatHint);var gsParent=gs1Mode.Parent;MoveField(basic,gsParent,codeInspector);InspectorHeading(codeInspector,"Poloha a rozmery");MoveInspectorPair(basic,codeInspector,nums["BarX"],nums["BarY"]);MoveInspectorPair(basic,codeInspector,nums["BarWidth"],nums["BarHeight"]);codeRotation=AddRotationField(codeInspector);InspectorHeading(codeInspector,"Popis kódu");MoveField(basic,nums["DigitSize"],codeInspector);MoveField(basic,digits,codeInspector);centerBarcode=Btn(Loc.T("Centrovať kód"),CenterBarcode,HeaderIcon.CenterCode);StackAdd(codeInspector,centerBarcode);StackAdd(codeInspector,VisibilityAction());codeStack=StackAction();StackAdd(codeInspector,codeStack);
-  BuildInspector();InitializeSelectionInspector();InitializeRotationMenu();BuildEditorStatus();
+  inspectorHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(8,0,0,0)};studioBody.Controls.Add(inspectorHost,2,0);
+  BuildCodeInspector(basic);
+  BuildInspector();
+  InitializeSelectionInspector();
+  CompactInspector(codeInspector);
+  CompactInspector(textInspector);
+  CompactInspector(selectionInspector);
+  InitializeRotationMenu();BuildEditorStatus();
   // Keep legacy export enable-state controls and preferences alive without displaying them.
   old.Visible=false;Controls.Remove(old);old.Parent=new Panel();legacyStudio=old.Parent;
   preview.ElementSelected+=delegate{SyncStudio();};grid.CellEnter+=delegate{if(!loading)SyncStudio();};grid.CellClick+=delegate{if(!loading)SyncStudio();};grid.CellValueChanged+=delegate{if(!loading)SyncStudio();};preview.SizeChanged+=delegate{PositionInlineText();};preview.Scroll+=delegate{PositionInlineText();};preview.EditFinished+=delegate{SyncStudio();};TextChanged+=delegate{UpdateWindowTitle();};
@@ -61,15 +66,19 @@ public partial class MainForm {
   inspectorHost.Controls.Add(textInspector);
   selectionTitle=InspectorHeading(textInspector,"Text");
   inspectText=new TextEditBox{Multiline=true,Height=64,MaxLength=4000,HideSelection=false};
-  inspectText.FontChanged+=delegate{inspectText.Height=Math.Max(64,inspectText.Font.Height*2+10);};
+  void FitTextBox(object sender,EventArgs args){
+   if(inspectText.ClientSize.Width<16)return;
+   int lines=TextRenderer.MeasureText(inspectText.Text,inspectText.Font,new Size(inspectText.ClientSize.Width-4,0),
+    TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Height;
+   int height=Math.Clamp(lines,inspectText.Font.Height,inspectText.Font.Height*3)+10;
+   if(inspectText.Height!=height)inspectText.Height=height;
+  }
+  inspectText.FontChanged+=FitTextBox;
+  inspectText.SizeChanged+=FitTextBox;
+  inspectText.TextChanged+=FitTextBox;
+  inspectText.AccessibleName=Loc.T("Obsah");
+  StackAdd(textInspector,inspectText);
   BuildInspectorFormatting();
-  StackField(textInspector,Loc.T("Obsah"),inspectText);
-  elementInputBinding=Btn(Loc.T(InputBindingTitle),EditNamedInputBinding,HeaderIcon.Data);elementInputBinding.Name="elementInputBinding";StackAdd(textInspector,elementInputBinding);
-  textTranslations=Btn(Loc.T("Preklady textu…"),EditTextTranslations,HeaderIcon.AddText);
-  StackAdd(textInspector,textTranslations);
-  textDataFormat=Btn(Loc.T("Formát údajov…"),EditTextDataFormat,HeaderIcon.Data);
-  StackAdd(textInspector,textDataFormat);
-  textCalculation=Btn(Loc.T(CalculationTitle),EditFieldCalculation,HeaderIcon.Data);StackAdd(textInspector,textCalculation);
   inspectText.TextChanged+=delegate{if(!studioSync&&!loading)CommitInspectorText();};
   inspectText.KeyDown+=InspectorTextKey;
   ((TextEditBox)inspectText).EndRequested+=commit=>InspectorTextKey(inspectText,new KeyEventArgs(commit?Keys.Enter:Keys.Escape));
@@ -87,54 +96,90 @@ public partial class MainForm {
     CommitInspector();
    };
   }
-  typographyHeading=InspectorHeading(textInspector,"Typografia");
-  textStylesAction=TextStylesAction("editTextStyles");
-  StackAdd(textInspector,textStylesAction);
-  conditionalTextStylesAction=NamedEditorButton("editConditionalTextStyles",ConditionalTextStylesTitle,
-   EditConditionalTextStyles,HeaderIcon.Visibility);
-  StackAdd(textInspector,conditionalTextStylesAction);
   projectedTextStyleLabel=ManagementLayout.Description("");
   projectedTextStyleLabel.Name="projectedTextStyle";
   StackAdd(textInspector,projectedTextStyleLabel);
   inspectFont=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
   foreach(var item in ((DataGridViewComboBoxColumn)grid.Columns[8]).Items)inspectFont.Items.Add(item);
   typographyFields=InspectorPair(textInspector,Loc.T("Font"),inspectFont,Loc.T("Veľkosť (pt)"),inspectNumbers[4]);
-  textArtworkColor=NamedEditorButton("editTextArtworkColor","Farba textu…",EditTextArtworkColor,HeaderIcon.Image);
-  StackAdd(textInspector,textArtworkColor);
+  FitInspectorCombo(inspectFont);
   inspectFont.SelectedIndexChanged+=delegate{if(!studioSync)CommitInspector();};
-  inspectBold=new CheckBox{Text=Loc.T("Tučné písmo v celom poli"),AutoSize=true};
   inspectAlignment=new TextAlignmentChoices{Name="inspectAlignment"};
-  StackAdd(textInspector,inspectBold);
   StackAdd(textInspector,inspectAlignment);
-  inspectBold.CheckedChanged+=delegate{if(!studioSync)CommitInspector();};
   inspectAlignment.AlignmentChanged+=delegate{if(!studioSync)CommitInspector();};
 
-  InspectorHeading(textInspector,"Poloha a rozmery");
-  InspectorPair(textInspector,"X (mm)",inspectNumbers[0],"Y (mm)",inspectNumbers[1]);
-  InspectorPair(textInspector,Loc.T("Šírka")+" (mm)",inspectNumbers[2],Loc.T("Výška")+" (mm)",inspectNumbers[3]);
-  textRotation=AddRotationField(textInspector);
-  fitHeading=InspectorHeading(textInspector,"Prispôsobenie textu");
-  inspectAutoWidth=new CheckBox{Text=Loc.T("Šírka podľa textu"),AutoSize=true};
-  StackAdd(textInspector,inspectAutoWidth);
-  inspectAutoWidth.CheckedChanged+=delegate{TextSizingChanged(false);};
-  BuildTextFitInspector();
   AddImageInspectorActions(textInspector);
   BuildTableInspector(textInspector);
-  StackAdd(textInspector,VisibilityAction());textStack=StackAction();StackAdd(textInspector,textStack);StackAdd(textInspector,Btn(Loc.T("Odstrániť prvok"),RemoveSelected,HeaderIcon.Delete));
+  textPosition=AddInspectorSection(textInspector,"textPosition","Poloha a rozmery",true);
+  var position=textPosition.Body;
+  InspectorPair(position,"X (mm)",inspectNumbers[0],"Y (mm)",inspectNumbers[1]);
+  InspectorPair(position,Loc.T("Šírka")+" (mm)",inspectNumbers[2],Loc.T("Výška")+" (mm)",inspectNumbers[3]);
+  textRotation=AddRotationField(position);
+  textFit=AddInspectorSection(textInspector,"textFit","Text v poli");
+  inspectAutoWidth=new CheckBox{Text=Loc.T("Šírka podľa textu"),AutoSize=true};
+  StackAdd(textFit.Body,inspectAutoWidth);
+  inspectAutoWidth.CheckedChanged+=delegate{TextSizingChanged(false);};
+  BuildTextFitInspector();
+
+  textData=AddInspectorSection(textInspector,"textData","Údaje a preklady");
+  elementInputBinding=Btn(Loc.T(InputBindingTitle),EditNamedInputBinding,HeaderIcon.Data);
+  elementInputBinding.Name="elementInputBinding";
+  StackAdd(textData.Body,elementInputBinding);
+  textTranslations=Btn(Loc.T("Preklady textu…"),EditTextTranslations,HeaderIcon.AddText);
+  StackAdd(textData.Body,textTranslations);
+  textDataFormat=Btn(Loc.T("Formát údajov…"),EditTextDataFormat,HeaderIcon.Data);
+  StackAdd(textData.Body,textDataFormat);
+  textCalculation=Btn(Loc.T(CalculationTitle),EditFieldCalculation,HeaderIcon.Data);
+  StackAdd(textData.Body,textCalculation);
+
+  textRules=AddInspectorSection(textInspector,"textRules","Štýly a pravidlá");
+  inspectBold=new CheckBox{Text=Loc.T("Tučné písmo v celom poli"),AutoSize=true};
+  StackAdd(textRules.Body,inspectBold);
+  inspectBold.CheckedChanged+=delegate{if(!studioSync)CommitInspector();};
+  textStylesAction=TextStylesAction("editTextStyles");
+  StackAdd(textRules.Body,textStylesAction);
+  conditionalTextStylesAction=NamedEditorButton("editConditionalTextStyles",ConditionalTextStylesTitle,
+   EditConditionalTextStyles,HeaderIcon.Visibility);
+  StackAdd(textRules.Body,conditionalTextStylesAction);
+  StackAdd(textRules.Body,VisibilityAction());
+  textStack=StackAction();
+  StackAdd(textRules.Body,textStack);
+  StackAdd(textInspector,Btn(Loc.T("Odstrániť prvok"),RemoveSelected,HeaderIcon.Delete));
  }
  void SyncStudio(){if(studio==null||studioSync)return;studioSync=true;try{UpdateWindowTitle();SyncConditionalTextStyle(preview.SelectedIndex);foreach(ToolStripItem item in exportMenu.Items)item.Enabled=pdf.Enabled;printPrimary.Enabled=pdf.Enabled;int index=preview.SelectedIndex;SyncImageInspector(index);SyncTableInspector(index);if(textEditBefore!=null&&textEditIndex!=index)FinishTextEditing(true);SyncElementList();
-  bool layoutPreview=LayoutVariantPreviewActive;nums["Width"].Enabled=nums["Height"].Enabled=!layoutPreview;SyncRotation();SyncNamedInputBinding(index);bool locked=elementMetadata.Exists(m=>m.Index==index&&m.Locked);textInspector.Enabled=!locked;foreach(DataGridViewRow row in grid.Rows){row.ReadOnly=elementMetadata.Exists(m=>m.Index==row.Index&&m.Locked);if(!row.ReadOnly){row.Cells[0].ReadOnly=SelectedInputBinding(row.Index)!=null;for(int column=1;column<=4;column++)row.Cells[column].ReadOnly=layoutPreview;bool styled=TextStyleId(row.Index)!=null;row.Cells[5].ReadOnly=row.Cells[7].ReadOnly=row.Cells[8].ReadOnly=styled;}}bool mainLocked=elementMetadata.Exists(m=>m.Index==-1&&m.Locked);codeInspector.Enabled=!mainLocked;bool inStack=preview.InVerticalStack(index);bool mainInStack=preview.InVerticalStack(-1);codeStack.Visible=index==-1&&mainInStack;textStack.Visible=inStack;codeStack.Enabled=textStack.Enabled=!layoutPreview;nums["BarX"].Enabled=nums["BarY"].Enabled=!mainInStack&&!layoutPreview;centerBarcode.Enabled=!mainLocked&&!hideBarcode&&!mainInStack&&!layoutPreview;centerBarcode.Visible=index==-1;if(ShowSelectionInspector())return;bool isCode=index==-1||index==-2;codeInspector.Visible=isCode;textInspector.Visible=!isCode;if(isCode)return;var el=ElementTransform.Get(preview.Settings,index);if(el==null)return;bool text=index>=0,translated=text&&HasTextTranslations(index),bound=SelectedInputBinding(index)!=null;bool calculated=text&&elementMetadata.Exists(meta=>meta.Index==index&&meta.Calculation!=null);UpdateUnitLabels(textInspector);selectionTitle.Text=text?Loc.T("Text"):symbols[-3-index].Name;InspectorVisible(inspectText,text&&!translated&&!calculated&&!bound);textTranslations.Visible=text&&!calculated&&!bound;textDataFormat.Visible=text;textCalculation.Visible=text&&!bound;formattingBar.Visible=text&&!translated&&!calculated&&!bound;typographyHeading.Visible=typographyFields.Visible=fitHeading.Visible=textStylesAction.Visible=text;inspectBold.Visible=inspectAlignment.Visible=inspectAutoWidth.Visible=inspectFixedFit.Visible=text;if(!text)InspectorVisible(inspectFitMinimum,false);inspectNumbers[4].Enabled=text;inspectAutoWidth.Enabled=(!translated||bound)&&!inStack;inspectNumbers[0].Enabled=inspectNumbers[1].Enabled=!inStack&&!layoutPreview;inspectNumbers[2].Enabled=inspectNumbers[3].Enabled=!layoutPreview;
+  bool layoutPreview=LayoutVariantPreviewActive;nums["Width"].Enabled=nums["Height"].Enabled=!layoutPreview;SyncRotation();SyncNamedInputBinding(index);bool locked=elementMetadata.Exists(m=>m.Index==index&&m.Locked);textInspector.Enabled=!locked;foreach(DataGridViewRow row in grid.Rows){row.ReadOnly=elementMetadata.Exists(m=>m.Index==row.Index&&m.Locked);if(!row.ReadOnly){row.Cells[0].ReadOnly=SelectedInputBinding(row.Index)!=null;for(int column=1;column<=4;column++)row.Cells[column].ReadOnly=layoutPreview;bool styled=TextStyleId(row.Index)!=null;row.Cells[5].ReadOnly=row.Cells[7].ReadOnly=row.Cells[8].ReadOnly=styled;}}bool mainLocked=elementMetadata.Exists(m=>m.Index==-1&&m.Locked);codeInspector.Enabled=!mainLocked;bool inStack=preview.InVerticalStack(index);bool mainInStack=preview.InVerticalStack(-1);codeStack.Visible=index==-1&&mainInStack;textStack.Visible=inStack;codeStack.Enabled=textStack.Enabled=!layoutPreview;nums["BarX"].Enabled=nums["BarY"].Enabled=!mainInStack&&!layoutPreview;centerBarcode.Enabled=!mainLocked&&!hideBarcode&&!mainInStack&&!layoutPreview;centerBarcode.Visible=index==-1;if(ShowSelectionInspector())return;bool isCode=index==-1||index==-2;codeInspector.Visible=isCode;textInspector.Visible=!isCode;if(isCode){SyncInspectorSections(-1,false);return;}var el=ElementTransform.Get(preview.Settings,index);if(el==null)return;bool text=index>=0,translated=text&&HasTextTranslations(index),bound=SelectedInputBinding(index)!=null;bool calculated=text&&elementMetadata.Exists(meta=>meta.Index==index&&meta.Calculation!=null);UpdateUnitLabels(textInspector);selectionTitle.Text=text?Loc.T("Text"):symbols[-3-index].Name;
+  bool directText=text&&!translated&&!calculated&&!bound;
+  inspectText.Visible=directText;
+  textTranslations.Visible=text&&!calculated&&!bound;
+  textDataFormat.Visible=text;
+  textCalculation.Visible=text&&!bound;
+  formattingBar.Visible=text;
+  boldSelection.Visible=italicSelection.Visible=styleTextButton.Visible=directText;
+  typographyFields.Visible=textStylesAction.Visible=inspectBold.Visible=inspectAlignment.Visible=text;
+  inspectNumbers[4].Enabled=text;inspectAutoWidth.Enabled=(!translated||bound)&&!inStack;inspectNumbers[0].Enabled=inspectNumbers[1].Enabled=!inStack&&!layoutPreview;inspectNumbers[2].Enabled=inspectNumbers[3].Enabled=!layoutPreview;
   textArtworkColor.Visible=text;
   if(text){
    var color=(grid.Rows[index].Cells[TextColorColumn].Value as string)??"#000000";
-   textArtworkColor.Text=Loc.T("Farba textu…")+" · "+color;
-   textArtworkColor.AccessibleDescription=color;
+   textArtworkColor.AccessibleName=Loc.T("Farba textu…");
+   string help=textArtworkColor.AccessibleName+" · "+color;
+   if(headerTips.GetToolTip(textArtworkColor)!=help){
+    textArtworkColor.AccessibleDescription=color;
+    headerTips.SetToolTip(textArtworkColor,help);
+    textArtworkColor.Invalidate();
+   }
   }
   bool line=index<=-3&&symbols[-3-index].Shape!=null&&symbols[-3-index].Shape.IsLine;
   double[] values={el.X/unitFactor,el.Y/unitFactor,el.Width/unitFactor,el.Height/unitFactor,el.Font};for(int i=0;i<5;i++){inspectNumbers[i].Minimum=i<2?-500/(decimal)unitFactor:i==4?4:(i==3&&line?(decimal)ShapeContent.MinimumLineThickness:1)/(decimal)unitFactor;inspectNumbers[i].Maximum=i==4?144:500/(decimal)unitFactor;if(!inspectNumbers[i].ContainsFocus)inspectNumbers[i].Value=Math.Max(inspectNumbers[i].Minimum,Math.Min(inspectNumbers[i].Maximum,(decimal)values[i]));}
   if(text){var row=grid.Rows[index];if(!inspectText.ContainsFocus||inspectedTextIndex!=index)inspectText.Text=Convert.ToString(row.Cells[0].Value);if(!inspectFont.Items.Contains(row.Cells[8].Value))inspectFont.Items.Add(row.Cells[8].Value);inspectFont.SelectedItem=row.Cells[8].Value;inspectBold.Checked=Convert.ToBoolean(row.Cells[6].Value);inspectAlignment.Centered=Convert.ToBoolean(row.Cells[7].Value);SyncTextFitInspector(row);SyncNamedTextStyleInspector(index);inspectedTextIndex=index;RefreshInspectorFormatting();}
+  SyncInspectorSections(index,text);
  }finally{studioSync=false;}}
- void InspectorVisible(Control c,bool visible){c.Visible=visible;var label=textInspector.GetControlFromPosition(0,textInspector.GetRow(c)-1);if(label is Label)label.Visible=visible;}
+ static void InspectorVisible(Control field,bool visible){
+  var parent=(TableLayoutPanel)field.Parent;
+  int captionRow=parent.GetRow(field)-1;
+  field.Visible=visible;
+  foreach(Control child in parent.Controls)
+   if(child is Label&&parent.GetRow(child)==captionRow)child.Visible=visible;
+ }
  void CommitInspector(){if(studioSync||loading||preview.Selection.Count!=1||elementMetadata.Exists(m=>m.Index==preview.SelectedIndex&&m.Locked))return;int index=preview.SelectedIndex;if(index>=0&&index<grid.Rows.Count){loading=true;try{var r=grid.Rows[index];if(SelectedInputBinding(index)==null)WriteStyledText(r,inspectText.Text);for(int i=LayoutVariantPreviewActive?4:0;i<5;i++)r.Cells[i+1].Value=(double)inspectNumbers[i].Value;r.Cells[6].Value=inspectBold.Checked;r.Cells[7].Value=inspectAlignment.Centered;if(TextStyleId(index)==null||!inspectFixedFit.Checked)r.Cells[9].Value=inspectAutoWidth.Checked;inspectFitMinimum.Maximum=inspectNumbers[4].Value;r.Cells[MinimumFitColumn].Value=inspectFixedFit.Checked?(double)inspectFitMinimum.Value:0d;if(inspectFont.SelectedItem!=null)r.Cells[8].Value=inspectFont.SelectedItem;}finally{loading=false;}StoreAutoGeometry(index);Changed(this,EventArgs.Empty);}else if(!LayoutVariantPreviewActive&&index<=-3&&-3-index<symbols.Count){var symbol=symbols[-3-index];symbol.X=(double)inspectNumbers[0].Value*unitFactor;symbol.Y=(double)inspectNumbers[1].Value*unitFactor;symbol.Width=(double)inspectNumbers[2].Value*unitFactor;symbol.Height=(double)inspectNumbers[3].Value*unitFactor;if(symbol.Matrix!=null&&BarcodeCatalog.Square(symbol.Matrix.Type))symbol.Height=symbol.Width;Changed(this,EventArgs.Empty);}}
  void StyleStudioMenus(){foreach(var menu in new[]{featureMenu,projectMenu,insertMenu,exportMenu,viewMenu,zoomMenu,canvasLayoutMenu,rotationMenu,layerMenu})if(menu!=null){menu.Renderer=new StudioFeatureRenderer(dark);menu.ForeColor=StudioTheme.Text(dark);if(menu==layerMenu)foreach(ToolStripItem item in menu.Items)if(item is StudioIconMenuItem icon)icon.RefreshIcon(menu.ForeColor,(int)(20*PanelScale));}}
  void RefreshStudioMenus(){RefreshHeaderActions();foreach(var menu in new[]{exportMenu,viewMenu,zoomMenu,rotationMenu,layerMenu})if(menu!=null)foreach(ToolStripItem item in menu.Items){item.Text=Loc.T(item.Text);var dropdown=item as ToolStripDropDownItem;if(dropdown!=null)foreach(ToolStripItem child in dropdown.DropDownItems)child.Text=Loc.T(child.Text);}RefreshCanvasLayout();RefreshCanvasZoom();UpdateToolbarLayout();}

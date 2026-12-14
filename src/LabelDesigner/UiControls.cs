@@ -70,6 +70,29 @@ public class ModernButton:Button {
  int GlyphSize=>Math.Max(16,Font.Height-3);
  int GlyphSpace=>glyph.HasValue?GlyphSize+8:0;
  internal int CaptionPadding=>16+Padding.Horizontal+GlyphSpace;
+ internal bool WrapLongWords;
+ // DrawText can wrap at spaces but clips an individual long word. Keep the
+ // original caption intact for accessibility, shortcuts and translation.
+ internal static string WrapCaption(string caption,Font font,int width){
+  if(width<16||string.IsNullOrEmpty(caption))return caption;
+  const TextFormatFlags flags=TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak;
+  if(TextRenderer.MeasureText(caption,font,new Size(width,0),flags).Width<=width)return caption;
+  var words=caption.Split(' ');
+  for(int i=0;i<words.Length;i++){
+   string rest=words[i],wrapped="";
+   while(rest.Length>1){
+    int needed=TextRenderer.MeasureText(rest,font).Width;
+    if(needed<=width)break;
+    int lines=(needed+width-1)/width;
+    int take=(rest.Length+lines-1)/lines;
+    while(take>1&&TextRenderer.MeasureText(rest.Substring(0,take),font).Width>width)take--;
+    wrapped+=rest.Substring(0,take)+Environment.NewLine;
+    rest=rest.Substring(take);
+   }
+   words[i]=wrapped+rest;
+  }
+  return string.Join(" ",words);
+ }
  internal Size IconPreferredSize=>new Size(Math.Max(MinimumSize.Width,GlyphSize+16),Math.Max(MinimumSize.Height,GlyphSize+12));
  internal int CaptionWidth=>TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+CaptionPadding;
  public override Size GetPreferredSize(Size proposedSize){
@@ -78,7 +101,9 @@ public class ModernButton:Button {
   int width=CaptionWidth;
   if((Dock==DockStyle.Top||Dock==DockStyle.Bottom)&&Parent!=null)width=Parent.ClientSize.Width-Parent.Padding.Horizontal-Margin.Horizontal;
   if(width<=0||width>100000)width=CaptionWidth;
-  int height=TextRenderer.MeasureText(Text,Font,new Size(Math.Max(1,width-CaptionPadding),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+  int available=Math.Max(1,width-CaptionPadding);
+  var caption=WrapLongWords?WrapCaption(Text,Font,available):Text;
+  int height=TextRenderer.MeasureText(caption,Font,new Size(available,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
   height=Math.Max(height,glyph.HasValue?GlyphSize:0)+12+Padding.Vertical;
   return new Size(Math.Max(MinimumSize.Width,width),Math.Max(MinimumSize.Height,height));
  }
@@ -106,7 +131,7 @@ public class ModernButton:Button {
    textArea.Width-=GlyphSpace+4;
    flags&=~TextFormatFlags.HorizontalCenter;
   }
-  if(!icon)TextRenderer.DrawText(g,Text,Font,textArea,ink,flags);
+  if(!icon)TextRenderer.DrawText(g,WrapLongWords?WrapCaption(Text,Font,Width-CaptionPadding):Text,Font,textArea,ink,flags);
   if(Focused&&Width>12&&Height>12)ControlPaint.DrawFocusRectangle(g,new Rectangle(5,5,Width-10,Height-10),ink,back);
  }
  protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}

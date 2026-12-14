@@ -9,8 +9,8 @@ namespace EanEtikety {
 
   void BuildTextFitInspector() {
    inspectFixedFit = new CheckBox { Name = "fitTextToField", Text = Loc.T("Prispôsobiť text pevnému poľu"), AutoSize = true };
-   StackAdd(textInspector, inspectFixedFit);
-   inspectFitMinimum = Number(textInspector, "Minimálne písmo (pt)", 6, 4, 144, 2);
+   StackAdd(textFit.Body, inspectFixedFit);
+   inspectFitMinimum = Number(textFit.Body, "Minimálne písmo (pt)", 6, 4, 144, 2);
    inspectFitMinimum.Name = "fitTextMinimum";
    inspectFitMinimum.Increment = .1m;
    inspectFixedFit.CheckedChanged += delegate { TextSizingChanged(true); };

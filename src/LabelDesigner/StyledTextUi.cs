@@ -41,6 +41,18 @@ namespace EanEtikety {
    }
   }
 
+  sealed class TextColorButton : ModernButton {
+   protected override void OnPaint(PaintEventArgs e){
+    base.OnPaint(e);
+    if(Width<16||Height<16)return;
+    var swatch=new Rectangle(7,Height-9,Width-14,4);
+    using var fill=new SolidBrush(LabelColors.Resolve(AccessibleDescription,Color.Black));
+    using var edge=new Pen(ForeColor);
+    e.Graphics.FillRectangle(fill,swatch);
+    e.Graphics.DrawRectangle(edge,swatch);
+   }
+  }
+
   void BuildInspectorFormatting() {
    formattingBar=new FlowLayoutPanel{AutoSize=true,WrapContents=true,AccessibleName=Loc.T("Formátovanie textu")};
    boldSelection=AddFormatButton("B","Tučné","Ctrl+B",TextEmphasis.Bold);
@@ -52,6 +64,12 @@ namespace EanEtikety {
    styleTextButton.Padding=Padding.Empty;
    headerTips.SetToolTip(styleTextButton,styleTextButton.AccessibleName);
    formattingBar.Controls.Add(styleTextButton);
+   textArtworkColor=new TextColorButton{
+    Text="A",Name="editTextArtworkColor",AutoSize=true,FlatStyle=FlatStyle.Flat,
+    MinimumSize=new Size(36,36),Margin=new Padding(0,4,4,2)
+   };
+   textArtworkColor.Click+=delegate{EditTextArtworkColor();};
+   formattingBar.Controls.Add(textArtworkColor);
    StackAdd(textInspector,formattingBar);
    formattingBar.Margin=new Padding(0,0,0,2);
    inspectText.KeyUp+=delegate{RefreshInspectorFormatting();};

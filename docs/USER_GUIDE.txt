@@ -88,6 +88,20 @@ Viacnásobný výber ukazuje spoločné akcie, aby sa omylom neupravoval iba prv
 F2 v zozname upraví odomknutý prvok, F4 otvorí vlastnosti, F8 kontrolu.
 Ctrl+PageUp/PageDown prepína karty vo vybranom paneli.
 
+PRAVÝ PANEL VLASTNOSTÍ
+Po výbere textu môžete hneď upraviť jeho obsah, písmo, veľkosť, farbu
+a zarovnanie. Poloha a rozmery sú pri prvom výbere rozbalené. Ak je málo
+miesta, polia sa zoradia pod seba. Pri čiarovom kóde otvorte Popis kódu.
+Veľkosť číslic sa zobrazí po zapnutí popisu.
+
+Kliknutím na názov sekcie ju zbalíte alebo rozbalíte. Rovnakú funkciu
+majú Enter a medzerník. Šípka vpravo sekciu otvorí, šípka vľavo ju zavrie.
+Tab a Shift+Tab preskočia skryté polia. F4 otvorí aj sekciu prepojeného
+vstupu, výpočtu alebo prekladu, ak určuje obsah vybraného textu.
+Editor si počas práce pamätá otvorené sekcie pre každý typ prvku zvlášť.
+Bodka pri názve upozorňuje na použité nastavenia. Podržaním myši nad
+názvom zobrazíte ich prehľad.
+
 Tlačové okno ukazuje celkový počet etikiet a strán. Počet etikiet je aj
 na tlačidle Vytlačiť. V karte Detaily je rozpis záznamov a opakovaní.
 Ikona pri výbere tlačiarne obnoví zoznam. Nastavenia DPI a tmavosti
@@ -237,7 +251,7 @@ predtlačovej kontrole a exporte sa použijú tlačové prvky etikety.
 
 FORMÁTOVANIE ÚDAJOV V TEXTOVOM POLI
 
-Vo Vlastnostiach textového poľa otvorte Formát údajov. Pri čísle vyberte
+Vo vlastnostiach textu otvorte Údaje a preklady → Formát údajov. Pri čísle vyberte
 oddeľovač pre textový vstup, počet desatinných miest a prípadnú jednotku.
 Jednotka sa pripojí k číslu. Pri dátume zadajte poradie častí vstupu
 a vyberte formát na etikete. Napríklad 03/04/2026 má iný význam pri
@@ -298,7 +312,7 @@ JAZYKOVÉ VARIANTY TEXTU
 
 V ponuke Projekt → Jazyky etikety zadajte kódy, napríklad SK, CZ alebo
 EN. Vyberte jazyk pre náhľad a jednorazový výstup. Pri jednotlivom
-textovom poli vo Vlastnostiach otvorte Preklady textu a vyplňte jeho
+textovom poli otvorte Údaje a preklady → Preklady textu a vyplňte jeho
 varianty. Preklady sa uložia do šablóny. Použijú rovnaký rám, typografiu
 a nastavené prispôsobenie textu. Premenné, napríklad {sarza}, sa dosadia
 do zvoleného prekladu.
@@ -396,7 +410,7 @@ Pre presný návrat odstráňte aj položky pridané pôvodnou
 obnovou. Zálohy fungujú offline.
 
 FORMÁTOVANIE ČASTÍ TEXTU
-Označte časť textu vo Vlastnostiach a použite B alebo I nad poľom.
+Označte časť textu vo Vlastnostiach a použite B alebo I pod poľom.
 Výber možno formátovať aj cez Ctrl+B alebo Ctrl+I. Tlačidlo … otvorí
 samostatný editor rozšíreného formátovania.
 V editore označte slovo alebo úsek a použite Tučné, Kurzíva, Ctrl+B alebo
@@ -409,7 +423,8 @@ stĺpca na celé textové pole hodnota preberie štýl jeho prvého znaku.
 Zalamovanie a prispôsobenie písma počítajú s oboma štýlmi spoločne.
 
 POMENOVANÉ TEXTOVÉ ŠTÝLY
-Označte jeden alebo viac textov a vo Vlastnostiach otvorte Textové štýly….
+Pre jeden text otvorte Štýly a pravidlá → Textové štýly…
+Pri výbere viacerých textov je tlačidlo Textové štýly… priamo vo vlastnostiach.
 Štýly môžete spravovať aj cez Projekt → Textové štýly…. Pridajte pomenovaný
 štýl s písmom, veľkosťou, zarovnaním a prípadným minimom pri zmenšovaní.
 Priradiť k výberu pripojí štýl k označeným odomknutým textom. Úpravou
@@ -431,7 +446,7 @@ Obsah textu, tučné písmo, kurzíva a priradenia pomenovaných štýlov zostan
 zachované. Kontrola aj náhrady fungujú bez internetu.
 
 PODMIENENÉ TEXTOVÉ ŠTÝLY
-Označte text a vo Vlastnostiach otvorte Štýl podľa údajov…. Vyberte
+Označte text a otvorte Štýly a pravidlá → Štýl podľa údajov… Vyberte
 základný štýl a potom pridajte pravidlá pre vyplnený údaj alebo porovnanie
 hodnoty. Ako zdroj možno použiť pomenovaný vstup, iné pole alebo premennú.
 Tlačidlami Vyššie a Nižšie zoraďte pravidlá podľa priority.
@@ -442,7 +457,7 @@ ukáže použitý štýl. Kontrola scenárov označí texty, ktoré sa nezmestia
 do rámu, a umožní prejsť na dotknuté pole.
 
 PRISPÔSOBENIE TEXTU PEVNÉMU POĽU
-Označte text a vo Vlastnostiach zapnite Prispôsobiť text pevnému poľu.
+Označte text a v sekcii Text v poli zapnite Prispôsobiť text pevnému poľu.
 Nastavte šírku, výšku, požadovanú veľkosť písma a Minimálne písmo (pt).
 Táto voľba vypne automatické rozširovanie poľa podľa obsahu.
 
@@ -712,7 +727,7 @@ Predtlačová kontrola uvádza riadok a stĺpec bunky, v ktorej text preteká.
 Kontrola dávky pridá aj pôvodné číslo riadka zo zdrojového súboru.
 
 FARBY V EDITORE A TLAČ ZEBRA
-Vlastnosti textu obsahujú voľbu Farba textu… Dvojklik na čiaru alebo obdĺžnik
+Tlačidlo A s farebnou čiarou otvorí voľbu Farba textu… Dvojklik na čiaru alebo obdĺžnik
 otvorí ich nastavenia farieb. Farbu môžete vybrať, zadať ako #RRGGBB alebo
 použiť vzorku z ponuky Projekt → Paleta farieb šablóny…
 Vymazanie vzorky z palety ponechá už priradené farby prvkov.

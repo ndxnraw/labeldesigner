@@ -2271,7 +2271,7 @@ class EditorRefinementTests {
  static void Gs1Theme(string dir){using(var owner=new MainForm(Path.Combine(dir,"gs1-theme.xml")))using(var dialog=new Gs1EditorDialog(new System.Collections.Generic.List<AiValue>{new AiValue{AI="01",Data="09506000134352"}})){dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-20000,-20000);dialog.Show();Application.DoEvents();dialog.UseTheme(c=>Call(owner,"ApplyColors",c));var before=All<TextBox>(dialog).Find(c=>c.Name=="gs1-data-01").BackColor;All<Button>(dialog).Find(b=>b.Name=="gs1-quick-10").PerformClick();Check(All<TextBox>(dialog).Find(c=>c.Name=="gs1-data-01").BackColor==before,"GS1 rebuilding preserves current theme");}}
  static void PanelPersistence(string dir){string path=Path.Combine(dir,"panel-layout.xml");using(var form=new MainForm(path)){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();form.Hide();form.Show();var body=F<TableLayoutPanel>(form,"studioBody");body.ColumnStyles[0].Width=280;body.ColumnStyles[2].Width=340;Call(form,"SetStudioPanel",0,false);Call(form,"SaveStudioLayout");form.Close();}using(var form=new MainForm(path)){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();Application.DoEvents();var body=F<TableLayoutPanel>(form,"studioBody");Check(body.ColumnStyles[0].Width==0&&!body.GetControlFromPosition(0,0).Visible,"hidden panel restored hidden");Call(form,"SetStudioPanel",0,true);Check(body.ColumnStyles[0].Width==280&&body.ColumnStyles[2].Width==340,"logical widths survive restart: "+body.ColumnStyles[0].Width+" / "+body.ColumnStyles[2].Width);form.Close();}File.WriteAllLines(path+".layout",new[]{"0","1","1","300"});using(var form=new MainForm(path)){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();Application.DoEvents();var body=F<TableLayoutPanel>(form,"studioBody");Check(Math.Abs(body.ColumnStyles[0].Width-240*form.DeviceDpi/96f)<1&&Math.Abs(body.ColumnStyles[2].Width-300*form.DeviceDpi/96f)<1,"legacy four-line layout remains compatible");form.Close();}}
  static void GuidedGs1Locales(string dir){foreach(string lang in Loc.Codes)foreach(float scale in new[]{1f,1.5f,2f}){Loc.Language=lang;using(var dialog=new Gs1EditorDialog(new System.Collections.Generic.List<AiValue>{new AiValue{AI="01",Data="09506000134352"},new AiValue{AI="17",Data="271200"}})){dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-20000,-20000);var controls=All<Control>(dialog);var sizes=new System.Collections.Generic.List<float>();foreach(var c in controls)sizes.Add(c.Font.Size);for(int i=0;i<controls.Count;i++)controls[i].Font=UiFonts.Get(sizes[i]*scale,controls[i].Font.Style);dialog.Size=dialog.MinimumSize;dialog.Show();Application.DoEvents();Check(F<Panel>(dialog,"viewport").ClientSize.Height>=80,"GS1 field viewport remains usable "+lang+" @ "+scale);Check(((Button)dialog.AcceptButton).Enabled,"GS1 month-end date remains valid "+lang);var date=All<TextBox>(dialog).Find(c=>c.Name=="gs1-data-17");date.Text="270231";Check(!((Button)dialog.AcceptButton).Enabled,"GS1 invalid date blocked "+lang);date.Text="271200";var code=All<TextBox>(dialog).Find(c=>c.Name=="gs1-data-01");code.Text="09506000134353";Check(!((Button)dialog.AcceptButton).Enabled,"GS1 checksum error blocked "+lang);code.Text="09506000134352";Check(((Button)dialog.AcceptButton).Enabled,"GS1 corrected fields re-enable Apply "+lang);var search=All<TextBox>(dialog).Find(c=>c.Name=="gs1-search");search.Text="3103";var catalog=All<ComboBox>(dialog).Find(c=>c.Name=="gs1-catalog");Check(catalog.Items.Count==1&&((AiDefinition)catalog.SelectedItem).Code=="3103","GS1 catalogue search "+lang);foreach(Control action in new[]{(Control)dialog.AcceptButton,(Control)dialog.CancelButton}){var rectangle=dialog.RectangleToClient(action.RectangleToScreen(action.ClientRectangle));Check(dialog.ClientRectangle.Contains(rectangle),"GS1 dialog footer inside minimum viewport "+lang+" @ "+scale);}if(lang=="hu"&&scale==2)Snapshot(dialog,Path.Combine(dir,"guided-gs1-hu-200.png"));dialog.Close();}}Loc.Language="sk";}
- static void PdfWorkspace(string dir){using(var form=new MainForm(Path.Combine(dir,"pdf-workspace.xml"))){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();form.Hide();form.Show();Application.DoEvents();foreach(var b in All<HeaderActionButton>(form))Check(b.AccessibleName!=Loc.T("Vybrať kód")&&b.AccessibleName!=Loc.T("Tabuľka")&&b.AccessibleName!=Loc.T("Centrovať kód"),"PDF removes redundant toolbar actions");var body=F<TableLayoutPanel>(form,"studioBody");var menu=F<ContextMenuStrip>(form,"viewMenu");for(int col=0;col<=2;col+=2){var host=body.GetControlFromPosition(col,0);body.ColumnStyles[col].Width=col==0?280:340;Application.DoEvents();int width=host.Width;for(int i=0;i<4;i++){menu.Items[col==0?0:1].PerformClick();Application.DoEvents();Check(!host.Visible,"collapsed panel host is hidden");menu.Items[col==0?0:1].PerformClick();Application.DoEvents();Check(host.Visible&&host.Width==width,"panel width retained after repeated toggling");Check(host.DisplayRectangle.Width<=host.ClientSize.Width+1,"restored panel has no stale horizontal overflow");}}var preview=F<PreviewPanel>(form,"preview");preview.SelectElement(-1);var center=F<Button>(form,"centerBarcode");Check(center.Parent==F<TableLayoutPanel>(form,"codeInspector")&&center.Visible&&center.Enabled,"centering is contextual in barcode inspector");var locked=LabelSettings.Default();locked.Metadata.Add(new ElementMeta{Index=-1,Locked=true});Call(form,"Apply",locked);preview.SelectElement(-1);Check(!center.Enabled,"locked barcode cannot be centered");Call(form,"Apply",LabelSettings.Default());preview.SelectElement(0);Check(!center.Visible,"centering absent for text selection");Call(form,"BuildFeatureMenu");var features=F<ContextMenuStrip>(form,"featureMenu");Check(features.Items.Count==3,"feature commands grouped by purpose");foreach(ToolStripMenuItem group in features.Items){Check(group.Image!=null&&group.DropDownItems.Count>0,"group has icon and children");foreach(ToolStripItem item in group.DropDownItems){Check(item.Image!=null,"feature action has matching icon");Check(item.ForeColor==features.ForeColor&&group.DropDown.Renderer==features.Renderer,"submenu text and background share the active theme");}}Call(form,"ResetStudioPanels");preview.SelectElement(-1);Snapshot(form,Path.Combine(dir,"pdf-toolbar-panels.png"));features.Size=features.GetPreferredSize(Size.Empty);Snapshot(features,Path.Combine(dir,"pdf-feature-groups.png"));Call(form,"Apply",LabelSettings.Default());form.Close();}}
+ static void PdfWorkspace(string dir){using(var form=new MainForm(Path.Combine(dir,"pdf-workspace.xml"))){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Show();form.Hide();form.Show();Application.DoEvents();foreach(var b in All<HeaderActionButton>(form))Check(b.AccessibleName!=Loc.T("Vybrať kód")&&b.AccessibleName!=Loc.T("Tabuľka")&&b.AccessibleName!=Loc.T("Centrovať kód"),"PDF removes redundant toolbar actions");var body=F<TableLayoutPanel>(form,"studioBody");var menu=F<ContextMenuStrip>(form,"viewMenu");for(int col=0;col<=2;col+=2){var host=body.GetControlFromPosition(col,0);body.ColumnStyles[col].Width=col==0?280:340;Application.DoEvents();int width=host.Width;for(int i=0;i<4;i++){menu.Items[col==0?0:1].PerformClick();Application.DoEvents();Check(!host.Visible,"collapsed panel host is hidden");menu.Items[col==0?0:1].PerformClick();Application.DoEvents();Check(host.Visible&&host.Width==width,"panel width retained after repeated toggling");Check(host.DisplayRectangle.Width<=host.ClientSize.Width+1,"restored panel has no stale horizontal overflow");}}var preview=F<PreviewPanel>(form,"preview");preview.SelectElement(-1);var center=F<Button>(form,"centerBarcode");Check(F<TableLayoutPanel>(form,"codeInspector").Contains(center)&&center.Visible&&center.Enabled,"centering is contextual in barcode inspector");var locked=LabelSettings.Default();locked.Metadata.Add(new ElementMeta{Index=-1,Locked=true});Call(form,"Apply",locked);preview.SelectElement(-1);Check(!center.Enabled,"locked barcode cannot be centered");Call(form,"Apply",LabelSettings.Default());preview.SelectElement(0);Check(!center.Visible,"centering absent for text selection");Call(form,"BuildFeatureMenu");var features=F<ContextMenuStrip>(form,"featureMenu");Check(features.Items.Count==3,"feature commands grouped by purpose");foreach(ToolStripMenuItem group in features.Items){Check(group.Image!=null&&group.DropDownItems.Count>0,"group has icon and children");foreach(ToolStripItem item in group.DropDownItems){Check(item.Image!=null,"feature action has matching icon");Check(item.ForeColor==features.ForeColor&&group.DropDown.Renderer==features.Renderer,"submenu text and background share the active theme");}}Call(form,"ResetStudioPanels");preview.SelectElement(-1);Snapshot(form,Path.Combine(dir,"pdf-toolbar-panels.png"));features.Size=features.GetPreferredSize(Size.Empty);Snapshot(features,Path.Combine(dir,"pdf-feature-groups.png"));Call(form,"Apply",LabelSettings.Default());form.Close();}}
  static void GuidedGs1(string dir){var type=typeof(MainForm).Assembly.GetType("EanEtikety.Gs1EditorDialog");Check(type!=null,"guided GS1 editor exists");var input=new System.Collections.Generic.List<AiValue>{new AiValue{AI="01",Data="09506000134352"},new AiValue{AI="10",Data="LOT"}};using(var dialog=(Form)Activator.CreateInstance(type,new object[]{input})){dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-20000,-20000);dialog.Show();Application.DoEvents();var data=All<TextBox>(dialog).Find(c=>c.Name=="gs1-data-10");Check(data!=null,"GS1 fields have named data inputs");data.Text="A B";Application.DoEvents();Check(!((Button)dialog.AcceptButton).Enabled,"invalid GS1 disables Apply");Check(All<Label>(dialog).Exists(l=>l.Name=="gs1-error-10"&&l.Text.Length>0),"invalid GS1 is explained at its field");data.Text="NEWLOT";Check(((Button)dialog.AcceptButton).Enabled,"valid GS1 enables Apply");All<Button>(dialog).Find(b=>b.Name=="gs1-quick-10").PerformClick();var values=(System.Collections.Generic.List<AiValue>)type.GetProperty("Values").GetValue(dialog,null);Check(values.Count==2,"duplicate shortcut does not duplicate AI");All<Button>(dialog).Find(b=>b.Name=="gs1-up-10").PerformClick();values=(System.Collections.Generic.List<AiValue>)type.GetProperty("Values").GetValue(dialog,null);Check(values[0].AI=="10"&&values[0].Data=="NEWLOT","guided fields retain order and edited data");Snapshot(dialog,Path.Combine(dir,"guided-gs1.png"));((Button)dialog.CancelButton).PerformClick();Check(input[1].Data=="LOT"&&input[0].AI=="01","GS1 cancel leaves original untouched");} }
  static void ComboRows(){using(var form=new Form{StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)})using(var row=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(4),Font=UiFonts.Get(21)})using(var combo=new ModernComboBox{Width=140,DropDownStyle=ComboBoxStyle.DropDownList}){row.Controls.Add(combo);form.Controls.Add(row);form.Show();Application.DoEvents();Check(combo.Height>=combo.Font.Height+4,"large combo text has full control height");Check(combo.Bottom+combo.Margin.Bottom+row.Padding.Bottom<=row.ClientSize.Height,"flow row accommodates native combo height");row.Font=UiFonts.Get(10.5f);Application.DoEvents();int small=row.Height;row.Font=UiFonts.Get(21);Application.DoEvents();Check(row.Height>small,"combo row grows after font change");row.Font=UiFonts.Get(10.5f);Application.DoEvents();Check(row.Height==small,"combo row shrinks after font round trip");form.Close();}}
  static void SettingExplanations(){foreach(string lang in Loc.Codes){Loc.Language=lang;using(var panel=new PrintPanel(LabelSettings.Default())){foreach(string field in new[]{"offsetX","offsetY","scaleX","scaleY","ignoreDriverMargins","zebraDpi","zebraDarkness","zebraDarknessOverride"}){var c=F<Control>(panel,field);Check(!string.IsNullOrWhiteSpace(c.AccessibleDescription),"setting has accessible explanation "+field+" / "+lang);Check(All<Label>(panel).Exists(l=>l.Text==c.AccessibleDescription),"setting explanation is visible inline "+field);if(lang!="sk"){string translated=c.AccessibleDescription;Loc.Language="sk";string original=Loc.T(translated);Loc.Language=lang;Check(original!=translated,"setting explanation translated "+field+" / "+lang);}}}}Loc.Language="sk";}
@@ -2471,7 +2471,7 @@ class EditorRefinementTests {
     findings.SelectedIndex=warning;
     report.AcceptButton.PerformClick();
    },()=>{((Button)Find(manager,"checkConditionalStyles")).PerformClick();return null;});
-  },()=>{((Button)Find(owner,"editConditionalTextStyles")).PerformClick();return null;});
+  },()=>{((Button)Find(owner,"textRules")).PerformClick();((Button)Find(owner,"editConditionalTextStyles")).PerformClick();return null;});
   var current=(LabelSettings)Call(owner,"Read");
   var rules=Elements.Meta(current,0).TextStyleRules;
   Check(rules.Count==2&&rules[0].Condition.Mode==VisibilityMode.EqualsValue&&
@@ -2577,7 +2577,7 @@ class EditorRefinementTests {
     findings.SelectedIndex=warning;
     report.AcceptButton.PerformClick();
    },()=>{((Button)Find(manager,"checkNamedStyleScenarios")).PerformClick();return null;});
-  },()=>{((Button)Find(owner,"editTextStyles")).PerformClick();return null;});
+  },()=>{((Button)Find(owner,"textRules")).PerformClick();((Button)Find(owner,"editTextStyles")).PerformClick();return null;});
   current=(LabelSettings)Call(owner,"Read");
   Check(current.NamedTextStyles[0].Size==20&&current.Texts[0].Size==20&&current.Texts[1].Size==20&&
    ((ComboBox)Find(owner,"canvasScenario")).SelectedIndex==1&&preview.SelectedIndex==1&&preview.ProblemElements.Contains(1),
@@ -2760,7 +2760,7 @@ class EditorRefinementTests {
   var autoWidth=F<CheckBox>(main,"inspectAutoWidth");
   var before=((LabelSettings)Call(main,"Read")).Texts[0];
   Check(!fixedFit.Checked&&autoWidth.Checked&&!minimum.Visible,"existing automatic width is preserved until fixed fit is selected");
-  fixedFit.Checked=true;minimum.Value=7;
+  F<Button>(main,"textFit").PerformClick();fixedFit.Checked=true;minimum.Value=7;
   var saved=((LabelSettings)Call(main,"Read")).Texts[0];
   Check(fixedFit.Checked&&!autoWidth.Checked&&minimum.Visible&&saved.MinimumFitSize==7&&saved.Width==before.Width,"inspector sets fixed fit without resizing");
   F<TextBox>(main,"inspectText").Text=new string('W',250);
@@ -2786,7 +2786,164 @@ class EditorRefinementTests {
  static void WheelEditing(string dir){using(var main=new MainForm(Path.Combine(dir,"wheel-prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();main.Hide();main.Show();Application.DoEvents();var values=F<System.Collections.Generic.Dictionary<string,NumericUpDown>>(main,"nums");var number=values["BarX"];var other=values["BarY"];other.Focus();decimal original=number.Value;Wheel(number,120);Check(number.Value==original,"hover wheel does not change numeric value");number.Focus();Wheel(number,120);Check(number.Value==original,"focus without click does not arm wheel");ClickValue(number);Wheel(number,120);Check(number.Value>original,"clicked numeric field retains wheel editing");other.Focus();number.Focus();decimal previous=number.Value;Wheel(number,-120);Check(number.Value==previous,"leaving numeric field revokes wheel editing");ClickValue(number);Wheel(number,-120);Check(number.Value<previous,"negative wheel edits activated field");foreach(var value in values.Values)Check(value.GetType().Name=="ClickWheelNumericUpDown","all editor numeric fields use wheel guard");Call(main,"Apply",LabelSettings.Default());main.Close();}}
  static void TabCaptions(){foreach(string lang in Loc.Codes)foreach(float size in new[]{10.5f,15.75f,21f}){Loc.Language=lang;using(var form=new Form{ClientSize=new Size(360,550),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)})using(var tabs=new ModernTabs{Dock=DockStyle.Fill,Font=UiFonts.Get(size)}){form.Controls.Add(tabs);foreach(string title in new[]{"Médium","Kalibrácia","Zebra","Detaily"})tabs.AddPage(Loc.T(title));form.Show();Application.DoEvents();var header=F<FlowLayoutPanel>(tabs,"header");foreach(Control button in header.Controls){int needed=TextRenderer.MeasureText(button.Text,button.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width+12;Check(button.Width>=needed,"complete tab caption "+lang+" / "+button.Text+" @ "+size);Check(button.Right<=header.ClientSize.Width&&button.Bottom<=header.ClientSize.Height,"tab header stays within viewport");}form.Close();}}Loc.Language="sk";}
  static void WheelViewport(){using(var form=new Form{ClientSize=new Size(400,180),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)})using(var panel=new Panel{Dock=DockStyle.Fill,AutoScroll=true,AutoScrollMinSize=new Size(0,800)})using(var number=new ClickWheelNumericUpDown{Location=new Point(10,10),Minimum=0,Maximum=10,Value=5}){form.Controls.Add(panel);panel.Controls.Add(number);form.Show();form.Hide();form.Show();Application.DoEvents();Wheel(number,-120);Check(number.Value==5,"unarmed scroll preserves value");Check(panel.AutoScrollPosition.Y<0,"unarmed wheel scrolls enclosing viewport");panel.AutoScrollPosition=Point.Empty;ClickValue(number);Wheel(number,120);Check(number.Value>5,"clicked wheel increments value");decimal edited=number.Value;Check(panel.AutoScrollPosition.Y==0,"armed wheel does not scroll viewport");number.ReadOnly=true;Wheel(number,-120);Check(number.Value==edited,"read-only wheel preserves value");number.ReadOnly=false;number.Value=10;Wheel(number,120);Check(number.Value==10,"wheel respects numeric maximum");number.DownButton();Check(number.Value==9,"spinner remains usable");number.UpButton();Check(number.Value==10,"spinner increment remains usable");form.Close();}}
+ static void InspectorLayout(string dir){
+  using var form=new MainForm(Path.Combine(dir,"inspector-layout.xml"));
+  form.StartPosition=FormStartPosition.Manual;
+  form.Location=new Point(-20000,-20000);
+  form.Show();form.Hide();form.Show();
+  var host=F<Panel>(form,"inspectorHost");
+  var preview=F<PreviewPanel>(form,"preview");
+  var kind=F<ComboBox>(form,"kind");
+  var font=F<ComboBox>(form,"inspectFont");
+  var text=F<NumericUpDown[]>(form,"inspectNumbers");
+  var code=F<System.Collections.Generic.Dictionary<string,NumericUpDown>>(form,"nums");
+  var report=Path.Combine(dir,"inspector-scroll.csv");
+  File.WriteAllText(report,"Window,FontPercent,TextFont,TextDimensions,CodeDimensions,TextRange,CodeRange,KindHeight,FontHeight,LineHeight"+Environment.NewLine);
+  int ScrollTo(Control field){
+   Check(field.Visible,"measured field is visible: "+field.AccessibleName);
+   var bottom=host.PointToClient(field.PointToScreen(new Point(0,field.Height))).Y;
+   return Math.Max(0,bottom-host.ClientSize.Height);
+  }
+  void Select(int index){
+   preview.SelectElement(index);
+   host.AutoScrollPosition=Point.Empty;
+   form.PerformLayout();Application.DoEvents();
+  }
+  void CheckLayout(){
+   Check(!host.HorizontalScroll.Visible,"no horizontal scrolling in the properties panel");
+   foreach(var panel in All<TableLayoutPanel>(host).Where(p=>p.Visible)){
+    var children=panel.Controls.Cast<Control>().Where(c=>c.Visible).ToArray();
+    for(int i=0;i<children.Length;i++){
+     var a=children[i];
+     Check(a.Left>=0&&a.Right<=panel.ClientSize.Width,"property fits panel: "+a.Text+" "+a.Bounds+" in "+panel.ClientSize);
+     for(int j=0;j<i;j++){
+      var b=children[j];
+      Check(!a.Bounds.IntersectsWith(b.Bounds),"properties overlap: "+a.Text+" "+a.Bounds+" and "+b.Text+" "+b.Bounds);
+     }
+    }
+   }
+  }
+  foreach(var size in new[]{new Size(1920,1080),new Size(1366,768),new Size(1024,640)}){
+   form.Size=size;
+   foreach(int scale in new[]{100,150,200}){
+    var face=UiFonts.Get(10.5f*scale/100);
+    foreach(var control in All<Control>(form))control.Font=face;
+    Select(0);
+    int textFont=Math.Max(ScrollTo(font),ScrollTo(text[4]));
+    int dimensions=Math.Max(ScrollTo(text[2]),ScrollTo(text[3]));
+    int textRange=host.DisplayRectangle.Height-host.ClientSize.Height;
+    if(scale==100)Check(dimensions==0&&textFont==0,"basic text properties require no scrolling at "+size);
+    if(scale==200&&size.Width==1024)Check(text[0].Top<text[1].Top&&text[2].Top<text[3].Top,
+     "enlarged numbers stack vertically instead of clipping the value");
+    if(size.Width==1024)Snapshot(form,Path.Combine(dir,"inspector-text-"+scale+".png"));
+    CheckLayout();
+    Select(-1);
+    int codeDimensions=Math.Max(ScrollTo(code["BarWidth"]),ScrollTo(code["BarHeight"]));
+    int codeRange=host.DisplayRectangle.Height-host.ClientSize.Height;
+    File.AppendAllText(report,$"{size.Width}x{size.Height},{scale},{textFont},{dimensions},{codeDimensions},{textRange},{codeRange},{kind.Height},{font.Height},{face.Height}"+Environment.NewLine);
+    if(size.Width==1024)Snapshot(form,Path.Combine(dir,"inspector-code-"+scale+".png"));
+    CheckLayout();
+   }
+  }
+  Check(kind.Height>=kind.Font.Height+4&&font.Height>=font.Font.Height+4,"code type and font fields fit enlarged text");
+  var caption=F<Button>(form,"codeCaption");
+  var digits=F<CheckBox>(form,"digits");
+  Check(!digits.Visible&&caption.Focus(),"code caption starts folded and is focusable");
+  Key(caption,Keys.Right);
+  Check(digits.Visible,"Right opens code caption");
+  digits.Checked=false;Check(!code["DigitSize"].Visible,"hidden captions have no size control");
+  digits.Checked=true;Check(code["DigitSize"].Visible,"caption size returns with captions");
+  CheckLayout();
+  Key(caption,Keys.Left);
+  kind.SelectedIndex=Array.IndexOf(MoreBarcodes.Kinds,128);
+  var gs1=F<CheckBox>(form,"gs1Mode");
+  var manual=F<TextBox>(form,"ean");
+  Check(gs1.Visible&&manual.Visible,"Code 128 shows identifier options and manual input");
+  gs1.Checked=true;
+  Key(form,Keys.F4);
+  var manualLabel=manual.Parent.Controls.OfType<Label>().Single(label=>label.Text==Loc.T("Obsah kódu"));
+  Check(!manual.Visible&&!manualLabel.Visible&&F<Button>(form,"gs1Button").Focused,"F4 skips inactive manual input for GS1");
+  CheckLayout();
+  gs1.Checked=false;
+  Check(manual.Visible&&manualLabel.Visible,"manual input restored after GS1");
+  Call(form,"Apply",LabelSettings.Default());
+  Select(0);
+  var position=F<Button>(form,"textPosition");
+  var fit=F<Button>(form,"textFit");
+  var data=F<Button>(form,"textData");
+  var rules=F<Button>(form,"textRules");
+  var auto=F<CheckBox>(form,"inspectAutoWidth");
+  var original=ProjectXml.Encode((LabelSettings)Call(form,"Read"));
+  void Focused(Control field){
+   Application.DoEvents();
+   var bounds=host.RectangleToClient(field.Parent.RectangleToScreen(field.Bounds));
+   if(!field.ContainsFocus||!host.ClientRectangle.Contains(bounds)){
+    Snapshot(form,Path.Combine(dir,"inspector-focus-error.png"));
+    var actual=All<Control>(form).FirstOrDefault(c=>c.Focused);
+    throw new Exception($"focused property in view: {field.Text} {bounds} in {host.ClientRectangle}, actual {actual?.GetType().Name} {actual?.Text} {actual?.Name} offset {host.AutoScrollPosition}");
+   }
+  }
+  void Tab(bool backwards=false){
+   var current=All<Control>(form).First(c=>c.Focused);
+   Check((bool)Call(current,"ProcessDialogKey",backwards?Keys.Shift|Keys.Tab:Keys.Tab),"Tab moves between properties");
+   Application.DoEvents();
+  }
+  Key(form,Keys.F4);Focused(F<TextBox>(form,"inspectText"));
+  Check(position.Focus(),"position heading is reachable");
+  Focused(position);
+  Key(position,Keys.Left);
+  Focused(position);
+  Check(!text[0].Visible&&position.AccessibilityObject.State.HasFlag(AccessibleStates.Collapsed),"Left collapses and reports state");
+  Tab();Focused(fit);
+  Tab(true);Focused(position);
+  Key(position,Keys.Enter);
+  Check(text[0].Visible&&position.AccessibilityObject.State.HasFlag(AccessibleStates.Expanded),"Enter reopens and reports state");
+  Tab();Focused(text[0]);Tab();Focused(text[1]);Tab();Focused(text[2]);Tab();Focused(text[3]);
+  Snapshot(form,Path.Combine(dir,"inspector-dimensions-200.png"));
+  fit.Focus();
+  SendMessage(fit.Handle,0x100,new IntPtr((int)Keys.Space),IntPtr.Zero);
+  SendMessage(fit.Handle,0x101,new IntPtr((int)Keys.Space),IntPtr.Zero);
+  Check(auto.Visible,"Space opens text fitting");
+  Tab();Focused(auto);
+  Tab();Focused(F<CheckBox>(form,"inspectFixedFit"));
+  Snapshot(form,Path.Combine(dir,"inspector-fit-200.png"));
+  data.PerformClick();rules.PerformClick();
+  CheckLayout();
+  Check(ProjectXml.Encode((LabelSettings)Call(form,"Read"))==original,"navigation and expanding properties do not change the document");
+  var language=Loc.Language;
+  try{
+   foreach(string lang in Loc.Codes){
+    Loc.Language=lang;Call(form,"Localize");Application.DoEvents();
+    CheckLayout();
+    var fixedFit=F<CheckBox>(form,"inspectFixedFit");
+    Check(fixedFit.Height>=TextRenderer.MeasureText(fixedFit.Text,fixedFit.Font,new Size(fixedFit.Width-20,0),
+     TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height,"complete wrapped fitting choice at 200% in "+lang);
+    Check(!string.IsNullOrWhiteSpace(fit.AccessibilityObject.Name),"accessible title for text fitting in "+lang);
+    F<Button>(form,"textCalculation").Focus();
+    Snapshot(form,Path.Combine(dir,"inspector-actions-200-"+lang+".png"));
+    Select(-1);CheckLayout();
+    Select(0);
+   }
+  }finally{Loc.Language=language;Call(form,"Localize");}
+  Key(position,Keys.Left);
+  Select(-1);Check(code["BarX"].Visible,"barcode geometry independent of text");
+  Select(0);Check(!text[0].Visible&&auto.Visible,"text sections remembered across selections");
+  var template=LabelSettings.Default();
+  var input=new TemplateInput{Name="Item",Kind=TemplateInputKind.Text,DefaultValue="00123"};
+  template.Inputs.Add(input);
+  Elements.Meta(template,0).InputBinding=new(){InputId=input.Id};
+  template.Symbols.Add(new SymbolItem{X=2,Y=2,Width=10,Height=9,Shape=new ShapeContent()});
+  Call(form,"Apply",template);
+  Select(-3);
+  Check(text[0].Visible&&!fit.Visible&&!data.Visible,"shape has its own layout without text properties");
+  Key(position,Keys.Left);Key(form,Keys.F4);Focused(text[0]);
+  Select(0);
+  Check(!string.IsNullOrEmpty(data.AccessibleDescription),"collapsed heading can describe an active binding");
+  Key(data,Keys.Left);Key(form,Keys.F4);Focused(F<Button>(form,"elementInputBinding"));
+  Call(form,"Apply",LabelSettings.Default());form.Close();
+ }
  static void EditorShell(string dir){
+  InspectorLayout(dir);
   using var form=new MainForm(Path.Combine(dir,"studio-shell.xml"));
   form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Size=form.MinimumSize;form.Show();form.Hide();form.Show();Application.DoEvents();
   var row=F<FlowLayoutPanel>(form,"headerCommands");

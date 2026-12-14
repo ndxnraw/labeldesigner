@@ -280,8 +280,11 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Pracovný priestor editora:** Projekt, Vložiť, Dávka, Zobrazenie, Nástroje,
   Exportovať a Tlač sú na jednej lište. Pri menšej šírke alebo väčšom písme
   môžu niektoré príkazy zobraziť iba ikonu s popisom. V zozname Prvky ostáva
-  zvislé posúvanie a pri dlhom názve ukáže bublina celý text. Vlastnosti združujú
-  obsah, typografiu, polohu a rozmery. Zarovnanie **Vľavo** alebo **Na stred**
+  zvislé posúvanie a pri dlhom názve ukáže bublina celý text. Pravý panel
+  ukazuje obsah a základné formátovanie nad rozbalenou polohou a rozmermi.
+  Pri väčšom písme sa dvojice polí zoradia pod seba. Sekcie otvoríte kliknutím,
+  medzerníkom, Enterom alebo šípkou vpravo. Editor si ich stav zapamätá podľa
+  typu prvku do ukončenia práce. Zarovnanie **Vľavo** alebo **Na stred**
   zvolíte priamo vo vlastnostiach a pri úprave textového štýlu. Mierka, varianty
   a scenáre sú pri plátne. Výber scenára sa zobrazí po uložení prvého scenára.
   Tabuľku otvoríte v ponuke Zobrazenie. Bočné panely si uchovávajú šírku.
