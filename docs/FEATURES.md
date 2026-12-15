@@ -236,8 +236,13 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   zobraziť a exportovať do CSV aj po prečistení histórie tlače.
 - **Prehľad dávok** spája pokusy o tlač, dotlače a uzávierky trvalým ID
   dávky. Potvrdené množstvá ostávajú dostupné aj po prečistení histórie.
-- **Rýchle vyplnenie a tlač** zo šablóny otvorí vybrané texty a kódy
-  v jednom formulári. Po kontrole údajov a zadaní množstva pripraví tlač
+- **Knižnica šablón** ponúka galériu s rozmermi v mm aj kompaktný zoznam.
+  Náhľady viditeľných šablón načítava postupne. Hľadanie funguje bez
+  diakritiky a obľúbené šablóny možno pripnúť. Karta **Nedávne** uvádza
+  názov, priečinok a dátum úpravy projektu, ak je súbor dostupný.
+- **Rýchle vyplnenie a tlač** zobrazuje povinné vstupy ako prvé, voliteľné
+  v samostatnej sekcii. Náhľad, počet a tlačidlá zostávajú viditeľné
+  aj pri dlhom formulári. Po kontrole údajov a zadaní množstva pripraví tlač
   s rozložením uloženej šablóny.
 - **Dotlač prerušenej dávky** pripraví z histórie zvyšné strany jednej kópie
   alebo vybrané etikety v pôvodných pozíciách. Nový pokus odkazuje na zdroj.

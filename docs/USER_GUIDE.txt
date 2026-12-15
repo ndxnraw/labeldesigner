@@ -372,14 +372,26 @@ ostatné prvky sa neposunú. Kontrola, tlač a export pracujú s viditeľným
 obsahom. Pri odstránení zdroja alebo kopírovaní bez zdrojového poľa
 vyberte v pravidle nový zdroj, prípadne nastavte Vždy.
 
+KNIŽNICA ŠABLÓN A NEDÁVNE PROJEKTY
+Otvorte Projekt → Šablóny a nedávne projekty. V poli Hľadať (Ctrl+F)
+stačí napísať časť názvu aj bez diakritiky. Esc vymaže filter.
+Šípka nadol vyberie prvý výsledok. Hviezdička (Ctrl+D) pripne vybranú
+šablónu na začiatok alebo ju odopne. Ctrl+L prepína galériu a zoznam.
+Pripnutie a spôsob zobrazenia sa ukladajú na tomto počítači.
+Na karte Nedávne nájdete názov projektu, priečinok a dostupný dátum
+poslednej zmeny. Celú cestu zobrazíte ukazovateľom myši nad riadkom.
+Vybraný projekt otvoríte klávesom Enter alebo dvojklikom.
+
 RÝCHLE VYPLNENIE A TLAČ ŠABLÓNY
-Otvorte Projekt → Šablóny a nedávne projekty. Na karte Šablóny vyberte šablónu
+Na karte Šablóny vyberte šablónu
 a cez Správa šablóny → Upraviteľné polia šablóny… označte texty alebo kódy, ktoré sa majú
 vypĺňať pri tlači. Z aktuálneho návrhu môžete polia vybrať aj v ponuke
 Projekt a potom návrh uložiť ako šablónu.
 
 Pre vybranú šablónu použite Vyplniť a tlačiť…, Enter alebo dvojklik. Zadajte hodnoty
-a počet etikiet. Chyby vybraných údajov sa zobrazia pri poliach.
+a počet etikiet. Povinné vstupy sú hore. Ďalšie hodnoty nájdete v sekcii
+Voliteľné údaje. Zbalením sa zachovajú aj už zadané hodnoty. Chyby
+sa zobrazia pri poliach. Pri rolovaní zostáva náhľad aj počet na mieste.
 Počet zadajte ako celé číslo od 1 do 10000. Pri GS1-128 použite
 samostatný riadok pre každý identifikátor v tvare (AI)hodnota.
 Formulár zobrazuje náhľad etikety. Pokračovať na tlač… otvorí tlačový

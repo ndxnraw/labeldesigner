@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Collections.Generic;
 namespace EanEtikety {
-public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label}
+public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
 public sealed class HeaderActionButton:Button {
@@ -19,6 +19,8 @@ public sealed class HeaderActionButton:Button {
 
  case HeaderIcon.Undo:case HeaderIcon.Redo:p.AddArc(5,5,12,12,200,260);p.StartFigure();p.AddLines(new[]{new PointF(2,3),new PointF(2,9),new PointF(8,9)});if(kind==HeaderIcon.Redo)using(var flip=new Matrix(-1,0,0,1,20,0))p.Transform(flip);break;
  case HeaderIcon.Tools:p.AddRectangle(new RectangleF(2,2,6,6));p.AddRectangle(new RectangleF(12,2,6,6));p.AddRectangle(new RectangleF(2,12,6,6));p.AddRectangle(new RectangleF(12,12,6,6));break;
+ case HeaderIcon.Favorite:p.AddPolygon(new PointF[]{new(10,1),new(13,7),new(19,8),new(14,12),new(16,19),new(10,15),new(4,19),new(6,12),new(1,8),new(7,7)});break;
+ case HeaderIcon.Rows:for(int y=4;y<=16;y+=6){p.AddRectangle(new RectangleF(1,y-1,2,2));p.StartFigure();p.AddLine(6,y,19,y);}break;
  case HeaderIcon.Library:p.AddRectangle(new RectangleF(2,3,5,14));p.AddRectangle(new RectangleF(8,3,4,14));p.AddPolygon(new[]{new PointF(13,4),new PointF(17,3),new PointF(20,16),new PointF(16,17)});break;
  case HeaderIcon.Image:p.AddRectangle(new RectangleF(2,3,16,14));p.AddEllipse(5,5,3,3);p.StartFigure();p.AddLines(new[]{new PointF(3,16),new PointF(8,10),new PointF(11,13),new PointF(14,9),new PointF(18,15)});break;
  case HeaderIcon.Barcode:for(int i=0;i<6;i++){p.StartFigure();p.AddLine(2+i*3,3,2+i*3,16);}p.StartFigure();p.AddLine(2,19,18,19);break;

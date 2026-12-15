@@ -18,7 +18,7 @@ namespace EanEtikety {
   }
   sealed record QuickPrintSelection(Dictionary<int,string> Fields,Dictionary<string,string> NamedFields,
    string Language,string QuantityText,int Quantity,QuickPrintDraft Draft,string Failure,string LayoutVariantId,PrinterProfile MediaProfile);
-  const string QuickPrintQuantityError="Zadajte celý počet etikiet od 1 do 10000.";
+  const string QuickPrintQuantityError="Celé číslo od 1 do 10 000.";
 
   static string MissingLayoutVariantProfile(LabelLayoutVariant variant,PrinterProfile profile)=>
    variant?.MediaProfile==null||profile!=null?null:
@@ -69,7 +69,7 @@ namespace EanEtikety {
   }
 
   static Bitmap QuickPrintImage(QuickPrintDraft draft) {
-   const int dimension=520;
+   const int dimension=840;
    var label=draft.Label;
    double scale=dimension/Math.Max(label.Width,label.Height);
    var bitmap=new Bitmap(Math.Max(1,(int)Math.Round(label.Width*scale)),Math.Max(1,(int)Math.Round(label.Height*scale)));
@@ -98,14 +98,15 @@ namespace EanEtikety {
    QuickPrintSelection accepted=null;
    using(var dialog=FeatureForm("Rýchle vyplnenie a tlač…",945,650))
    using(var changes=new Timer{Interval=180}){
-    dialog.MinimumSize=new Size(640,415);
-    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(12)};
-    layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,46));
-    layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,54));
+    var minimum=new Size(640,415);
+    dialog.MinimumSize=minimum;
+    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(10)};
+    layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));
+    layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
     layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
     layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
     dialog.Controls.Add(layout);
-    var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(0,0,12,0)};
+    var scroll=new Panel{Name="quickPrintFields",Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(0,0,6,0),TabIndex=0};
     var fields=Stack();scroll.Controls.Add(fields);layout.Controls.Add(scroll,0,0);
     var editors=new Dictionary<int,TextBox>();
     var namedEditors=new Dictionary<string,TextBox>(StringComparer.Ordinal);
@@ -114,7 +115,7 @@ namespace EanEtikety {
     if(catalogJob==null)AddProductCatalogPicker(fields,dialog,template,namedEditors,catalogSamples,()=>schedulePreview?.Invoke(dialog,EventArgs.Empty));
     var layoutVariant=template.LayoutVariants.Count>0?
      CreateLayoutVariantPicker(template,previous?.LayoutVariantId,"quickPrintLayoutVariant"):null;
-    if(layoutVariant!=null)StackField(fields,Loc.T("Variant rozloženia"),layoutVariant);
+    if(layoutVariant!=null){StackField(fields,Loc.T("Variant rozloženia"),layoutVariant);FitInspectorCombo(layoutVariant);}
     Label mediaDescription=null;
     if(catalogJob!=null||layoutVariant!=null||stationMedia!=null){
      mediaDescription=ManagementLayout.Description("");
@@ -148,37 +149,44 @@ namespace EanEtikety {
      labelLanguage.Items.AddRange(codes.ToArray());
      labelLanguage.SelectedIndex=Math.Max(0,selected);
      StackField(fields,Loc.T("Jazyk etikety"),labelLanguage);
+     FitInspectorCombo(labelLanguage);
     }
     var errors=new Dictionary<int,Label>();
     var namedErrors=new Dictionary<string,Label>(StringComparer.Ordinal);
-    foreach(var input in template.Inputs){
+    void AddInput(TemplateInput input,TableLayoutPanel target){
      string value=catalogSamples.TryGetValue(input.Id,out var sample)?sample.Value:input.DefaultValue;
      if(previous?.NamedFields.TryGetValue(input.Id,out string edited)==true)value=edited;
-     var editor=Input(fields,TemplateInputCaption(input),value);
+     var editor=Input(target,TemplateInputCaption(input),value);
      editor.Name="quickPrintInput"+input.Id;editor.MaxLength=4000;
-     if(input.Kind==TemplateInputKind.Text){editor.Multiline=true;editor.AcceptsReturn=true;editor.Height=54;}
+     if(input.Kind==TemplateInputKind.Text){editor.Multiline=true;editor.AcceptsReturn=true;SizeQuickText(editor);}
      var hint=new Label{AutoSize=true,MaximumSize=new Size(330,0),Visible=false,Name="quickPrintInputError"+input.Id};
-     StackAdd(fields,hint);
+     StackAdd(target,hint);
      namedEditors.Add(input.Id,editor);namedErrors.Add(input.Id,hint);
     }
+    foreach(var input in template.Inputs.Where(input=>input.Required))AddInput(input,fields);
     foreach(int index in QuickPrint.InputFields(template)){
      bool aiLines=QuickPrint.UsesAiLines(template,index);
      bool multiline=aiLines||index>=0;
      string value=previous?.Fields.GetValueOrDefault(index)??QuickPrint.Value(template,index)??"";
      var editor=new TextBox{Text=value,Name="quickPrintValue"+index,MaxLength=4000,
-      Multiline=multiline,AcceptsReturn=multiline,Height=multiline?54:24,ScrollBars=multiline?ScrollBars.Vertical:ScrollBars.None};
+      Multiline=multiline,AcceptsReturn=multiline};
+     SizeQuickText(editor);
      StackField(fields,QuickPrint.Name(template,index),editor);
      if(aiLines)StackAdd(fields,new Label{AutoSize=true,MaximumSize=new Size(330,0),Text=Loc.T("Zadajte každý identifikátor na samostatný riadok vo formáte (AI)hodnota.")});
      var hint=new Label{AutoSize=true,MaximumSize=new Size(330,0),Visible=false,Name="quickPrintError"+index};
      StackAdd(fields,hint);
      editors.Add(index,editor);errors.Add(index,hint);
     }
-    if(editors.Count==0&&namedEditors.Count==0&&labelLanguage==null)StackAdd(fields,new Label{AutoSize=true,MaximumSize=new Size(315,0),Text=Loc.T("Šablóna nemá vybrané upraviteľné polia.")});
-    var quantity=Input(fields,"Počet etikiet",previous?.QuantityText??
-     (template.Layout.Enabled?template.Layout.Count:template.Copies).ToString(CultureInfo.InvariantCulture));
-    quantity.Name="quickPrintQuantity";
-    var quantityError=new Label{AutoSize=true,Name="quickPrintQuantityError",Visible=false};
-    StackAdd(fields,quantityError);
+    InspectorSection optional=null;
+    if(template.Inputs.Exists(input=>!input.Required)){
+     optional=AddInspectorSection(fields,"quickPrintOptional","Voliteľné údaje",editors.Count+namedEditors.Count==0);
+     foreach(var input in template.Inputs.Where(input=>!input.Required))AddInput(input,optional.Body);
+    }
+    if(editors.Count==0&&namedEditors.Count==0&&labelLanguage==null)StackAdd(fields,ManagementLayout.Description("Šablóna nemá vybrané upraviteľné polia."));
+    CompactInspector(fields);
+    var quantity=new TextBox{Name="quickPrintQuantity",Text=previous?.QuantityText??
+     (template.Layout.Enabled?template.Layout.Count:template.Copies).ToString(CultureInfo.InvariantCulture)};
+    var quantityError=new Label{Name="quickPrintQuantityError",Visible=false};
     Func<int> count=delegate{
      int parsed;
      return int.TryParse(quantity.Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out parsed)&&
@@ -187,10 +195,7 @@ namespace EanEtikety {
     var picture=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Name="quickPrintPreview",
      AccessibleName=Loc.T("Náhľad etikety")};
     layout.Controls.Add(picture,1,0);
-    var footer=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=1};
-    layout.Controls.Add(footer,0,1);layout.SetColumnSpan(footer,2);
-    var status=new Label{AutoSize=true,MaximumSize=new Size(560,0),Name="quickPrintStatus"};
-    footer.Controls.Add(status,0,0);
+    var status=new Label{Name="quickPrintStatus"};
     QuickPrintDraft draft=null;
     bool previewReady=false,evaluated=false;
     string previewFailure=null;
@@ -200,14 +205,17 @@ namespace EanEtikety {
     void FocusIssue(LabelIssue issue){
      if(issue==null)return;
      string id=issue.InputId??NamedInputBinding.ForField(template,issue.Element)?.InputId;
-     if(id!=null&&namedEditors.TryGetValue(id,out var input))input.Focus();
+     if(id!=null&&namedEditors.TryGetValue(id,out var input)){
+      if(optional?.Body.Contains(input)==true)optional.Expand();
+      input.Focus();
+     }
      else if(editors.TryGetValue(issue.Element,out var field))field.Focus();
     }
     var deliveryGate=new object();
     QuickPrintPreview pending=null;
     bool closed=false;
     int revision=0;
-    var proceed=Btn(Loc.T(editingList?(previous==null?"Pridať do zoznamu":"Uložiť položku"):"Pokračovať na tlač…"),delegate{
+    var proceed=(ModernButton)Btn(Loc.T(editingList?(previous==null?"Pridať do zoznamu":"Uložiť položku"):"Pokračovať na tlač…"),delegate{
      int requested=count();
      if(editingList){
       if(!evaluated)return;
@@ -227,13 +235,13 @@ namespace EanEtikety {
        print.ShowDialog(dialog);
       }
      }catch(Exception ex){status.Text=ex.Message;}
-    });
+    },editingList?HeaderIcon.Check:HeaderIcon.Print);
     proceed.Name=editingList?"saveCatalogSessionItem":"quickPrintContinue";
     proceed.Enabled=false;
-    var close=Btn(Loc.T("Zavrieť"),dialog.Close);
-    var actions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill};
-    actions.Controls.Add(proceed);actions.Controls.Add(close);
-    footer.Controls.Add(actions,0,1);
+    var close=(ModernButton)Btn(Loc.T("Zavrieť"),dialog.Close);
+    var footer=QuickPrintFooter(quantity,quantityError,status,proceed,close,
+     Loc.T(editingList?(previous==null?"Pridať":"Uložiť"):"Pokračovať"));
+    layout.Controls.Add(footer,0,1);layout.SetColumnSpan(footer,2);
     dialog.AcceptButton=proceed;dialog.CancelButton=close;
     Action updateContinue=delegate{
      bool valid=count()>0;
@@ -261,6 +269,7 @@ namespace EanEtikety {
       foreach(var issue in draft.Issues){
        Label error;
        if(issue.InputId!=null&&namedErrors.TryGetValue(issue.InputId,out error)){
+        if(issue.Blocking&&optional?.Body.Contains(error)==true)optional.Expand();
         if(error.Text.Length==0||issue.Element!=-2){
          error.Text=error.Text.Length==0?issue.Message:error.Text+Environment.NewLine+issue.Message;
          error.Visible=true;
@@ -341,7 +350,14 @@ namespace EanEtikety {
      schedulePreview(dialog,EventArgs.Empty);
     };
     ApplyColors(dialog);
+    if(!StudioTheme.HighContrast){
+     proceed.BackColor=StudioTheme.Accent;
+     proceed.ForeColor=Color.White;
+     var warning=dark?Color.FromArgb(255,195,119):Color.FromArgb(149,66,8);
+     foreach(var error in namedErrors.Values.Concat(errors.Values).Append(quantityError))error.ForeColor=warning;
+    }
     dialog.Shown+=delegate{
+     dialog.MinimumSize=minimum;
      refresh();
      if(focusIssue!=null)FocusIssue(focusIssue);
      else if(previous?.Quantity==0)quantity.Focus();

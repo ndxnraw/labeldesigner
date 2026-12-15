@@ -4,6 +4,14 @@
 
 ## Klávesnica a orientácia
 
+- V knižnici šablón **Ctrl+F** prejde na hľadanie, **Esc** vymaže filter,
+  **↓** v poli hľadania vyberie prvý výsledok a **Enter** otvorí formulár
+  na vyplnenie. **Ctrl+D** prepne pripnutie výberu, **Ctrl+L** prepne
+  galériu a zoznam. **Ctrl+PageDown** prejde na nedávne projekty.
+- V rýchlom vyplnení prejdite klávesom **Tab** na Voliteľné údaje.
+  **→** sekciu rozbalí a **←** ju zbalí. Počet a tlačidlá sú pod
+  formulárom. Pri menšej šírke majú skrátené popisy alebo ikony
+  s plným názvom pre čítačku obrazovky.
 - **Ctrl+K** otvorí vyhľadávanie príkazov. Šípky menia výber, textové pole
   si ponechá fokus počas písania. Enter vykoná dostupný príkaz a Esc zavrie
   okno. Nastavenia skratiek zachytia kombináciu kláves priamo v poli

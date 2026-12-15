@@ -75,6 +75,19 @@ wrapping and minimum-size warnings. It compares fitted artwork between rapid
 template entry, batch data, print and PDF/SVG/Word/ZPL output.
 BackgroundBatchTests verifies that the quick-print form displays overflow at
 the editable field and allows the user to continue to output review.
+
+`WorkspaceUiTests` checks the template gallery, compact list and recent projects,
+including invalid files, deferred thumbnails, accent-insensitive filtering,
+pinning across restarts, keyboard navigation and quick fill. It exercises
+1024 × 640 and the minimum dialog sizes at 100%, 150% and 200% font sizes.
+It checks the fixed quantity and actions separately from the scrollable fields.
+The test writes screenshots and `WorkspaceUiTests/library-open.csv`.
+After a one-template warm-up, it times three openings each with 100 and 500
+local sample labels. Compare medians on the same machine. FirstPaintMs includes
+opening the dialog and displaying all names in the list model. FirstPreviewMs
+measures from the same start until the first thumbnail is drawn. Neither waits
+for every thumbnail. Timing is diagnostic, not a machine-specific pass threshold.
+
 EditorRefinementTests opens the unified editor at 1024 × 640 and checks the
 toolbar, layer tabs, property layout and canvas controls at 100%, 150% and
 200% font sizes. It verifies full layer names in tooltips, the hidden empty

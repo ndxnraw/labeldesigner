@@ -59,7 +59,13 @@ public sealed class EditHistory {
  public LabelSettings Undo(){if(!CanUndo)return null;position--;return Restore();}
  public LabelSettings Redo(){if(!CanRedo)return null;position++;return Restore();}
 }
-public class WorkspaceOptions {public bool AutoSave=true;public int IntervalSeconds=60;public List<string> Recent=new List<string>();}
+public class WorkspaceOptions {
+ public bool AutoSave=true;
+ public int IntervalSeconds=60;
+ public List<string> Recent=new();
+ public List<string> FavoriteTemplates=new();
+ public bool CompactTemplates;
+}
 public class RecoveryDocument {public string OriginalPath,Title;public DateTime SavedUtc;public LabelSettings Label;}
 public sealed class WorkspaceRecovery:IDisposable {
  readonly string path;
@@ -112,6 +118,7 @@ public sealed class WorkspaceRecovery:IDisposable {
 public sealed class WorkspaceStore:IDisposable {
  // ERROR_SHARING_VIOLATION indicates that another scanner or an editor holds the lease.
  const int SharingViolation=unchecked((int)0x80070020);
+ const int UnableToRemoveReplaced=unchecked((int)0x80070497);
  public readonly string DirectoryPath;readonly WorkspaceRecovery recovery;public WorkspaceOptions Options;
  public string TemplatesPath{get{return Path.Combine(DirectoryPath,"Templates");}}
  public string BlocksPath=>Path.Combine(DirectoryPath,"Blocks");
@@ -123,9 +130,20 @@ public sealed class WorkspaceStore:IDisposable {
   Options=File.Exists(optionsPath)?ProjectXml.Decode<WorkspaceOptions>(File.ReadAllText(optionsPath)):new WorkspaceOptions();
   Options.IntervalSeconds=Math.Clamp(Options.IntervalSeconds,10,3600);
   Options.Recent??=new List<string>();
+  Options.FavoriteTemplates??=new();
   recovery=CreateRecovery();
  }
- public void SaveOptions(){ProjectXml.Save(Path.Combine(DirectoryPath,"options.xml"),Options);}
+ public void SaveOptions(){
+  string path=Path.Combine(DirectoryPath,"options.xml");
+  // Two consecutive changes (e.g. pin and switch view) can briefly encounter
+  // a sharing violation or ERROR_UNABLE_TO_REMOVE_REPLACED on Windows.
+  for(int attempt=0;;attempt++){
+   try{ProjectXml.Save(path,Options);return;}
+   catch(IOException ex) when(attempt<3&&ex.HResult is SharingViolation or UnableToRemoveReplaced){
+    System.Threading.Thread.Sleep(20<<attempt);
+   }
+  }
+ }
  public void Remember(string path){path=Path.GetFullPath(path);Options.Recent.RemoveAll(p=>string.Equals(p,path,StringComparison.OrdinalIgnoreCase));Options.Recent.Insert(0,path);if(Options.Recent.Count>15)Options.Recent.RemoveRange(15,Options.Recent.Count-15);SaveOptions();}
  public WorkspaceRecovery CreateRecovery()=>new(DirectoryPath);
  public void Recoverable(Action<string,RecoveryDocument> found,Action<string> invalid)=>

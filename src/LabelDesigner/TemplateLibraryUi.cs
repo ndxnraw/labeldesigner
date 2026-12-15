@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -8,55 +8,94 @@ namespace EanEtikety {
  public partial class MainForm {
   void ShowLibrary() {
    if(workspace==null)return;
-   using var library=FeatureForm("Šablóny a nedávne projekty",820,620);
-   using var images=new ImageList{ImageSize=new Size(160,110),ColorDepth=ColorDepth.Depth32Bit};
+   using var library=FeatureForm("Šablóny a nedávne projekty",940,650);
+   using var tips=new UiToolTip();
    using var management=new UiContextMenuStrip();
-   library.MinimumSize=new Size(620,420);
-   var tabs=new ModernTabs{Dock=DockStyle.Fill,Padding=new Padding(12),Name="templateLibraryTabs",AccessibleName=library.Text};
+   var minimum=new Size(620,420);
+   library.MinimumSize=minimum;
+   var tabs=new ModernTabs{Dock=DockStyle.Fill,Padding=new Padding(8),CompactColumns=2,CompactTabTips=tips,Name="templateLibraryTabs",AccessibleName=library.Text};
    library.Controls.Add(tabs);
-   var templates=LibraryPage(tabs.AddPage(Loc.T("Šablóny")));
-   var projects=LibraryPage(tabs.AddPage(Loc.T("Nedávne projekty")));
-   var list=new ListView{
-    Dock=DockStyle.Fill,View=View.LargeIcon,LargeImageList=images,MultiSelect=false,
-    HideSelection=false,ShowItemToolTips=true,Name="templateLibraryList",AccessibleName=Loc.T("Šablóny")
-   };
-   templates.Controls.Add(list,0,0);
-   var recent=new ListBox{Dock=DockStyle.Fill,HorizontalScrollbar=true,AccessibleName=Loc.T("Nedávne projekty")};
-   projects.Controls.Add(recent,0,0);
-   foreach(string path in workspace.Options.Recent)recent.Items.Add(path);
-
-   var thumbnails=new List<Bitmap>();
-   string SelectedTemplate()=>list.SelectedItems.Count==1?(string)list.SelectedItems[0].Tag:null;
-   void RefreshTemplates() {
-    list.BeginUpdate();
-    try{
-     list.Items.Clear();
-     images.Images.Clear();
-     foreach(var old in thumbnails)old.Dispose();
-     thumbnails.Clear();
-     string[] files=Directory.GetFiles(workspace.TemplatesPath,"*.ean.xml");
-     Array.Sort(files,StringComparer.CurrentCultureIgnoreCase);
-     foreach(string file in files){
-      try{
-       var settings=Engine.Load(file);
-       using var scene=VectorArt.Build(settings);
-       var thumbnail=new Bitmap(160,110);
-       thumbnails.Add(thumbnail);
-       using(var graphics=Graphics.FromImage(thumbnail)){
-        graphics.Clear(Color.White);
-        float scale=Math.Min(156/(float)settings.Width,106/(float)settings.Height);
-        float width=(float)settings.Width*scale,height=(float)settings.Height*scale;
-        scene.Draw(graphics,new RectangleF((160-width)/2,(110-height)/2,width,height),false);
-       }
-       images.Images.Add(thumbnail);
-       list.Items.Add(new ListViewItem(Path.GetFileName(file)[..^8],images.Images.Count-1){Tag=file});
-      }catch(Exception ex){
-       list.Items.Add(new ListViewItem(Path.GetFileName(file)+" — "+Loc.T("Chyba")){Tag=file,ToolTipText=ex.Message});
-      }
-     }
-    }finally{list.EndUpdate();}
+   var templates=LibraryPage(tabs.AddEditorPage(Loc.T("Šablóny"),HeaderIcon.Library));
+   var projects=LibraryPage(tabs.AddEditorPage(Loc.T("Nedávne"),HeaderIcon.Open));
+   var options=workspace.Options;
+   var toolbar=new TableLayoutPanel{ColumnCount=4,RowCount=1,AutoSize=true,Dock=DockStyle.Top,Margin=Padding.Empty};
+   toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+   toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+   toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+   toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+   templates.Controls.Add(toolbar,0,0);
+   var searchLabel=ManagementLayout.Description("Hľadať");
+   searchLabel.Anchor=AnchorStyles.Left;
+   searchLabel.Margin=new Padding(0,0,8,0);
+   toolbar.Controls.Add(searchLabel,0,0);
+   var search=new LibrarySearchBox{Name="templateSearch",
+    AccessibleName=Loc.T("Hľadať šablónu"),Anchor=AnchorStyles.Left|AnchorStyles.Right,Margin=new Padding(0,0,10,0)};
+   tips.SetToolTip(search,search.AccessibleName+" (Ctrl+F)");
+   toolbar.Controls.Add(search,1,0);
+   var list=new TemplateGallery(dark){TabIndex=1};
+   var empty=ManagementLayout.Description("Žiadna zodpovedajúca šablóna.");
+   empty.Name="libraryEmpty";
+   empty.Dock=DockStyle.Fill;
+   empty.TextAlign=ContentAlignment.MiddleCenter;
+   var results=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0,4,0,4),TabIndex=1};
+   results.Controls.Add(list);
+   results.Controls.Add(empty);
+   templates.Controls.Add(results,0,1);
+   var recent=new RecentProjectsList(options.Recent);
+   projects.Controls.Add(recent,0,1);
+   var noRecent=ManagementLayout.Description("Žiadne nedávne projekty.");
+   noRecent.Visible=recent.Items.Count==0;
+   projects.Controls.Add(noRecent,0,0);
+   string SelectedTemplate()=>list.SelectedPath;
+   bool IsPinned()=>SelectedTemplate() is string path&&options.FavoriteTemplates.Contains(Path.GetFileName(path)[..^8],StringComparer.OrdinalIgnoreCase);
+   void Filter(){
+    list.Filter(search.Text,options.FavoriteTemplates);
+    empty.Visible=list.Items.Count==0;
+    if(empty.Visible)empty.BringToFront();
+    UpdateTemplateActions();
    }
-
+   void RefreshTemplates(){
+    list.Reload(workspace.TemplatesPath);
+    Filter();
+   }
+   void TogglePin(string path){
+    string name=Path.GetFileName(path)[..^8];
+    var pins=options.FavoriteTemplates;
+    options.FavoriteTemplates=pins.Where(n=>!string.Equals(n,name,StringComparison.OrdinalIgnoreCase)).ToList();
+    if(options.FavoriteTemplates.Count==pins.Count)options.FavoriteTemplates.Add(name);
+    try{workspace.SaveOptions();}
+    catch(Exception ex){options.FavoriteTemplates=pins;Error(ex);return;}
+   }
+   void PinSelected(){
+    if(SelectedTemplate() is not string path)return;
+    TogglePin(path);
+    Filter();
+   }
+   var pin=new ModernButton{Glyph=HeaderIcon.Favorite,AutoSize=true,FlatStyle=FlatStyle.Flat,MinimumSize=new Size(38,38)};
+   pin.Name="pinTemplate";pin.IconOnly=true;
+   toolbar.Controls.Add(pin,2,0);
+   var mode=new ModernButton{Glyph=HeaderIcon.Rows,AutoSize=true,FlatStyle=FlatStyle.Flat,MinimumSize=new Size(38,38)};
+   mode.Name="libraryView";
+   toolbar.Controls.Add(mode,3,0);
+   void FitSearch(){
+    mode.IconOnly=toolbar.ClientSize.Width<searchLabel.PreferredWidth+pin.PreferredSize.Width+mode.CaptionWidth+Math.Max(180,search.Font.Height*6)+40;
+   }
+   toolbar.SizeChanged+=delegate{FitSearch();};
+   mode.FontChanged+=delegate{FitSearch();};
+   search.FontChanged+=delegate{FitSearch();};
+   void ApplyMode(){
+    mode.Text=mode.AccessibleName=Loc.T(options.CompactTemplates?"Galéria":"Zoznam");
+    mode.Glyph=options.CompactTemplates?HeaderIcon.Tools:HeaderIcon.Rows;
+    tips.SetToolTip(mode,mode.Text+" (Ctrl+L)");
+    FitSearch();
+    list.SetCompact(options.CompactTemplates);
+   }
+   void ToggleMode(){
+    options.CompactTemplates=!options.CompactTemplates;
+    try{workspace.SaveOptions();}
+    catch(Exception ex){options.CompactTemplates=!options.CompactTemplates;Error(ex);return;}
+    ApplyMode();
+   }
    void QuickPrintSelected() {
     string path=SelectedTemplate();
     if(path==null)return;
@@ -74,6 +113,7 @@ namespace EanEtikety {
     if(path==null||UiMessageBox.Show(library,Loc.T("Odstrániť šablónu?"),Loc.T("Šablóny"),MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
     try{
      using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath))File.Delete(path);
+     if(IsPinned())TogglePin(path);
      RefreshTemplates();
     }catch(Exception ex){Error(ex);}
    }
@@ -84,6 +124,7 @@ namespace EanEtikety {
      workspace.Options.Recent.Remove(path);
      workspace.SaveOptions();
      recent.Items.Remove(path);
+     noRecent.Visible=recent.Items.Count==0;
      return;
     }
     try{
@@ -92,16 +133,16 @@ namespace EanEtikety {
     }catch(Exception ex){Error(ex);}
    }
 
-   var actions=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true};
-   templates.Controls.Add(actions,0,1);
-   var quick=Btn(Loc.T("Vyplniť a tlačiť…"),QuickPrintSelected,HeaderIcon.Print);
+   var actions=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=false,Margin=Padding.Empty,TabIndex=2};
+   templates.Controls.Add(actions,0,2);
+   var quick=(ModernButton)Btn(Loc.T("Vyplniť a tlačiť…"),QuickPrintSelected,HeaderIcon.Print);
 
    quick.Name="openTemplateQuickPrint";
-   quick.MinimumSize=new Size(150,38);
-   list.ItemActivate+=delegate{QuickPrintSelected();};
-   var edit=Btn(Loc.T("Upraviť šablónu"),OpenTemplate,HeaderIcon.Open);
+   quick.MinimumSize=new Size(38,38);
+   list.ItemActivate+=delegate{quick.PerformClick();};
+   var edit=(ModernButton)Btn(Loc.T("Upraviť šablónu"),OpenTemplate,HeaderIcon.Open);
 
-   var manage=Btn(Loc.T("Správa šablóny"),()=>{});
+   var manage=(ModernButton)Btn(Loc.T("Správa šablóny"),()=>{},HeaderIcon.Settings);
    manage.AccessibleRole=AccessibleRole.ButtonMenu;
    manage.Click+=delegate{management.Show(manage,0,manage.Height);};
    management.Renderer=new StudioFeatureRenderer(dark);
@@ -122,15 +163,67 @@ namespace EanEtikety {
     try{ConfigureLibrarySharedCatalog(library,path);}catch(Exception ex){Error(ex);}
    });
    management.Items.Add(Loc.T("Odstrániť šablónu"),null,delegate{RemoveTemplate();});
-   void UpdateTemplateActions(){quick.Enabled=edit.Enabled=manage.Enabled=SelectedTemplate()!=null;}
+   var save=(ModernButton)Btn(Loc.T("Uložiť ako šablónu"),()=>SaveLibraryTemplate(library,RefreshTemplates),HeaderIcon.SaveAs);
+   actions.Controls.AddRange(new Control[]{quick,edit,manage,save});
+   bool fitting=false;
+   void FitActions(){
+    if(fitting||actions.Width<=0||!actions.Visible)return;
+    fitting=true;
+    try{FitEditorCommands(actions,[save,manage,edit,quick]);}
+    finally{fitting=false;}
+   }
+   foreach(ModernButton button in actions.Controls){
+    button.Padding=Padding.Empty;
+    button.AccessibleName=button.Text;
+    tips.SetToolTip(button,button.Text);
+    button.FontChanged+=delegate{FitActions();};
+   }
+   actions.SizeChanged+=delegate{FitActions();};
+   actions.VisibleChanged+=delegate{FitActions();};
+   void UpdateTemplateActions(){
+    bool selected=SelectedTemplate()!=null;
+    quick.Enabled=edit.Enabled=selected&&!list.Broken;
+    manage.Enabled=pin.Enabled=selected;
+    pin.Text=pin.AccessibleName=Loc.T(IsPinned()?"Odopnúť šablónu":"Pripnúť šablónu");
+    tips.SetToolTip(pin,pin.Text+" (Ctrl+D)");
+    if(!StudioTheme.HighContrast)pin.ForeColor=IsPinned()?(dark?Color.Gold:Color.DarkGoldenrod):StudioTheme.Text(dark);
+   }
+   pin.Click+=delegate{PinSelected();};
+   mode.Click+=delegate{ToggleMode();};
    list.SelectedIndexChanged+=delegate{UpdateTemplateActions();};
-   actions.Controls.AddRange(new Control[]{quick,edit,manage,Btn(Loc.T("Uložiť ako šablónu"),()=>SaveLibraryTemplate(library,RefreshTemplates))});
+   list.PreviewChanged+=UpdateTemplateActions;
+   search.TextChanged+=delegate{Filter();};
+   bool LibraryKey(Keys key){
+    if(key==(Keys.Control|Keys.F)){search.Focus();search.SelectAll();return true;}
+    if(key==(Keys.Control|Keys.L)){ToggleMode();return true;}
+    if(key==(Keys.Control|Keys.D)){PinSelected();return true;}
+    if(key==Keys.Escape&&search.TextLength!=0){search.Clear();search.Focus();return true;}
+    if(search.Focused&&key is Keys.Down or Keys.Enter){
+     if(list.Items.Count>0){
+      list.Focus();list.Items[0].Focused=list.Items[0].Selected=true;
+      if(key==Keys.Enter)quick.PerformClick();
+     }
+     return true;
+    }
+    return false;
+   }
+   search.Command=list.Command=LibraryKey;
+   library.KeyPreview=true;
+   library.KeyDown+=delegate(object sender,KeyEventArgs e){
+    if(tabs.SelectedIndex==0&&LibraryKey(e.KeyData))e.SuppressKeyPress=true;
+    else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;library.Close();}
+   };
 
    var openRecent=Btn(Loc.T("Otvoriť nedávny projekt"),OpenRecent);
+   openRecent.Name="openRecent";
+   openRecent.Dock=DockStyle.Top;
    openRecent.Enabled=false;
    recent.SelectedIndexChanged+=delegate{openRecent.Enabled=recent.SelectedItem!=null;};
    recent.DoubleClick+=delegate{OpenRecent();};
-   projects.Controls.Add(openRecent,0,1);
+   recent.KeyDown+=delegate(object sender,KeyEventArgs e){
+    if(e.KeyData==Keys.Enter){e.SuppressKeyPress=true;OpenRecent();}
+   };
+   projects.Controls.Add(openRecent,0,2);
 
    try{
     using(WorkspaceBackup.LockDirectory(workspace.DirectoryPath)){
@@ -141,9 +234,14 @@ namespace EanEtikety {
       }
      }
     }
-    RefreshTemplates();
-    UpdateTemplateActions();
     ApplyColors(library);
+    ApplyMode();
+    RefreshTemplates();
+    library.Shown+=delegate{
+     // Initial automatic scaling can shrink a dialog moved to a lower-DPI screen.
+     library.MinimumSize=minimum;
+     FitActions();FitSearch();search.Focus();
+    };
     if(!SystemInformation.HighContrast){
      quick.BackColor=StudioTheme.Accent;
      quick.ForeColor=Color.White;
@@ -151,13 +249,13 @@ namespace EanEtikety {
     }
     library.ShowDialog(this);
    }catch(Exception ex){Error(ex);}
-   finally{foreach(var thumbnail in thumbnails)thumbnail.Dispose();}
   }
 
   static TableLayoutPanel LibraryPage(ScrollableControl page) {
    page.AutoScroll=false;
-   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(5)};
+   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(4)};
    layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+   layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
    layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    page.Controls.Add(layout);

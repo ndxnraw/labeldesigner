@@ -779,7 +779,214 @@ class WorkspaceUiTests {
    if(!apply)Check(!ActiveLabel(main).Layout.Enabled&&ActiveLabel(main).Layout.Right==10,"Escape discards the edited sheet values");
   }
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ static void VisitLibraryDialog(MainForm owner,Action open,Action<Form> inspect,Form parent=null){
+  Exception error=null;
+  bool seen=false;
+  using var timer=new Timer{Interval=45};
+  timer.Tick+=delegate{
+   var window=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=owner&&f!=parent&&f.Visible);
+   if(window==null)return;
+   timer.Stop();seen=true;
+   try{window.Location=new Point(-20000,-20000);inspect(window);}
+   catch(Exception ex){error=ex;}
+   finally{window.Close();}
+  };
+  timer.Start();open();
+  if(error!=null)throw error;
+  Check(seen,"dialog opened");
+ }
+ static void WaitForView(Func<bool> ready,string message){
+  var until=DateTime.UtcNow.AddSeconds(12);
+  while(!ready()&&DateTime.UtcNow<until){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+  Check(ready(),message);
+ }
+ static void LibraryWorkspace(){
+  string path=Path.Combine(dir,"gallery.xml");
+  T Find<T>(Control parent,string name) where T:Control=>(T)parent.Controls.Find(name,true).Single();
+  bool Press(Control control,Keys key)=>(bool)Call(control,"ProcessCmdKey",new Message(),key);
+  void Scale(Form dialog,float points){
+   void Apply(Control c){
+    c.Font=UiFonts.Get(points);
+    foreach(Control child in c.Controls)Apply(child);
+   }
+   Apply(dialog);dialog.PerformLayout();Application.DoEvents();
+  }
+  void Fits(Form dialog,Control c){
+   Check(c.Visible&&dialog.ClientRectangle.Contains(dialog.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds)))&&
+    c.Parent.ClientRectangle.Contains(c.Bounds),c.Name+" visible: "+c.Bounds+" in "+c.Parent.ClientRectangle);
+  }
+  void Snap(Form window,string name){
+   using var image=new Bitmap(window.Width,window.Height);
+   window.DrawToBitmap(image,new Rectangle(Point.Empty,window.Size));
+   image.Save(Path.Combine(dir,name+".png"));
+  }
+  using(var owner=CreateEditor(path)){
+   owner.Show();
+   var store=Field<WorkspaceStore>(owner,"workspace");
+   string folder=store.TemplatesPath;
+   string target=Path.Combine(folder,"Žltá etiketa.ean.xml");
+   Engine.Save(target,LabelSettings.Default());
+   for(int i=1;i<=16;i++)Engine.Save(Path.Combine(folder,"Etiketa "+i.ToString("00")+".ean.xml"),LabelSettings.Default());
+   File.WriteAllText(Path.Combine(folder,"Broken.ean.xml"),"invalid");
+   store.Remember(WriteProject("long-name-project","Project",80,40,5));
+   VisitLibraryDialog(owner,()=>Call(owner,"ShowLibrary"),dialog=>{
+    var search=Find<TextBox>(dialog,"templateSearch");
+    var list=Find<ListView>(dialog,"templateLibraryList");
+    var tabs=Find<ModernTabs>(dialog,"templateLibraryTabs");
+    var quick=Find<Button>(dialog,"openTemplateQuickPrint");
+    Check(search.Focused&&!quick.Enabled,"starts at search without an implicit selection");
+    WaitForView(()=>list.Items[0].ToolTipText.Length>0&&list.Items[1].ToolTipText.Contains(" mm"),"bad template does not block the next preview");
+    Check(!list.Items[^1].ToolTipText.Contains(" mm"),"offscreen thumbnail is deferred");
+    Snap(dialog,"library-gallery");
+    search.Text="zlta";
+    Check(list.Items.Count==1&&(string)list.Items[0].Tag==target,"case and diacritics are ignored");
+    WaitForView(()=>list.Items[0].ToolTipText.Contains("60 × 45 mm"),"dimensions appear after loading the filtered result");
+    Check(Press(search,Keys.Down)&&list.Focused&&quick.Enabled,"Down selects a template");
+    Check(Press(list,Keys.Control|Keys.D),"keyboard pins selected template");
+    Check(Press(list,Keys.Control|Keys.F)&&search.Focused,"Ctrl+F focuses search");
+    Check(Press(search,Keys.Escape)&&search.Text==""&&(string)list.Items[0].Tag==target,"Escape resets filtering with favorites first");
+    Check(Press(search,Keys.Control|Keys.L),"Ctrl+L switches to compact list");
+    foreach(var size in new[]{new Size(1024,640),dialog.MinimumSize})
+    foreach(float font in new[]{10.5f,15.75f,21f}){
+     dialog.Size=size;
+     Scale(dialog,font);Fits(dialog,search);Fits(dialog,quick);Fits(dialog,list);
+     Fits(dialog,Find<Button>(dialog,"libraryView"));Fits(dialog,Find<Button>(dialog,"pinTemplate"));
+     foreach(Control action in quick.Parent.Controls)Fits(dialog,action);
+     Check(list.ClientRectangle.Contains(list.Items[0].Bounds)&&
+      list.Items[1].Bounds.Top>list.Items[0].Bounds.Top,"single column compact view at "+font);
+    }
+    Snap(dialog,"library-list-200");
+    search.Text="not-a-template";
+    Check(list.Items.Count==0&&!quick.Enabled&&Find<Label>(dialog,"libraryEmpty").Visible,"filtered empty state clears selection");
+    search.Text="";
+    Check(Press(tabs,Keys.Control|Keys.PageDown)&&tabs.SelectedIndex==1,"keyboard opens recent projects");
+    var recent=Find<ListBox>(dialog,"recentProjects");
+    Check(!recent.HorizontalScrollbar&&recent.Items.Count==1&&recent.ItemHeight>=recent.Font.Height*2,"recent rows fit two lines without horizontal scrolling");
+    WaitForView(()=>Field<System.Collections.Generic.Dictionary<string,string>>(recent,"modified")
+     .Values.Any(date=>!string.IsNullOrEmpty(date)),"recent date appears without blocking the dialog");
+    Fits(dialog,Find<Button>(dialog,"openRecent"));
+    Snap(dialog,"recent-200");
+   });
+   owner.Close();
+  }
+  using var next=CreateEditor(path);
+  next.Show();
+  VisitLibraryDialog(next,()=>Call(next,"ShowLibrary"),dialog=>{
+   var list=Find<ListView>(dialog,"templateLibraryList");
+   Check(Path.GetFileName((string)list.Items[0].Tag)=="Žltá etiketa.ean.xml","pin survives restart");
+   Check(list.Items[1].Bounds.Top>list.Items[0].Bounds.Top,"compact view survives restart");
+   var search=Find<TextBox>(dialog,"templateSearch");
+   Press(search,Keys.Down);
+   Press(list,Keys.Control|Keys.D);
+   Check(Path.GetFileName((string)list.Items[0].Tag)=="Broken.ean.xml","unpin restores name order");
+   Find<Button>(dialog,"libraryView").PerformClick();
+   dialog.Size=dialog.MinimumSize;Scale(dialog,21f);
+   Check(list.Items[^1].Selected&&list.ClientRectangle.Contains(list.Items[^1].Bounds),"selected card stays visible after unpin and resize");
+   list.Items[0].EnsureVisible();
+   list.Refresh();
+   Check(list.ClientRectangle.Contains(list.Items[0].Bounds),"whole gallery row "+list.Items[0].Bounds+" in "+list.ClientRectangle);
+   list.Items[^1].EnsureVisible();
+   list.Refresh();
+   WaitForView(()=>list.Items[^1].ToolTipText.Contains(" mm"),"last template loads after scrolling");
+   Check(list.ClientRectangle.Contains(list.Items[^1].Bounds),"whole last card "+list.Items[^1].Bounds+" in "+list.ClientRectangle);
+   Snap(dialog,"library-gallery-200");
+   Press(list,Keys.Control|Keys.F);
+   search.Text="zlta";
+   VisitLibraryDialog(next,()=>Press(search,Keys.Enter),quick=>{
+    Check(Find<TextBox>(quick,"quickPrintQuantity").Enabled,"Enter opens quick fill without starting a print job");
+   },dialog);
+  });
+  var template=LabelSettings.Default();
+  var required=new TemplateInput{Name="Kód zákazníka",Required=true};
+  var optional=new TemplateInput{Name="Poznámka",DefaultValue="000123"};
+  template.Inputs.Add(required);template.Inputs.Add(optional);
+  template.QuickPrintFields.Add(0);
+  VisitLibraryDialog(next,()=>Call(next,"ShowQuickPrint",next,template),dialog=>{
+   var qty=Find<TextBox>(dialog,"quickPrintQuantity");
+   var first=Find<TextBox>(dialog,"quickPrintInput"+required.Id);
+   var extra=Find<TextBox>(dialog,"quickPrintInput"+optional.Id);
+   var more=Find<Button>(dialog,"quickPrintOptional");
+   var proceed=Find<Button>(dialog,"quickPrintContinue");
+   var viewport=Find<Panel>(dialog,"quickPrintFields");
+   var picture=Find<PictureBox>(dialog,"quickPrintPreview");
+   Check(!viewport.Contains(qty)&&first.Visible&&first.AccessibleName.Contains(Loc.T("Povinné"))&&!extra.Visible,
+    "only optional inputs collapse and count is always outside the scroller");
+   WaitForView(()=>Find<Label>(dialog,"quickPrintInputError"+required.Id).Visible,"inline required validation");
+   Check(!proceed.Enabled,"invalid data prevents printing");
+   first.Text="00042";
+   WaitForView(()=>proceed.Enabled&&picture.Image!=null,"required value enables preview");
+   Snap(dialog,"quick-fill");
+   foreach(var windowSize in new[]{new Size(1024,640),dialog.MinimumSize})
+   foreach(float size in new[]{10.5f,15.75f,21f}){
+    dialog.Size=windowSize;
+    Scale(dialog,size);Fits(dialog,qty);Fits(dialog,proceed);Fits(dialog,picture);
+    Fits(dialog,(Control)dialog.CancelButton);
+    Check(!viewport.HorizontalScroll.Visible&&picture.Width>150&&picture.Height>100,"usable preview at "+size);
+   }
+   more.Focus();Check(Press(more,Keys.Right)&&extra.Visible&&extra.Text=="000123","keyboard expands optional inputs without losing zeros");
+   extra.Text="000456";extra.Focus();Application.DoEvents();
+   Fits(dialog,qty);Fits(dialog,proceed);
+   more.Focus();Press(more,Keys.Left);Press(more,Keys.Right);
+   Check(extra.Text=="000456","optional values survive collapse");
+   qty.Text="0";Application.DoEvents();
+   Check(!proceed.Enabled,"invalid quantity blocks output");
+   var message=Find<Label>(dialog,"quickPrintQuantityError");
+   Fits(dialog,message);Fits(dialog,qty);Fits(dialog,proceed);
+   Check(TextRenderer.MeasureText(message.Text,message.Font).Width<=message.Width,"quantity error fits at 200 percent");
+   Check(!qty.Bounds.IntersectsWith(proceed.Bounds),"count and primary action stay separate");
+   Snap(dialog,"quick-fill-200");
+   qty.Text="23";WaitForView(()=>proceed.Enabled,"valid count restores output");
+   qty.Focus();
+   Check(dialog.SelectNextControl(qty,true,true,true,true)&&proceed.Focused,"Tab reaches the primary action from the count");
+   Check(first.Text=="00042","unchanged input including leading zeros");
+  });
+  next.Close();
+ }
+ static void LibraryOpenTime(){
+  string report=Path.Combine(dir,"library-open.csv");
+  File.WriteAllText(report,"Templates,Run,FirstPaintMs,FirstPreviewMs"+Environment.NewLine);
+  using var main=CreateEditor(Path.Combine(dir,"library-timing.xml"));
+  main.Show();
+  var store=Field<WorkspaceStore>(main,"workspace");
+  var sample=LabelSettings.Default();
+  int created=0;
+  foreach(int size in new[]{1,100,500}){
+   while(created<size){
+    string name="Etiketa "+(++created).ToString("000");
+    sample.Texts[0].Text=name;
+    Engine.Save(Path.Combine(store.TemplatesPath,name+".ean.xml"),sample);
+   }
+   for(int run=1;run<=(size==1?1:3);run++){
+    var watch=new System.Diagnostics.Stopwatch();
+    long painted=-1,ready=-1;
+    using var timer=new Timer{Interval=10};
+    timer.Tick+=delegate{
+     var window=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=main&&f.Visible);
+     if(window==null)return;
+     var list=window.Controls.Find("templateLibraryList",true).FirstOrDefault() as ListView;
+     if(list==null||watch.ElapsedMilliseconds>45000){window.Close();return;}
+     if(list.Items.Count!=size)return;
+     if(painted<0){
+      window.Refresh();
+      painted=watch.ElapsedMilliseconds;
+     }
+     if(list.Items[0].ImageIndex<0&&!list.Items[0].ToolTipText.Contains(" mm"))return;
+     window.Refresh();
+     ready=watch.ElapsedMilliseconds;
+     timer.Stop();
+     window.Close();
+    };
+    timer.Start();
+    watch.Start();
+    Call(main,"ShowLibrary");
+    timer.Stop();
+    Check(painted>=0&&ready>=painted,"library displays all "+size+" names and renders the first preview");
+    File.AppendAllText(report,$"{size},{run},{painted},{ready}"+Environment.NewLine);
+   }
+  }
+  main.Close();
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);LibraryOpenTime();LibraryWorkspace();CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }
