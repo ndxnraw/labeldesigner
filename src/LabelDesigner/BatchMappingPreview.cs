@@ -22,6 +22,8 @@ namespace EanEtikety {
    Button previousSample,nextSample,findColumn;
    int sampleOffset,searchRow=-1;
    SplitContainer mappingSplit;
+   double mappingRatio;
+   string sampleNumber="";
    BatchPreview samplePreview;
 
    Control BuildSamplePane(){
@@ -71,6 +73,8 @@ namespace EanEtikety {
     previousSample=Step("batchPreviousSample","Predchádzajúci záznam",-1);
     nextSample=Step("batchNextSample","Nasledujúci záznam",1);
     Line(sampleRow);Line(sampleStatus);
+    sampleRow.Dock=DockStyle.None;
+    sampleRow.Anchor=AnchorStyles.Left|AnchorStyles.Right;
     sampleRow.TextAlign=ContentAlignment.MiddleCenter;
     nav.Controls.Add(previousSample,0,0);
     nav.Controls.Add(sampleRow,1,0);
@@ -80,6 +84,11 @@ namespace EanEtikety {
     right.Controls.Add(samplePicture,0,1);
     right.Controls.Add(sampleStatus,0,2);
     mappingSplit=Divide(left,right);
+    mappingSplit.Panel2MinSize=256;
+    nav.SizeChanged+=delegate{FitSampleHeading();};
+    nextSample.SizeChanged+=delegate{FitSampleHeading();};
+    previousSample.SizeChanged+=delegate{FitSampleHeading();};
+    sampleRow.FontChanged+=delegate{FitSampleHeading();};
     samplePreview=new BatchPreview(samplePicture,message=>sampleStatus.Text=message);
     sampleDelay.Tick+=delegate{sampleDelay.Stop();RenderSample();};
     mappingSplit.VisibleChanged+=delegate{
@@ -153,14 +162,38 @@ namespace EanEtikety {
     }
    }
 
+   void FitSampleHeading(){
+    if(sampleRow.Parent==null)return;
+    string full=sampleNumber==""?"":Loc.T("Riadok")+" "+sampleNumber;
+    sampleRow.AccessibleName=full;
+    int width=sampleRow.Parent.ClientSize.Width-previousSample.Width-nextSample.Width-
+     previousSample.Margin.Horizontal-nextSample.Margin.Horizontal;
+    sampleRow.Text=TextRenderer.MeasureText(full,sampleRow.Font).Width+4<=width?full:sampleNumber;
+   }
+
+   void ShowMappingColumns(bool show){
+    if(show!=mappingSplit.Panel1Collapsed)return;
+    // WinForms loses the split proportion when it expands a collapsed panel.
+    int width=mappingSplit.Width-mappingSplit.SplitterWidth;
+    if(!show){
+     mappingRatio=mappingSplit.SplitterDistance/(double)Math.Max(1,width);
+     mappingSplit.Panel1Collapsed=true;
+    }else{
+     mappingSplit.Panel1Collapsed=false;
+     int max=width-mappingSplit.Panel2MinSize;
+     if(max>=mappingSplit.Panel1MinSize)
+      mappingSplit.SplitterDistance=Math.Clamp((int)Math.Round(width*mappingRatio),mappingSplit.Panel1MinSize,max);
+    }
+   }
+
    void ScheduleSample(){
     sampleDelay.Stop();
     samplePreview.RequestImage(null);
     findColumn.Visible=CurrentTable!=null;
-    mappingSplit.Panel1Collapsed=CurrentTable==null;
     sampleButton.Visible=templateRulesButton.Visible=CurrentTable!=null;
     CanSearch();
     if(!mappingSplit.Visible)return;
+    ShowMappingColumns(CurrentTable!=null);
     var table=displayedSample=CurrentTable?.PreviewRows(header.Checked,RoutingSelected||CatalogMapped);
     int start=header.Checked?1:0;
     int count=table==null?(CanPrepare()?Math.Min(BatchPresets.SampleLimit,(int)generated.Value):0):
@@ -169,13 +202,14 @@ namespace EanEtikety {
     previousSample.Enabled=sampleOffset>0;nextSample.Enabled=sampleOffset+1<count;
     mapping.Columns["sample"].Visible=table!=null&&count>0;
     sampleStatus.Text="";
-    sampleRow.Text="";
     if(count==0){
+     sampleNumber="";FitSampleHeading();
      sampleStatus.Text=Loc.T("Žiadne zodpovedajúce záznamy.");
      return;
     }
     int index=sampleOffset+start;
-    sampleRow.Text=Loc.T("Riadok")+" "+(table?.SourceRow(index)??sampleOffset+1);
+    sampleNumber=(table?.SourceRow(index)??sampleOffset+1).ToString();
+    FitSampleHeading();
     if(table==null){StartSample();return;}
     var model=batchLayoutTemplate;
     int languageRow=targets.IndexOf(LabelLanguages.BatchTarget);

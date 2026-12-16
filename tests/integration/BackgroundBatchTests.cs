@@ -578,6 +578,12 @@ class BackgroundBatchTests {
       foreach(Control bar in grid.Controls)if(bar is HScrollBar)Check(!bar.Visible,"no horizontal scroll "+name);
       var picture=page==1?Find<PictureBox>("batchMappingPreview"):Field<PictureBox>(c,"view");
       Fits(picture);Check(picture.Height>=85&&picture.Width>=125,"preview fits "+name+" "+picture.Size);
+      if(page==1){
+       var heading=Find<Label>("batchSampleRow");Fits(heading);
+       Check(picture.Width>=window.ClientSize.Width/3&&(size.Width<1024||heading.Text==Loc.T("Riadok")+" 2")&&
+        TextRenderer.MeasureText(heading.Text,heading.Font).Width<=heading.Width,
+        "readable sample number at "+font+" in "+heading.Size+", preview "+picture.Size);
+      }
      }
     }
     using var image=new Bitmap(window.Width,window.Height);
@@ -665,6 +671,10 @@ class BackgroundBatchTests {
   while(picture.Image==null&&wait.ElapsedMilliseconds<8000){Application.DoEvents();Thread.Sleep(10);}
   Check(picture.Image!=null&&!Find<Button>("batchNextSample").Enabled&&Find<Label>("batchSampleRow").Text.Contains("5")&&
    Field<NumericUpDown>(c,"generated").Value==10000,"five generated previews leave the full quantity intact");
+  steps.SelectedIndex=0;
+  Call(drop,"OnDragDrop",Drop(csv));
+  steps.SelectedIndex=1;Application.DoEvents();
+  Check(map.Visible&&picture.Width>=window.ClientSize.Width/3,"switching back from generated records restores preview width");
   window.Close();Call(owner,"Apply",LabelSettings.Default());owner.Close();
  }
  static void MeasureBatch(){
