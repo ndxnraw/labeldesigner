@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace EanEtikety {
  public partial class MainForm {
   sealed partial class BatchWindow {
-   Button compareButton;
+   ToolStripMenuItem compareButton;
    DataTableSource comparisonTable;
 
    void CompareBatch() {

@@ -435,6 +435,20 @@ Riadok	Row	Řádek	Sor
 Zahrnúť	Include	Zahrnout	Bevonás
 Neprepojené	Not mapped	Nepropojeno	Nincs hozzárendelés
 Import CSV / XLSX	Import CSV / XLSX	Import CSV / XLSX	CSV / XLSX importálása
+Presuňte sem CSV / XLSX alebo kliknite…	Drop CSV / XLSX here or click…	Přetáhněte sem CSV / XLSX nebo klikněte…	Húzza ide a CSV / XLSX fájlt vagy kattintson…
+Ukážka	Sample	Ukázka	Minta
+ks	pcs	ks	db
+Pozor	Caution	Pozor	Vigyázat
+Vybrané	Selected	Vybrané	Kijelöltek
+Vyhľadať stĺpec	Find column	Vyhledat sloupec	Oszlop keresése
+Ďalšie možnosti	More options	Další možnosti	További lehetőségek
+Predchádzajúci záznam	Previous record	Předchozí záznam	Előző rekord
+Nasledujúci záznam	Next record	Další záznam	Következő rekord
+Vybrať alebo zrušiť výber zobrazených riadkov	Select or deselect visible rows	Vybrat nebo zrušit výběr zobrazených řádků	Látható sorok kijelölése vagy kijelölésük törlése
+Vrátiť sa	Back	Zpět	Vissza
+Prispôsobiť šírku náhľadu	Adjust preview width	Upravit šířku náhledu	Előnézet szélességének módosítása
+Žiadne zodpovedajúce záznamy.	No matching records.	Žádné odpovídající záznamy.	Nincs egyező rekord.
+Žiadny zodpovedajúci stĺpec.	No matching column.	Žádný odpovídající sloupec.	Nincs egyező oszlop.
 Pripraviť dávku	Prepare batch	Připravit dávku	Köteg előkészítése
 Vybrať všetko	Select all	Vybrat vše	Összes kijelölése
 Zrušiť výber	Clear selection	Zrušit výběr	Kijelölés törlése

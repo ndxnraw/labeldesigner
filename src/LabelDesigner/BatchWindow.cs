@@ -10,13 +10,13 @@ namespace EanEtikety {
    readonly MainForm owner;readonly Form window;BatchSetup setup;
    readonly ModernComboBox sheet=new ModernComboBox(),separator=new ModernComboBox(),encoding=new ModernComboBox();
    readonly CheckBox header=new CheckBox();readonly NumericUpDown generated=new ClickWheelNumericUpDown();
-   readonly DataGridView mapping=new DataGridView(),records=new DataGridView();readonly PictureBox view=new PictureBox();
+   readonly BatchGrid mapping=new(),records=new();readonly PictureBox view=new PictureBox();
    readonly Label selectionInfo=new Label(),previewCaption=new Label();
-   Button exportSelected,printSelected,issuesButton;readonly Label preparedInfo=new Label();readonly BatchPreview preview;
+   Button exportSelected,printSelected;ToolStripMenuItem issuesButton;readonly Label preparedInfo=new Label();readonly BatchPreview preview;
    readonly List<DataTableSource> tables=new List<DataTableSource>();readonly List<string> targets=new List<string>();
    List<BatchRecord> batch=new List<BatchRecord>();readonly List<bool> included=new List<bool>();
    string csvPath,tableSourcePath;char loadedSeparator;int loadedCodePage;bool updating,csvLineNumbers;
-   bool catalogAvailable;
+   bool catalogAvailable,reviewEmpty;
    LabelSettings reviewFormat;
    PrinterProfile reviewProfile;
    bool reviewVariantMedia;
@@ -37,43 +37,27 @@ namespace EanEtikety {
     records.Columns.Add(new DataGridViewCheckBoxColumn{Name="include",HeaderText=Loc.T("Zahrnúť")});records.Columns.Add("row",Loc.T("Riadok"));records.Columns.Add("count",Loc.T("Počet etikiet"));records.Columns.Add("error",Loc.T("Chyba"));
     records.Columns.Add("template",Loc.T("Šablóna"));records.Columns["template"].DisplayIndex=2;
     foreach(DataGridViewColumn column in records.Columns){column.ReadOnly=column.Index!=0;column.SortMode=DataGridViewColumnSortMode.NotSortable;}
-    records.CellValueNeeded+=delegate(object sender,DataGridViewCellValueEventArgs e){
-     if(e.RowIndex<0||e.RowIndex>=batch.Count)return;
-     var record=batch[e.RowIndex];
-     e.Value=e.ColumnIndex switch{
-      0=>included[e.RowIndex],1=>record.Row,2=>record.Count,
-      3=>record.Error??(record.Issues.Count>0?Loc.T("Upozornenie"):Loc.T("Pripravené")),4=>record.Template?.Name,_=>null
-     };
-    };
-    records.CellValuePushed+=delegate(object sender,DataGridViewCellValueEventArgs e){if(e.ColumnIndex==0&&e.RowIndex>=0&&e.RowIndex<included.Count){included[e.RowIndex]=Convert.ToBoolean(e.Value);UpdateSelectionSummary();}};
-    records.CurrentCellDirtyStateChanged+=delegate{if(records.IsCurrentCellDirty)records.CommitEdit(DataGridViewDataErrorContexts.Commit);};
-    var previewPane=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};
-    previewPane.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-    previewPane.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-    previewCaption.AutoSize=true;previewCaption.UseMnemonic=false;
-    previewPane.SizeChanged+=delegate{previewCaption.MaximumSize=new Size(Math.Max(1,previewPane.ClientSize.Width-12),0);};
-    previewPane.Controls.Add(previewCaption,0,0);
-    view.Dock=DockStyle.Fill;view.SizeMode=PictureBoxSizeMode.Zoom;view.BackColor=Color.White;
-    view.AccessibleName=Loc.T("Náhľad etikety");previewPane.Controls.Add(view,0,1);
-    records.CurrentCellChanged+=delegate{ShowRecordPreview();};
-    BuildBatchSteps(previewPane);
+    BuildBatchSteps();
     sheet.SelectedIndexChanged+=delegate{if(!updating)Map();};header.CheckedChanged+=delegate{if(!updating)Map();};
     mapping.CurrentCellDirtyStateChanged+=delegate{if(!updating&&mapping.IsCurrentCellDirty)mapping.CommitEdit(DataGridViewDataErrorContexts.Commit);};
     mapping.CellValueChanged+=delegate(object sender,DataGridViewCellEventArgs args){
      if(!updating&&args.RowIndex>=0&&args.ColumnIndex==1){positionsConfirmed=false;Clear();UpdateMappingState();}
     };
     generated.ValueChanged+=delegate{if(!updating)Clear();};separator.SelectedIndexChanged+=Reload;encoding.SelectedIndexChanged+=Reload;
-    owner.ApplyColors(window);StyleBatchPrimaryActions();Map();preview=new BatchPreview(view,message=>preparedInfo.Text=message);
+    owner.ApplyColors(window);view.BackColor=samplePicture.BackColor=Color.White;StyleBatchPrimaryActions();Map();preview=new BatchPreview(view,message=>preparedInfo.Text=message);
     ShowRecordPreview();
    }
    char Separator{get{return separator.SelectedIndex==2?'\t':separator.Text[0];}}int CodePage{get{return encoding.SelectedIndex==0?65001:1250;}}
    void Clear(){
-    records.RowCount=0;batch=new List<BatchRecord>();comparisonTable=null;included.Clear();
+    if(reviewEmpty)return;
+    reviewEmpty=true;
+    batch=new List<BatchRecord>();comparisonTable=null;included.Clear();
     routedReview=false;reviewProfiles=null;reviewFormat=null;reviewProfile=null;reviewVariantMedia=false;
-    records.Columns["template"].Visible=false;preparedInfo.Text="";ShowRecordPreview();UpdateSelectionSummary();
+    records.Columns["template"].Visible=false;preparedInfo.Text="";UpdateSelectionSummary();
    }
    readonly HashSet<string> derivedTargets=new();
    void Map(){
+    FinishSearch(false);sampleOffset=0;
     Clear();positionsConfirmed=false;updating=true;try{
      mapping.Rows.Clear();targets.Clear();derivedTargets.Clear();var table=CurrentTable;
      var preset=ActivePreset;header.Enabled=preset==null;generated.Enabled=tables.Count==0&&preset==null;
@@ -90,6 +74,7 @@ namespace EanEtikety {
      };
      Action<string,string> bind=(key,name)=>{var saved=setup.Bindings.Find(b=>b.Target==key);add(key,name,saved==null?-1:saved.Column);};
      var model=owner.Read();
+     batchLayoutTemplate=model;
      catalogAvailable=model.Catalog!=null||model.CatalogLink!=null;
      if(table!=null){
       bind(BatchTemplateRule.Target,Loc.T("Stĺpec výberu šablóny"));
@@ -122,12 +107,16 @@ namespace EanEtikety {
     try{
      bool csv=Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase);List<DataTableSource> candidate;
      if(!ReadSource(path,split,codePage,csv,out candidate))return false;
+     if(csv&&csvPath==null)showCsvOptions=true;
      csvPath=csv?path:null;tableSourcePath=path;loadedSeparator=split;loadedCodePage=codePage;
      InstallTables(candidate);return true;
     }catch(Exception ex){owner.Error(ex);return false;}
    }
    void Reload(object sender,EventArgs args){if(updating||csvPath==null)return;if(!LoadFile(csvPath,Separator,CodePage)){updating=true;try{separator.SelectedIndex=loadedSeparator=='\t'?2:loadedSeparator==','?1:0;encoding.SelectedIndex=loadedCodePage==1250?1:0;}finally{updating=false;}}}
-   void Prepare(){try{
+   void Prepare(){
+    sampleDelay.Stop();
+    samplePreview.RequestImage(null);
+    try{
     var candidate=ReadMapping();var table=CurrentTable;
     if(!CanPrepare())return;
     if(table!=null&&!candidate.Header&&!positionsConfirmed&&!ReviewSample(table,true))return;
@@ -159,12 +148,12 @@ namespace EanEtikety {
      format=review.Format;
      profile=review.Profile;
     }
-    owner.ChangeDocument(s=>s.Batch=candidate);setup=candidate;Clear();batch=prepared;comparisonTable=table;
+    owner.ChangeDocument(s=>s.Batch=candidate);setup=candidate;Clear();reviewEmpty=false;batch=prepared;comparisonTable=table;
     reviewFormat=format;reviewProfile=profile;reviewVariantMedia=variantMedia;
     routedReview=routed;reviewProfiles=profiles;records.Columns["template"].Visible=routed;
-    csvLineNumbers=table!=null&&table.HasCsvLineNumbers;records.Columns["row"].HeaderText=SourceRowHeading;
+    csvLineNumbers=table!=null&&table.HasCsvLineNumbers;
+    records.Columns["row"].ToolTipText=SourceRowHeading;
     foreach(var item in batch)included.Add(true);
-    records.RowCount=batch.Count;
     UpdateSelectionSummary();
     preparedInfo.Text=Loc.T("Údaje pripravené")+": "+instant.ToString("g");
     if(routed)preparedInfo.Text+=Environment.NewLine+Loc.T(MixedComparisonExplanation);
@@ -173,15 +162,16 @@ namespace EanEtikety {
       (variant?.ToString()??Loc.T("Základné rozloženie"))+"   "+Loc.T("Profil média")+" · "+
       (profile==null?Loc.T("Rozmery dokumentu"):profile.Printer+" · "+profile.DisplayName);
      var mediaWarning=MissingLayoutVariantProfile(variant,profile);
-     if(mediaWarning!=null)preparedInfo.Text+=Environment.NewLine+mediaWarning;
+     if(mediaWarning!=null)preparedInfo.Text=mediaWarning+Environment.NewLine+preparedInfo.Text;
     }
-    if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];ShowRecordPreview();records.Focus();}
-   }catch(Exception ex){owner.Error(ex);}}
+    if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];records.Focus();}
+    }catch(Exception ex){owner.Error(ex);}
+    finally{if(mappingSplit.Visible)ScheduleSample();}
+   }
    void SelectAll(bool selected){SetIncluded(record=>selected);}
    void SetIncluded(Predicate<BatchRecord> selected){
     records.EndEdit();
     for(int i=0;i<included.Count;i++)included[i]=selected(batch[i]);
-    records.Invalidate();
     UpdateSelectionSummary();
    }
    List<BatchRecord> SelectedRecords(){records.EndEdit();var selected=new List<BatchRecord>();for(int i=0;i<batch.Count;i++)if(included[i])selected.Add(batch[i]);return selected;}
@@ -197,17 +187,26 @@ namespace EanEtikety {
     int index=batch.FindIndex(record=>record.Row==sourceRow);
     if(index<0)return;
     batchSteps.SelectedIndex=ReviewStep;
-    records.CurrentCell=records.Rows[index].Cells["row"];
+    if(!visibleRows.Contains(index))FilterRows(RecordFilter.All);
+    records.CurrentCell=records.Rows[visibleRows.IndexOf(index)].Cells["row"];
     records.Focus();
    }
    void ShowRecordPreview(){
     if(preview==null)return;
-    int index=records.CurrentCell==null?-1:records.CurrentCell.RowIndex;
+    int index=ActiveRecord;
     var record=index>=0&&index<batch.Count?batch[index]:null;
     string item=record?.Template==null?"":" · "+record.Template.Name;
     if(record?.CatalogCode!=null)item+=" · "+SampleText(record.CatalogCode);
-    previewCaption.Text=record==null?Loc.T("Pripravte dávku, aby sa zobrazil náhľad."):SourceRowHeading+" "+record.Row+item+(record.Error==null?"":
-     Environment.NewLine+Loc.T(record.PreviewLabel==null?"Náhľad tohto riadka nie je dostupný.":"Náhľad použiteľných prvkov. Záznam má chyby."));
+    previewCaption.Text=record==null?Loc.T(batch.Count==0?"Pripravte dávku, aby sa zobrazil náhľad.":"Žiadne zodpovedajúce záznamy."):
+     SourceRowHeading+" "+record.Row+item;
+    string issue=record==null?"":string.Join(" • ",record.Issues.ConvertAll(i=>
+     (i.Column<0?"":Loc.T("Stĺpec")+" "+(i.Column+1)+" · ")+i.Message));
+    if(record?.Error!=null&&issue.Length==0)issue=record.Error;
+    detail.Text=issue;
+    detail.Visible=issue.Length>0;
+    if(record?.Error!=null)batchTips.SetToolTip(previewCaption,Loc.T(record.PreviewLabel==null?
+     "Náhľad tohto riadka nie je dostupný.":"Náhľad použiteľných prvkov. Záznam má chyby."));
+    else batchTips.SetToolTip(previewCaption,previewCaption.Text);
     preview.Request(record==null?null:record.PreviewLabel);
    }
    void ShowIssues(){
@@ -260,7 +259,6 @@ namespace EanEtikety {
     }
     NavigateRecord(targetRow);
    }
-   void UpdateSelectionSummary(){int selected=0,errors=0;long labels=0;for(int i=0;i<batch.Count;i++)if(included[i]){selected++;labels+=batch[i].Count;if(batch[i].Error!=null)errors++;}selectionInfo.Text=Loc.T("Vybrané záznamy")+": "+selected+"  •  "+Loc.T("Etikety spolu")+": "+labels+"  •  "+Loc.T("Chyby")+": "+errors;exportSelected.Enabled=printSelected.Enabled=selected>0&&errors==0;issuesButton.Enabled=batch.Exists(record=>record.Issues.Count>0);compareButton.Enabled=comparisonTable!=null&&!routedReview;}
    void Export(){
     try{
      if(routedReview){ShowMediaJobs(false);return;}
@@ -280,7 +278,10 @@ namespace EanEtikety {
     }catch(Exception ex){owner.Error(ex);}
    }
    public void Show(){window.ShowDialog(owner);}
-   public void Dispose(){preview.Dispose();window.Dispose();}
+   public void Dispose(){
+    sampleDelay.Dispose();samplePreview.Dispose();preview.Dispose();
+    reviewMenu.Dispose();batchTips.Dispose();window.Dispose();
+   }
   }
  }
 }

@@ -23,6 +23,33 @@ and missing headers, preserve quantity and uniqueness mappings, round-trip
 saved presets and verify that deleting an element remaps surviving bindings.
 The batch dialog test saves multiple presets, checks actual sample values and
 verifies positional confirmation, cancellation and invalidation.
+`BackgroundBatchTests` also exercises file drop, keyboard column search,
+inline examples with leading zeros, physical CSV lines, preview resizing,
+error, warning and selection filters and the scope of the header checkbox.
+It captures the three steps at 1024 × 640 and the minimum 760 × 540 and checks
+layouts with fonts scaled to 100%, 150% and 200%. `BatchImportTests` checks
+the routed preview on an XLSX sheet with gaps before the first record.
+
+To measure the batch UI separately, run the following in PowerShell.
+
+```powershell
+try {
+    $env:LABELDESIGNER_BATCH_TIMING = '1'
+    .\scripts\test-sdk.ps1 -Suites BackgroundBatchTests
+} finally {
+    Remove-Item Env:LABELDESIGNER_BATCH_TIMING -ErrorAction SilentlyContinue
+}
+```
+
+In this mode only the timing scenario runs. Read `BackgroundBatchTests/batch-timing.csv`
+in the latest results directory. A ten-row warm-up precedes three runs per size
+(100, 1,000 and 10,000 rows). Compare medians on the same machine. ImportMs includes
+opening the generated CSV, mapping the code and text columns and refreshing the
+mapping view. PrepareMs ends with the first refresh of the review grid and does
+not wait for the background image. Toggle1000Ms measures 1,000 programmatic
+checkbox changes with a final refresh. These are elapsed times, with no fixed
+pass threshold for different hosts.
+
 Batch comparison tests cover reordered headers and records, exact identifiers,
 missing and duplicate keys, sparse sheets, conflicting columns, numeric
 quantities and cancellation. `BackgroundBatchTests` compares a prepared CSV

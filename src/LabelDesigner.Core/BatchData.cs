@@ -33,6 +33,22 @@ public class DataTableSource {
   return kinds!=null&&column>=0&&column<kinds.Length?kinds[column]:TextInputKind.Text;
  }
  public int SourceRow(int index) { return index<ReferenceRows.Count?ReferenceRows[index]:index<CsvLines.Count?CsvLines[index]:index+1; }
+ // Retain original positions and Excel value types for the small mapping preview.
+ // Imported rows are immutable for the lifetime of a batch window.
+ public DataTableSource PreviewRows(bool header,bool skipBlank){
+  var sample=new DataTableSource{Name=Name};
+  int start=header?1:0;
+  for(int i=0;i<Rows.Count&&sample.Rows.Count<BatchPresets.SampleLimit+start;i++){
+   if(i>=start&&skipBlank&&BatchData.IsBlankRow(Rows[i]))continue;
+   int index=sample.Rows.Count;
+   sample.Rows.Add(Rows[i]);
+   if(HasCsvLineNumbers)sample.CsvLines.Add(SourceRow(i));
+   else sample.ReferenceRows.Add(SourceRow(i));
+   if(WorksheetInputs.TryGetValue(i,out var kinds))sample.WorksheetInputs.Add(index,kinds);
+   if(worksheetErrors.TryGetValue(i,out var errors))sample.SetErrors(index,errors);
+  }
+  return sample;
+ }
 }
 public class ColumnBinding {
  public string Target,HeaderName;public int Column=-1;

@@ -132,12 +132,13 @@ namespace EanEtikety {
      blocked?Loc.T("Pred prípravou skontrolujte mapovanie stĺpcov."):
      CurrentTable!=null&&!header.Checked&&!positionsConfirmed?Loc.T("Skontrolujte poradie stĺpcov v náhľade."):
      "";
-    mappingInfo.Text=selection.Length>0&&issue.Length>0?selection+Environment.NewLine+issue:selection+issue;
+    mappingInfo.Text=selection.Length>0&&issue.Length>0?selection+" · "+issue:selection+issue;
     prepareButton.Enabled=!blocked;
     sampleButton.Enabled=!blocked&&CurrentTable!=null;
     referenceButton.Enabled=preset!=null&&preset.TemplateRules.Count==0&&!RoutingSelected;
     templateRulesButton.Enabled=CurrentTable!=null;
     RefreshSourceStep();
+    ScheduleSample();
    }
 
    void ActivatePreset(BatchPreset preset) {
@@ -229,6 +230,7 @@ namespace EanEtikety {
    }
 
    bool ReviewSample(DataTableSource table,bool confirmPositions) {
+    table=table.PreviewRows(header.Checked,RoutingSelected||CatalogMapped);
     var columns=new List<int>();
     var titles=new List<string>();
     var formats=new List<LabelDataFormat>();

@@ -318,7 +318,7 @@ class BackgroundBatchTests {
   Call(controller,"Prepare");
   var previous=Convert.ToBase64String(read().PackedRows);
   VisitDialog("Rozdiely medzi dávkami",()=>VisitDialog(managerTitle,
-   ()=>Button(batchWindow,Loc.T("Porovnať dávku…")).PerformClick(),
+   ()=>Field<ToolStripMenuItem>(controller,"compareButton").PerformClick(),
    manager=>Button(manager,Loc.T("Porovnať s uloženou referenciou")).PerformClick()),dialog=>{
     var rows=(DataGridView)dialog.Controls.Find("batchComparisonRows",true)[0];
     rows.CurrentCell=rows.Rows[0].Cells["id"];
@@ -342,7 +342,7 @@ class BackgroundBatchTests {
  static void ComparisonUi(object controller,Form batchWindow){
   var current=Path.Combine(dir,"current-comparison.csv");
   File.WriteAllText(current,"SKU;Code;Name;Qty\n01;590123412345;\"First\nlabel\";1\n02;590123412345;New;2");
-  var compare=Button(batchWindow,Loc.T("Porovnať dávku…"));
+  var compare=Field<ToolStripMenuItem>(controller,"compareButton");
   Check((bool)Call(controller,"LoadFile",current,';',65001)&&!compare.Enabled,"comparison requires prepared imported rows");
   var map=Field<DataGridView>(controller,"mapping");
   var columns=(DataGridViewComboBoxColumn)map.Columns["column"];
@@ -500,7 +500,7 @@ class BackgroundBatchTests {
   var grid=Field<DataGridView>(controller,"records");
   Check(steps.SelectedIndex==2&&grid.Visible&&!mapping.Visible,"prepared batch opens review and hides mapping");
   var print=Field<Button>(controller,"printSelected");
-  var open=Button(batchWindow,Loc.T("Problémy vstupných dát…"));
+  var open=Field<ToolStripMenuItem>(controller,"issuesButton");
   Check(open!=null&&open.Enabled&&!print.Enabled,"imported error enables review and blocks printing");
   Exception dialogFailure=null;bool visited=false;
   using(var timer=new System.Windows.Forms.Timer{Interval=40}){
@@ -527,5 +527,185 @@ class BackgroundBatchTests {
   grid.Rows[1].Cells[0].Value=false;grid.EndEdit();
   Check(print.Enabled,"excluding just the erroneous row enables the other labels");
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Control.CheckForIllegalCrossThreadCalls=true;Core();Logs();Dialogs();BatchUi();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" cancellation, atomic output, CSV/XLSX, batch snapshots, progress, UI heartbeat, close/commit races, virtual grid and private bounded diagnostics checks. No physical printing.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ static void BatchWorkspace(){
+  using var owner=new MainForm(Path.Combine(dir,"workspace.xml")){StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};
+  owner.Show();
+  var template=LabelSettings.Default();
+  var input=new TemplateInput{Name="LOT",Required=true};
+  template.Inputs.Add(input);
+  Call(owner,"Apply",template);
+  using var c=(IDisposable)Activator.CreateInstance(typeof(MainForm).GetNestedType("BatchWindow",BindingFlags.NonPublic),owner);
+  var window=Field<Form>(c,"window");
+  window.StartPosition=FormStartPosition.Manual;window.Location=new Point(-20000,-20000);
+  window.Show(owner);
+  T Find<T>(string name) where T:Control=>(T)window.Controls.Find(name,true)[0];
+  var steps=Field<ModernTabs>(c,"batchSteps");
+  var map=Field<DataGridView>(c,"mapping");
+  var records=Field<DataGridView>(c,"records");
+  void Fits(Control control){
+   Check(control.Visible&&control.Parent.ClientRectangle.Contains(control.Bounds)&&
+    window.ClientRectangle.Contains(window.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))),
+    control.Name+" visible "+control.Bounds+" in "+control.Parent.ClientRectangle);
+  }
+  void Scale(Control root,float size){
+   root.Font=UiFonts.Get(size);
+   if(root is DataGridView)return;
+   foreach(Control child in root.Controls)Scale(child,size);
+  }
+  void View(int page,string name){
+   steps.SelectedIndex=page;Application.DoEvents();
+   foreach(var size in new[]{new Size(1024,640),window.MinimumSize}){
+    window.Size=size;
+    foreach(float font in new[]{10.5f,15.75f,21f}){
+     Scale(window,font);window.PerformLayout();Application.DoEvents();
+     var button=Field<Button>(c,page==0?"sourceContinue":page==1?"prepareButton":"printSelected");
+     Fits(button);
+     foreach(Control other in button.Parent.Controls)if(other.Visible)Fits(other);
+     if(page==0){
+      Fits(Find<Button>("batchDrop"));Fits(Field<ComboBox>(c,"encoding"));
+      foreach(Control action in Field<Button>(c,"useGenerated").Parent.Controls)if(action.Visible)Fits(action);
+     }
+     if(page==2){
+      var summary=Find<Label>("batchSummary");Fits(summary);
+      Check(summary.Width>=window.ClientSize.Width-70&&summary.Text.Contains("6")&&
+       TextRenderer.MeasureText(summary.Text,summary.Font).Width<=summary.Width,
+       "full summary "+summary.Text+" "+summary.Bounds+" in "+summary.Parent.ClientRectangle);
+     }
+     if(page!=0){
+      var grid=page==1?map:records;
+      Fits(grid);
+      Check(grid.DisplayedRowCount(false)>0,"whole row at "+font+" in "+name+" "+grid.Size);
+      foreach(Control bar in grid.Controls)if(bar is HScrollBar)Check(!bar.Visible,"no horizontal scroll "+name);
+      var picture=page==1?Find<PictureBox>("batchMappingPreview"):Field<PictureBox>(c,"view");
+      Fits(picture);Check(picture.Height>=85&&picture.Width>=125,"preview fits "+name+" "+picture.Size);
+     }
+    }
+    using var image=new Bitmap(window.Width,window.Height);
+    window.DrawToBitmap(image,new Rectangle(Point.Empty,window.Size));
+    image.Save(Path.Combine(dir,"batch-"+name+"-"+size.Width+".png"));
+   }
+   Scale(window,10.5f);window.Size=new Size(1024,640);Application.DoEvents();
+  }
+  string csv=Path.Combine(dir,"mapped.csv");
+  File.WriteAllText(csv,"Code;Názov;Id;Lot;Qty\r\n590123412345;\"First\r\nline\";1;0007;2\r\nbad;Wrong;2;0008;3\r\n590123412345;Last;1;0009;4");
+  var drop=Find<Button>("batchDrop");
+  DragEventArgs Drop(string file){
+   var data=new DataObject(DataFormats.FileDrop,new[]{file});
+   var drag=new DragEventArgs(data,0,0,0,DragDropEffects.Copy,DragDropEffects.None);
+   Call(drop,"OnDragEnter",drag);
+   return drag;
+  }
+  Check(Drop("unsupported.txt").Effect==DragDropEffects.None,"reject unsupported drops");
+  var drag=Drop(csv);
+  Check(drag.Effect==DragDropEffects.Copy,"accept CSV");
+  Call(drop,"OnDragDrop",drag);
+  Check(Field<string>(c,"csvPath")==csv,"drop imports source");
+  View(0,"source");
+  Call(c,"ContinueFromSource");
+  var targets=Field<List<string>>(c,"targets");
+  DataGridViewRow Target(string target)=>map.Rows[targets.IndexOf(target)];
+  void Map(string target,int col)=>Target(target).Cells["column"].Value=((DataGridViewComboBoxColumn)map.Columns[1]).Items[col+1];
+  string lot=TemplateInput.Target(input.Id);
+  Check(Target(lot).Cells["sample"].Value.ToString().Contains(Loc.T("Povinné")),"missing required input is marked");
+  Map("code",0);Map("unique",2);Map(lot,3);Map("quantity",4);
+  map.CurrentCell=Target("text:0").Cells[1];
+  Check((bool)Call(map,"ProcessCmdKey",new Message(),Keys.Control|Keys.F),"Ctrl+F opens column finder");
+  var search=Find<TextBox>("batchColumnSearch");
+  search.Text="nazov";
+  Check((bool)Call(c,"MappingKey",Keys.Enter)&&Convert.ToString(Target("text:0").Cells[1].Value).Contains("Názov"),"Enter maps accent-insensitive result");
+  Find<Button>("batchFindColumn").PerformClick();
+  search.Text="unmatched";
+  Check((bool)Call(search,"ProcessCmdKey",new Message(),Keys.Escape)&&map.Visible&&
+   Convert.ToString(Target("text:0").Cells[1].Value).Contains("Názov"),"Escape preserves mapping");
+  Check(Convert.ToString(Target(lot).Cells["sample"].Value)=="0007","inline sample keeps zeros");
+  Find<Button>("batchNextSample").PerformClick();
+  Check(Convert.ToString(Target(lot).Cells["sample"].Value)=="0008"&&Find<Label>("batchSampleRow").Text.Contains("4"),"multiline CSV source line");
+  Find<Button>("batchPreviousSample").PerformClick();
+  var picture=Find<PictureBox>("batchMappingPreview");
+  var wait=Stopwatch.StartNew();
+  while(picture.Image==null&&wait.ElapsedMilliseconds<8000){Application.DoEvents();Thread.Sleep(10);}
+  Check(picture.Image!=null,"live mapping preview");
+  View(1,"mapping");
+  Call(c,"Prepare");
+  Check(records.RowCount==3,"all rows prepared");
+  var print=Field<Button>(c,"printSelected");
+  Find<Button>("batchFilter1").PerformClick();
+  Check(records.RowCount==1&&Convert.ToInt32(records.Rows[0].Cells["row"].Value)==4&&
+   Find<Label>("batchDetail").Text.Length>0,"inline issue for original source line");
+  Check((bool)Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.A),"keyboard toggles visible rows only");
+  Check(print.Enabled&&Field<Label>(c,"selectionInfo").Text.Contains("6"),"hidden selections counted after excluding bad row");
+  Check((bool)Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.D3)&&records.RowCount==2,"two duplicate warnings");
+  var selected=(List<BatchRecord>)Call(c,"SelectedRecords");
+  Check(selected.Count==2&&selected[0].Row==2&&selected[1].Row==5,"output follows source order");
+  Call(c,"NavigateRecord",4);
+  Check(records.RowCount==3&&records.CurrentCell.RowIndex==1,"issue navigation reveals filtered source row");
+  var split=Field<SplitContainer>(c,"reviewSplit");
+  int position=split.SplitterDistance;
+  Check((bool)Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.Left)&&split.SplitterDistance<position,"keyboard can enlarge review preview");
+  Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.Right);
+  View(2,"review");
+  Find<Button>("batchFilter3").PerformClick();
+  records.Rows[0].Cells["include"].Value=false;records.EndEdit();Application.DoEvents();
+  Check(records.RowCount==1&&Convert.ToInt32(records.Rows[0].Cells["row"].Value)==5,"selected filter follows checkbox edits");
+  Call(c,"ReviewKey",Keys.Control|Keys.A);Application.DoEvents();
+  Check(!print.Enabled&&records.RowCount==0,"empty selection blocks output");
+  Call(owner,"Apply",LabelSettings.Default());
+  steps.SelectedIndex=0;
+  Call(c,"UseGeneratedSource");
+  Field<NumericUpDown>(c,"generated").Value=10000;
+  steps.SelectedIndex=1;
+  Check(!map.Visible&&!Find<Button>("batchFindColumn").Visible,"no column controls for generated labels");
+  for(int i=1;i<5;i++)Find<Button>("batchNextSample").PerformClick();
+  wait.Restart();
+  while(picture.Image==null&&wait.ElapsedMilliseconds<8000){Application.DoEvents();Thread.Sleep(10);}
+  Check(picture.Image!=null&&!Find<Button>("batchNextSample").Enabled&&Find<Label>("batchSampleRow").Text.Contains("5")&&
+   Field<NumericUpDown>(c,"generated").Value==10000,"five generated previews leave the full quantity intact");
+  window.Close();Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
+ static void MeasureBatch(){
+  string report=Path.Combine(dir,"batch-timing.csv");
+  File.WriteAllText(report,"Records,Run,ImportMs,PrepareMs,Toggle1000Ms"+Environment.NewLine);
+  using var owner=new MainForm(Path.Combine(dir,"timing.xml")){StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};
+  owner.Show();
+  Call(owner,"Apply",LabelSettings.Default());
+  using var controller=(IDisposable)Activator.CreateInstance(typeof(MainForm).GetNestedType("BatchWindow",BindingFlags.NonPublic),owner);
+  var window=Field<Form>(controller,"window");
+  window.StartPosition=FormStartPosition.Manual;window.Location=new Point(-20000,-20000);
+  window.Show(owner);window.Size=new Size(1024,640);
+  var steps=Field<ModernTabs>(controller,"batchSteps");
+  var mapping=Field<DataGridView>(controller,"mapping");
+  var grid=Field<DataGridView>(controller,"records");
+  foreach(int size in new[]{10,100,1000,10000}){
+   string path=Path.Combine(dir,"sample-"+size+".csv");
+   using(var output=new StreamWriter(path)){
+    output.WriteLine("Code;Title");
+    for(int i=1;i<=size;i++)output.WriteLine("8580000000016;"+i.ToString("00000"));
+   }
+   for(int run=1;run<=(size==10?1:3);run++){
+    steps.SelectedIndex=0;
+    var watch=Stopwatch.StartNew();
+    Check((bool)Call(controller,"LoadFile",path,';',65001),"benchmark import");
+    steps.SelectedIndex=1;
+    var targets=Field<List<string>>(controller,"targets");
+    var choices=(DataGridViewComboBoxColumn)mapping.Columns[1];
+    mapping.Rows[targets.IndexOf("code")].Cells[1].Value=choices.Items[1];
+    mapping.Rows[targets.IndexOf("text:0")].Cells[1].Value=choices.Items[2];
+    window.Refresh();
+    long import=watch.ElapsedMilliseconds;
+    watch.Restart();
+    Call(controller,"Prepare");
+    window.Refresh();
+    long prepare=watch.ElapsedMilliseconds;
+    Check(grid.RowCount==size&&Field<List<BatchRecord>>(controller,"batch")[0].Label.Texts[0].Text=="00001","benchmark rows");
+    Application.DoEvents();
+    watch.Restart();
+    for(int i=0;i<1000;i++)grid.Rows[0].Cells[0].Value=(i&1)==1;
+    grid.EndEdit();window.Refresh();
+    Check(Field<List<bool>>(controller,"included")[0],"selection restored");
+    File.AppendAllText(report,$"{size},{run},{import},{prepare},{watch.ElapsedMilliseconds}"+Environment.NewLine);
+   }
+  }
+  window.Close();Call(owner,"Apply",LabelSettings.Default());owner.Close();
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Control.CheckForIllegalCrossThreadCalls=true;if(Environment.GetEnvironmentVariable("LABELDESIGNER_BATCH_TIMING")=="1")MeasureBatch();else{Core();Logs();Dialogs();BatchWorkspace();BatchUi();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" cancellation, atomic output, CSV/XLSX, batch snapshots, progress, UI heartbeat, close/commit races, virtual grid and private bounded diagnostics checks. No physical printing.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

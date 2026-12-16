@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Collections.Generic;
 namespace EanEtikety {
-public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows}
+public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows,Previous,Next,Search}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
 public sealed class HeaderActionButton:Button {
@@ -17,6 +17,9 @@ public sealed class HeaderActionButton:Button {
  public HeaderActionButton(HeaderIcon value){icon=value;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);AutoSize=false;FlatStyle=FlatStyle.Flat;Size=new Size(36,36);MinimumSize=new Size(36,36);Margin=new Padding(0,4,8,2);AccessibleRole=AccessibleRole.PushButton;source=CreateIcon(value);RebuildGeometry();RefreshPalette();}
  internal static GraphicsPath CreateIcon(HeaderIcon kind){var p=new GraphicsPath();if(kind>=HeaderIcon.Export){switch(kind){
 
+ case HeaderIcon.Previous:p.AddLines(new PointF[]{new(13,3),new(6,10),new(13,17)});break;
+ case HeaderIcon.Next:p.AddLines(new PointF[]{new(7,3),new(14,10),new(7,17)});break;
+ case HeaderIcon.Search:p.AddEllipse(2,2,12,12);p.StartFigure();p.AddLine(12.5f,12.5f,18,18);break;
  case HeaderIcon.Undo:case HeaderIcon.Redo:p.AddArc(5,5,12,12,200,260);p.StartFigure();p.AddLines(new[]{new PointF(2,3),new PointF(2,9),new PointF(8,9)});if(kind==HeaderIcon.Redo)using(var flip=new Matrix(-1,0,0,1,20,0))p.Transform(flip);break;
  case HeaderIcon.Tools:p.AddRectangle(new RectangleF(2,2,6,6));p.AddRectangle(new RectangleF(12,2,6,6));p.AddRectangle(new RectangleF(2,12,6,6));p.AddRectangle(new RectangleF(12,12,6,6));break;
  case HeaderIcon.Favorite:p.AddPolygon(new PointF[]{new(10,1),new(13,7),new(19,8),new(14,12),new(16,19),new(10,15),new(4,19),new(6,12),new(1,8),new(7,7)});break;

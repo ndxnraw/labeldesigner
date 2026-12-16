@@ -134,7 +134,7 @@ dvojklik na chybu prvku. V editore je karta Kontrola dostupná aj cez F8.
 Výber prázdnej dávky alebo zahrnutého chybného riadka vypne tlač aj export;
 chybný riadok možno opraviť v zdroji a dávku znova pripraviť alebo ho vynechať.
 
-Po príprave dávky otvorte Problémy vstupných dát… pre zoznam jednotlivých
+Po príprave dávky otvorte Ďalšie možnosti → Problémy vstupných dát… pre zoznam jednotlivých
 chýb a upozornení. Číslo riadka CSV je fyzický riadok, na ktorom sa záznam
 začína, vrátane hlavičky a zalomení v úvodzovkách. Stĺpce sa číslujú od 1.
 Pri chýbajúcom namapovanom stĺpci CSV sa zobrazí chyba. Prázdne textové
@@ -150,13 +150,27 @@ vytvoria upozornenia aj pre prvý výskyt. Porovnanie zachová úvodné nuly,
 medzery a veľkosť písmen. Táto kontrola funguje lokálne.
 
 KROKY DÁVKY
-Na karte Zdroj importujte CSV alebo XLSX, prípadne zadajte počet generovaných
-záznamov. Nastavenia CSV sú dostupné aj pred importom. Pri XLSX vyberte hárok.
-V kroku Mapovanie priraďte stĺpce a podľa potreby otvorte náhľad prvých záznamov.
+Na karte Zdroj presuňte jeden súbor CSV alebo XLSX na horné tlačidlo alebo
+ho vyberte kliknutím. Môžete tiež zadať počet generovaných záznamov.
+Nastavenia CSV sú dostupné aj pred importom. Pri XLSX vyberte hárok.
+V kroku Mapovanie vyberte pole etikety a priraďte stĺpec. Ctrl+F otvorí
+hľadanie v názvoch stĺpcov aj bez diakritiky. Šípkami vyberte výsledok,
+Enter ho priradí a Esc vráti pôvodný výber. Stĺpec Ukážka zobrazuje
+hodnoty pre aktuálny riadok. Tlačidlami pri náhľade prejdete medzi prvými
+piatimi záznamami. Celá dávka sa skontroluje až pri príprave.
 Pripraviť dávku otvorí Kontrolu so záznamami, náhľadom etikety, súhrnom,
 problémami dát a akciami porovnania, exportu a tlače.
 Generované záznamy alebo platná predvoľba s hlavičkou môžu prejsť zo Zdroja
 priamo do Kontroly. Pri chýbajúcich hlavičkách skontrolujte mapovanie.
+
+V kroku Kontrola zobrazíte všetky záznamy, chyby, upozornenia alebo vybrané
+riadky. Filter nemení výber na tlač. Zaškrtávacie políčko v hlavičke
+alebo Ctrl+A zmení iba výber zobrazených riadkov. Ak chcete vynechať
+všetky chybné riadky, zobrazte Chyby a zrušte ich výber. Súhrn ukazuje
+počty za celú dávku vrátane vybraných riadkov mimo filtra. Rovnaký výber
+používa tlač aj export. Predel medzi tabuľkou a náhľadom môžete potiahnuť.
+Celé hlásenie pri aktuálnom riadku vrátane údajov o pripravenej dávke
+otvoríte cez Ďalšie možnosti → Podrobnosti.
 
 PREDVOĽBY PRE OPAKOVANÉ DÁVKY
 Naimportujte tabuľku, priraďte stĺpce a otvorte Predvoľby dávky…. Zadajte názov
@@ -179,7 +193,7 @@ potvrdenie. Funkcie sú dostupné offline.
 
 POROVNANIE OPAKOVANÝCH DÁVOK
 Importujte aktuálnu tabuľku, priraďte stĺpce a stlačte Pripraviť dávku.
-V spodnej časti okna vyberte Porovnať dávku… a otvorte referenčný súbor
+V spodnej časti okna vyberte Ďalšie možnosti → Porovnať dávku… a otvorte referenčný súbor
 CSV alebo XLSX. Pri CSV nastavte oddeľovač a kódovanie, pri XLSX vyberte
 hárok. Nastavte hlavičku referencie a stĺpec identifikátora pre obe tabuľky.
 Identifikátory sa porovnávajú doslovne vrátane veľkých písmen a úvodných núl.
@@ -196,7 +210,7 @@ kliknite na Označiť pridané, Označiť zmenené alebo začiarknite konkrétne
 riadky. Hromadné označenie pridá riadky do výberu. V súhrne skontrolujte
 počet záznamov a etikiet. Používa sa aktuálne množstvo každej položky.
 Potvrdenie cez Použiť výber na tlač nahradí výber v dávkovom okne.
-Odtiaľ pokračujte cez Tlačiť vybrané na náhľad a predtlačovú kontrolu.
+Odtiaľ pokračujte cez Tlačiť na náhľad a predtlačovú kontrolu.
 
 ULOŽENÁ REFERENČNÁ DÁVKA
 Použite predvoľbu, pripravte aktuálnu dávku a na karte Zdroj otvorte Referenčná dávka….

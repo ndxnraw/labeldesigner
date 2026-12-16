@@ -4,6 +4,12 @@
 
 ## Klávesnica a orientácia
 
+- V dávke prejdete medzi krokmi cez **Ctrl+PageDown / Ctrl+PageUp**. V mapovaní
+  zvoľte cieľové pole, stlačte **Ctrl+F** a zadajte časť názvu stĺpca.
+  **↑ / ↓** menia výber, **Enter** priradí stĺpec a **Esc** ukončí hľadanie.
+  **Ctrl+← / →** posúva predel náhľadu. V Kontrole prepínajú **Ctrl+1 až Ctrl+4**
+  filtre Všetky, Chyby, Upozornenia a Vybrané. **Ctrl+A** mení výber iba
+  viditeľných riadkov. Medzerník v prvom stĺpci prepne jednotlivý riadok.
 - V knižnici šablón **Ctrl+F** prejde na hľadanie, **Esc** vymaže filter,
   **↓** v poli hľadania vyberie prvý výsledok a **Enter** otvorí formulár
   na vyplnenie. **Ctrl+D** prepne pripnutie výberu, **Ctrl+L** prepne

@@ -472,6 +472,12 @@ class BatchImportTests {
   };
   editorTimer.Start();Call(window,"EditTemplateRules");editorTimer.Stop();
   Check(sawRules,"the rules dialog displays the active preset and accepts a template change");
+  Field<ModernTabs>(window,"batchSteps").SelectedIndex=1;
+  var sampleImage=Field<PictureBox>(window,"samplePicture");
+  var sampleClock=System.Diagnostics.Stopwatch.StartNew();
+  while(sampleImage.Image==null&&sampleClock.ElapsedMilliseconds<8000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+  Check(sampleImage.Image!=null&&Field<Label>(window,"sampleRow").Text.Contains("4"),
+   "mapping shows the routed first XLSX row with its original source position");
   Call(window,"Prepare");
   var records=Field<List<BatchRecord>>(window,"batch");
   var grid=Field<DataGridView>(window,"records");
@@ -481,7 +487,7 @@ class BatchImportTests {
    records[1].Row==7&&Engine.Caption(records[1].Label)=="000002"&&records[3].Row==15&&
    records[3].Issues.Exists(issue=>issue.Column==0&&issue.Message.Contains("#N/A"))&&grid.Columns["template"].Visible&&!print.Enabled,
    "the batch window routes sparse XLSX rows, uses distinct mappings in a shared catalog, and blocks selected errors");
-  Check(!Field<Button>(window,"compareButton").Enabled,"mixed routing does not offer incomplete reference comparisons");
+  Check(!Field<ToolStripMenuItem>(window,"compareButton").Enabled,"mixed routing does not offer incomplete reference comparisons");
   Call(window,"NavigateRecord",7);
   var clock=System.Diagnostics.Stopwatch.StartNew();
   while(preview.Image==null&&clock.ElapsedMilliseconds<15000){Application.DoEvents();System.Threading.Thread.Sleep(8);}

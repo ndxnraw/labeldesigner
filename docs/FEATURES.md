@@ -303,6 +303,10 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   Kontrola ponúkne prechod na opraviteľný prvok alebo riadok dávky.
   Bezchybný export otvorí priamo uloženie súboru.
 - **Dávky a šablóny:** v dávke sú samostatné kroky Zdroj, Mapovanie a Kontrola.
+  Súbor CSV/XLSX môžete presunúť priamo na Zdroj. V mapovaní môžete hľadať
+  stĺpce a skontrolovať ukážky hodnôt aj etiketu pri prvých piatich záznamoch.
+  Kontrola filtruje chyby, upozornenia a výber. Zmena filtra zachováva
+  pôvodné čísla riadkov, množstvá aj poradie pri tlači a exporte.
   Pri generovaných záznamoch alebo zhodnej predvoľbe s hlavičkou sa dá dávka
   pripraviť už zo Zdroja. Knižnica má karty Šablóny a Nedávne projekty.
   Vyplniť a tlačiť otvorí rýchlu tlač vybranej šablóny priamo z knižnice.
