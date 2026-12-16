@@ -154,6 +154,8 @@ namespace EanEtikety {
     csvLineNumbers=table!=null&&table.HasCsvLineNumbers;
     records.Columns["row"].ToolTipText=SourceRowHeading;
     foreach(var item in batch)included.Add(true);
+    // A filter chosen on the empty review page must not hide a new batch.
+    filter=RecordFilter.All;
     UpdateSelectionSummary();
     preparedInfo.Text=Loc.T("Údaje pripravené")+": "+instant.ToString("g");
     if(routed)preparedInfo.Text+=Environment.NewLine+Loc.T(MixedComparisonExplanation);

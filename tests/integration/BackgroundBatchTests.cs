@@ -626,8 +626,13 @@ class BackgroundBatchTests {
   while(picture.Image==null&&wait.ElapsedMilliseconds<8000){Application.DoEvents();Thread.Sleep(10);}
   Check(picture.Image!=null,"live mapping preview");
   View(1,"mapping");
+  Check((bool)Call(steps,"ProcessCmdKey",new Message(),Keys.Control|Keys.PageDown)&&steps.SelectedIndex==2,
+   "keyboard opens review before preparation");
+  Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.D2);
+  Check((bool)Call(steps,"ProcessCmdKey",new Message(),Keys.Control|Keys.PageUp)&&steps.SelectedIndex==1,
+   "keyboard returns to mapping");
   Call(c,"Prepare");
-  Check(records.RowCount==3,"all rows prepared");
+  Check(records.RowCount==3,"a newly prepared batch starts with all rows despite an earlier filter");
   var print=Field<Button>(c,"printSelected");
   Find<Button>("batchFilter1").PerformClick();
   Check(records.RowCount==1&&Convert.ToInt32(records.Rows[0].Cells["row"].Value)==4&&
