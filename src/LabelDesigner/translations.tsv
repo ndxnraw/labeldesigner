@@ -1715,3 +1715,18 @@ Dostupné	Available	Dostupné	Elérhető
 Opakovania	Repeats	Opakování	Ismétlések
 Priama tlač ZPL	Direct ZPL printing	Přímý tisk ZPL	Közvetlen ZPL-nyomtatás
 Rozlíšenie (DPI)	Resolution (DPI)	Rozlišení (DPI)	Felbontás (DPI)
+Upraviť kód	Edit code	Upravit kód	Kód szerkesztése
+Obľúbené	Favorites	Oblíbené	Kedvencek
+Pridať medzi obľúbené	Add to favorites	Přidat mezi oblíbené	Hozzáadás a kedvencekhez
+Odobrať z obľúbených	Remove from favorites	Odebrat z oblíbených	Eltávolítás a kedvencekből
+Kontrolná číslica	Check digit	Kontrolní číslice	Ellenőrző számjegy
+Kontrola…	Checking…	Kontrola…	Ellenőrzés…
+Zadajte obsah alebo vložte príklad.	Enter the content or insert an example.	Zadejte obsah nebo vložte příklad.	Adja meg a tartalmat vagy szúrjon be egy példát.
+Náhľad bude dostupný po vyplnení vstupu.	Enter the named input to see a preview.	Náhled bude dostupný po vyplnění vstupu.	Az előnézet a bemenet kitöltése után jelenik meg.
+Úzke moduly. Zväčšite šírku kódu.	Narrow modules. Increase the code width.	Úzké moduly. Zvětšete šířku kódu.	Keskeny modulok. Növelje a kód szélességét.
+Výška kódu musí byť od 1 do 500 mm.	Code height must be between 1 and 500 mm.	Výška kódu musí být od 1 do 500 mm.	A kód magassága 1 és 500 mm között lehet.
+Minimálna šírka pri tomto DPI	Minimum width at this DPI	Minimální šířka při tomto DPI	Minimális szélesség ennél a DPI-nél
+Modul	Module	Modul	Modul
+Typ pridáte medzi obľúbené hviezdičkou alebo Ctrl+D.	Use the star or Ctrl+D to add a favorite type.	Typ přidáte do oblíbených hvězdičkou nebo Ctrl+D.	A csillaggal vagy a Ctrl+D billentyűkkel adhat hozzá kedvenc típust.
+Tu sa zobrazia naposledy použité typy kódov.	Recently used code types appear here.	Zde se zobrazí naposledy použité typy kódů.	Itt jelennek meg a legutóbb használt kódtípusok.
+Nenašiel sa žiadny typ. Zmeňte filter alebo hľadaný text.	No matches. Change the filter or search text.	Nenalezen žádný typ. Změňte filtr nebo hledaný text.	Nincs találat. Módosítsa a szűrőt vagy a keresett szöveget.

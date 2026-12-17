@@ -1,10 +1,28 @@
 # Katalóg kódov — Pre-release
 
 V ponuke **Pridať kód…** vyhľadajte typ alebo zvoľte kategóriu EAN/UPC,
-1D, 2D či GS1. Zadajte vlastný obsah; **Vložiť príklad** ho na požiadanie
-nahradí platným príkladom. Zmena výberu obsah neprepisuje. Rozbaľovacia ponuka
-v inšpektore hlavného kódu vyberá jeho lineárny typ; 2D kódy sú samostatné
-prvky. Dvojklik otvorí ich editor. Existujúce rozbaľovacie ponuky zostávajú.
+1D, 2D či GS1. Dvojklik na kód alebo F2 v zozname prvkov otvorí rovnaký
+editor. Pri úprave zostáva zachovaná rodina prvku (lineárny alebo 2D).
+Vlastnosti hlavného kódu zostávajú dostupné aj v pravom paneli.
+
+- **Ctrl+F** vyberie vyhľadávanie. Šípka nadol prejde na zoznam a Enter
+  do obsahu. Zmena filtra aj typu zachová rozpísaný text. **Vložiť príklad**
+  nahradí obsah vzorkou zvoleného typu.
+- **Ctrl+D** alebo hviezdička prepne obľúbený typ. Posledných šesť potvrdených
+  typov a obľúbené typy sa ukladajú do lokálnych nastavení bez obsahu kódov.
+- Náhľad zobrazuje samostatný kód. Skontrolujte rozmery v mm, šírku modulu
+  v bodoch pri DPI etikety a pri EAN alebo UPC aj kontrolnú číslicu.
+  Ak hrozí orezanie popisu, môžete upraviť jeho veľkosť v bodoch alebo šírku
+  kódu. Nesprávne údaje vymažú náhľad a znemožnia potvrdenie.
+  **F1** zobrazí celý popis a výsledok kontroly. Rozmiestnenie na etikete
+  a čitateľnosť výsledku na danom médiu kontrolujte pred tlačou.
+- **Identifikátory…** otvorí pre GS1-128, GS1 QR a GS1 Data Matrix pomenované
+  polia s náhľadom. Aj nesprávny dátum alebo kontrolnú číslicu možno opraviť
+  priamo v poli, ak vstup zachová zápis `(AI)údaje`. Pre GS1-128 platí
+  limit 48 znakov kódovaných údajov. Pri 2D rozhoduje aj kapacita typu.
+- Pomenované vstupy sú chránené. Náhľad použije predvolenú hodnotu, ak je
+  dostupná. Pri premenných zobrazí prvý záznam a zachová zápis v šablóne.
+  **Ctrl+Enter** potvrdí úpravu, **Esc** ju zruší. Všetko funguje offline.
 
 Katalóg má 21 možností (vrátane GS1 variantov):
 
@@ -60,9 +78,6 @@ naďalej používa pôvodné kompaktné kódovanie; test overuje zhodnú maticu.
 zdvojuje percentá iba v alfanumerickom režime podľa interpretácie FNC1.
 Licencia a pôvod ZXing zostávajú v `src/third-party/ZXing/`.
 
-Overenie 2026-11-17: všetkých 31 sád prešlo na Framework 4.8 aj .NET 10.
-Po poslednom doplnení hraníc kapacity a okrajov PDF417 prešlo všetkých 281
-kontrol `BarcodeCatalogTests` znova na oboch runtime. Výsledky sú v ignorovaných
-`build/test-results/20261117-090634`, `build/test-results/20261117-091858`,
-`build/sdk-test-results/net10.0-windows/20261117-091213` a
-`build/sdk-test-results/net10.0-windows/20261117-092038`.
+Na samostatné overenie editora kódov pre .NET 10 spustite na Windows
+`./scripts/test-sdk.ps1 -Suites BarcodeCatalogTests`. Snímky okien a skúšobné
+výstupy PDF, SVG a ZPL sú v priečinku danej sady v `build/sdk-test-results/`.

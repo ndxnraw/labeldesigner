@@ -20,6 +20,18 @@ public partial class MainForm {
   }else if(kind.SelectedIndex>=0)formatHint.Text=MoreBarcodes.Hint(MoreBarcodes.Kinds[kind.SelectedIndex]);
  }
  static List<AiValue> CopyAi(List<AiValue> items){var result=new List<AiValue>();if(items!=null)foreach(var v in items)result.Add(new AiValue{AI=v.AI,Data=v.Data});return result;}
- void EditGs1(){using(var dialog=new Gs1EditorDialog(aiValues){Font=Font}){dialog.UseTheme(ApplyColors);if(dialog.ShowDialog(this)==DialogResult.OK){var items=dialog.Values;Gs1.Payload(items);aiValues=CopyAi(items);gs1Mode.Checked=true;Gs1State();Changed(this,EventArgs.Empty);timer.Stop();UpdatePreview();}}}
+ void EditGs1(){
+  var binding=SelectedInputBinding(-1);
+  var input=binding==null?null:Read().Inputs.Find(i=>i.Id==binding.InputId);
+  using var dialog=new Gs1EditorDialog(aiValues,null,binding?.ApplicationIdentifier,input?.DefaultValue){Font=Font};
+  dialog.UseTheme(ApplyColors);
+  if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+  aiValues=dialog.Values;
+  gs1Mode.Checked=true;
+  Gs1State();
+  Changed(this,EventArgs.Empty);
+  timer.Stop();
+  UpdatePreview();
+ }
 }
 }

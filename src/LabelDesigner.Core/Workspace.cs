@@ -64,6 +64,8 @@ public class WorkspaceOptions {
  public int IntervalSeconds=60;
  public List<string> Recent=new();
  public List<string> FavoriteTemplates=new();
+ public List<string> FavoriteCodes=new();
+ public List<string> RecentCodes=new();
  public bool CompactTemplates;
 }
 public class RecoveryDocument {public string OriginalPath,Title;public DateTime SavedUtc;public LabelSettings Label;}
@@ -131,6 +133,8 @@ public sealed class WorkspaceStore:IDisposable {
   Options.IntervalSeconds=Math.Clamp(Options.IntervalSeconds,10,3600);
   Options.Recent??=new List<string>();
   Options.FavoriteTemplates??=new();
+  Options.FavoriteCodes??=new();
+  Options.RecentCodes??=new();
   recovery=CreateRecovery();
  }
  public void SaveOptions(){

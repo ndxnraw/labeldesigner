@@ -17,7 +17,31 @@ public static class Gs1 {
  }
  public static AiDefinition Find(string code){foreach(var d in Catalog)if(d.Code==code)return d;throw new Exception(Loc.T("Nepodporovaný GS1 identifikátor: ")+code);}
  public static string Payload(List<AiValue> values){return Payload(values,48);}
- public static List<AiValue> Parse(string text){if(string.IsNullOrEmpty(text)||text.Length>2000)throw new ArgumentException("GS1: (AI)údaje");var list=new List<AiValue>();int offset=0;while(offset<text.Length){if(text[offset]!='(')throw new ArgumentException("GS1: (AI)údaje");int end=text.IndexOf(')',offset+1);if(end<0||end-offset<3||end-offset>5)throw new ArgumentException("GS1: (AI)údaje");string ai=text.Substring(offset+1,end-offset-1);Find(ai);int next=text.IndexOf('(',end+1);if(next<0)next=text.Length;string data=text.Substring(end+1,next-end-1);if(data.IndexOf(')')>=0)throw new ArgumentException("GS1: (AI)údaje");list.Add(new AiValue{AI=ai,Data=data});offset=next;}Payload(list,2000);return list;}
+ public static List<AiValue> Parse(string text){
+  var fields=ParseFields(text);
+  Payload(fields,2000);
+  return fields;
+ }
+ // Keep a structurally valid but incomplete field editable. Encoders always use Parse.
+ public static List<AiValue> ParseFields(string text){
+  if(string.IsNullOrEmpty(text)||text.Length>2000)throw new ArgumentException("GS1: (AI)údaje");
+  var fields=new List<AiValue>();
+  int offset=0;
+  while(offset<text.Length){
+   if(text[offset]!='(')throw new ArgumentException("GS1: (AI)údaje");
+   int end=text.IndexOf(')',offset+1);
+   if(end<0||end-offset<3||end-offset>5)throw new ArgumentException("GS1: (AI)údaje");
+   string ai=text.Substring(offset+1,end-offset-1);
+   Find(ai);
+   int next=text.IndexOf('(',end+1);
+   if(next<0)next=text.Length;
+   string data=text.Substring(end+1,next-end-1);
+   if(data.IndexOf(')')>=0)throw new ArgumentException("GS1: (AI)údaje");
+   fields.Add(new AiValue{AI=ai,Data=data});
+   offset=next;
+  }
+  return fields;
+ }
  public static string Payload(List<AiValue> values,int maximum){if(values==null||values.Count==0||values.Count>20)throw new Exception(Loc.T("GS1: pridajte 1 až 20 identifikátorov."));var b=new StringBuilder();var seen=new HashSet<string>();int length=0;for(int i=0;i<values.Count;i++){var item=values[i];if(item==null)throw new Exception(Loc.T("Neplatné pole GS1."));var d=Find(item.AI);string s=item.Data??"";if(!seen.Add(item.AI))throw new Exception(Loc.T("GS1: identifikátor (")+item.AI+Loc.T(") sa opakuje."));if(s.Length<1||s.Length>d.Length||(!d.Variable&&s.Length!=d.Length))throw new Exception("GS1 ("+d.Code+"): "+(d.Variable?Loc.T("1 až "):"")+d.Length+" "+(d.Numeric?Loc.T("číslic"):Loc.T("znakov"))+".");
    foreach(char c in s){bool allowed=d.Numeric?c>='0'&&c<='9':c>='0'&&c<='9'||c>='A'&&c<='Z'||c>='a'&&c<='z'||"!\"%&'()*+,-./:;<=>?_".IndexOf(c)>=0;if(!allowed)throw new Exception("GS1 ("+d.Code+Loc.T("): nepovolený znak. Použite ")+(d.Numeric?Loc.T("číslice 0–9."):Loc.T("GS1 znaky bez medzier a diakritiky.")));}
    if(d.Checksum){int sum=0,weight=3;for(int j=s.Length-2;j>=0;j--){sum+=(s[j]-'0')*weight;weight=4-weight;}if(s[s.Length-1]-'0'!=(10-sum%10)%10)throw new Exception("GS1 ("+d.Code+Loc.T("): nesprávna kontrolná číslica."));}

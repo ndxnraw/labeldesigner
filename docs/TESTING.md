@@ -338,10 +338,15 @@ date day 00, invalid dates/checksums, catalogue search, rebuild theming and mini
 viewport/footer containment at 100/150/200% fonts in all four languages.
 `Revision22Tests` retains its payload/FNC1/checksum/XML/ZPL/PRN/rendering assertions
 and exercises editing/order/cancel through the guided fields instead of the old grid.
-`BarcodeCatalogTests` adds 281 checks of the expanded offline catalogue: actual
+`BarcodeCatalogTests` checks the offline catalogue, including actual
 decoded content and GS1 FNC1 metadata, percent/field separators, capacity boundaries,
 checksums, invalid data, Unicode 2D content, PDF417 geometry/preflight, XML and
-clipboard round trips, SVG and real modal chooser actions in four languages.
+clipboard round trips and real modal chooser actions in four languages.
+The dialog tests wait for live artwork for all 21 types, clear invalid previews,
+and export each edited sample to PDF, SVG and ZPL. They exercise keyboard
+selection, a 760 × 540 window with 100%, 150% and 200% fonts, favorite and
+recent types, named inputs, variable preservation, and GS1 field correction.
+The generated files and UI captures are diagnostics, not physical scan results.
 Plessey uses a known zero-data/CRC vector because the vendored reader lacks this
 format. See [BARCODE_CATALOG](BARCODE_CATALOG.md) for limits and local ZXing changes.
 The same suite verifies offline print-raster decoding for EAN-13, ITF-14,
