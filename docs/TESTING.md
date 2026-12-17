@@ -295,6 +295,12 @@ before (commit `1d90bba4d803`) and after the properties panel changes.
 | 1920 × 1080 | 150% | 17 → 0 | 479 → 0 | 0 → 0 |
 | 1920 × 1080 | 200% | 246 → 0 | 999 → 161 | 419 → 114 |
 
+`WorkspaceUiTests.CanvasTypography` checks the on-canvas editor and font picker,
+including CRLF offsets, emphasis, Tab, Shift+Enter, undo/redo within a field,
+commit and cancel, fallback actions in small windows, 200% fonts, fitting,
+frame growth and missing characters. It renders a Windows print page in memory
+and exports the edited text to PDF, DOCX, SVG and ZPL without sending a print job.
+
 `EditorRefinementTests` covers the six user PDF proposals: opt-in text dimensions,
 legacy geometry and captions, batch expansion, focused live inspector edits,
 actual Enter/Escape command routing, grouped undo, cancellation/clean state,

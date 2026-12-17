@@ -986,7 +986,196 @@ class WorkspaceUiTests {
   }
   main.Close();
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);LibraryOpenTime();LibraryWorkspace();CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ static void CanvasTypography(){
+  using var main=CreateEditor(Path.Combine(dir,"canvas-text.xml"));
+  main.Size=new Size(1024,640);
+  main.Show();
+  main.Hide();
+  main.Show();
+  Application.DoEvents();
+  var preview=Field<PreviewPanel>(main,"preview");
+  T Get<T>(Control parent,string name) where T:Control=>(T)parent.Controls.Find(name,true).Single();
+  RichTextBox Edit()=>Field<RichTextBox>(main,"inlineText");
+  Control Bar()=>Field<Control>(main,"inlineTools");
+  void Press(Control control,Keys key){
+   Check((bool)Call(control,"ProcessCmdKey",new Message(),key),"keyboard "+key);
+   Application.DoEvents();
+  }
+  void Start(){
+   Call(main,"BeginInlineText",0);
+   string before=$"focus={Edit()?.Focused} canFocus={Edit()?.CanFocus} bounds={Edit()?.Bounds} visible={Bar()?.Visible} active={main.ActiveControl?.GetType()} main={main.ContainsFocus}";
+   Application.DoEvents();
+   Check(Edit()?.Focused==true&&Bar()?.Visible==true,$"inline editor with context tools {before} then focus={Edit()?.Focused} visible={Bar()?.Visible} active={main.ActiveControl?.Name} area={preview.ClientSize}");
+  }
+  void Capture(Control view,string name){
+   using var image=new Bitmap(view.Width,view.Height);
+   view.DrawToBitmap(image,new Rectangle(Point.Empty,view.Size));
+   image.Save(Path.Combine(dir,name+".png"));
+  }
+  void InCanvas(){
+   Check(preview.ClientRectangle.Contains(Bar().Bounds)&&preview.ClientRectangle.Contains(Edit().Bounds),
+    $"controls inside canvas {preview.ClientSize} {Bar().Bounds} {Edit().Bounds}");
+   Check(!Bar().Bounds.IntersectsWith(Edit().Bounds),"toolbar stays outside the editable area");
+   foreach(Control field in Bar().Controls)if(field.Visible)
+    Check(Bar().ClientRectangle.Contains(field.Bounds)&&field.Width>0&&field.Height>=field.Font.Height,
+     $"visible toolbar action {field.Name} {field.Bounds} on {Bar().ClientSize} at {field.Font.Height}");
+  }
+  var original=new LabelSettings{Width=80,Height=40,HideBarcode=true};
+  original.Texts.Add(new TextItem{X=4,Y=3,Width=66,Height=20,Text="Žltý\r\nčaj 001",FontName="Arial",Size=14});
+  Call(main,"Apply",original);
+  Call(main,"ResetHistory",true);
+  string baseline=ProjectXml.Encode(ActiveLabel(main));
+  Start();
+  InCanvas();
+  Edit().Select(5,3);
+  Press(Edit(),Keys.Control|Keys.I);
+  Check(StyledText.At(ActiveLabel(main).Texts[0],6)==TextEmphasis.Italic,"CRLF emphasis maps to original character");
+  Check(Edit().SelectionStart==5&&Edit().SelectionLength==3&&Edit().SelectionFont.Italic,"italic painted at selection");
+  Press(Edit(),Keys.Tab);
+  Check(Bar().ContainsFocus&&Edit().SelectionLength==3,"Tab enters the toolbar without losing selection");
+  Press(main,Keys.Shift|Keys.Tab);
+  Check(Edit().Focused,"Shift Tab returns to canvas");
+  Press(Edit(),Keys.Escape);
+  Check(Edit()==null&&Bar()==null&&ProjectXml.Encode(ActiveLabel(main))==baseline,"Escape restores full original");
+  Start();
+  Edit().SelectAll();
+  Edit().SelectedText="001";
+  Press(Edit(),Keys.Shift|Keys.Enter);
+  Edit().SelectedText="Čaj";
+  Check(Edit().Lines.Length==2&&Edit().Lines[1]=="Čaj","Shift+Enter inserts a break without closing");
+  Press(Edit(),Keys.Escape);
+  Start();
+  Edit().Text="Čokoláda 007";
+  Edit().Select(0,8);
+  Press(Edit(),Keys.Control|Keys.B);
+  Press(Edit(),Keys.Control|Keys.I);
+  Check(Edit().SelectionFont.Bold&&Edit().SelectionFont.Italic,"bold and italic visible while writing");
+  Press(Edit(),Keys.Control|Keys.Z);
+  Check(Edit().SelectionFont.Bold&&!Edit().SelectionFont.Italic,"undo inline italic without reverting bold");
+  Press(Edit(),Keys.Control|Keys.Y);
+  Check(Edit().SelectionFont.Bold&&Edit().SelectionFont.Italic,"redo restores italic");
+  Capture(preview,"inline-text");
+  string family="Courier New";
+  void Pick(bool apply,bool inline){
+   bool seen=false;
+   Exception failure=null;
+   using var timer=new Timer{Interval=80};
+   timer.Tick+=delegate{
+    var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Name=="fontPicker");
+    if(dialog==null)return;
+    timer.Stop();
+    seen=true;
+    try{
+     dialog.Location=new Point(-20000,-20000);
+     dialog.Size=dialog.MinimumSize;
+     void Enlarge(Control control){
+      control.Font=UiFonts.Get(21);
+      foreach(Control child in control.Controls)Enlarge(child);
+     }
+     Enlarge(dialog);
+     foreach(string name in new[]{"fontAll","fontFavorites","fontRecent","fontCancel","fontApply"}){
+      var button=Get<ModernButton>(dialog,name);
+      bool icon=(bool)typeof(ModernButton).GetProperty("IconOnly",flags).GetValue(button);
+      int required=icon?button.Font.Height+8:(int)typeof(ModernButton).GetProperty("CaptionWidth",flags).GetValue(button);
+      Check(button.Width>=required&&button.Height>=button.Font.Height+8,"200% font picker caption "+name+" "+button.Size+" needs "+required);
+     }
+     var search=Get<TextBox>(dialog,"fontSearch");
+     var list=Get<ListBox>(dialog,"fontFamilies");
+     var view=Get<PictureBox>(dialog,"fontPreview");
+     search.Text="unavailable font 56387";
+     Check(list.Items.Count==0&&view.Image==null&&!((Button)dialog.AcceptButton).Enabled,"no stale font preview");
+     search.Text="courier new";
+     Check(list.Items.Count>0&&list.SelectedItem.ToString()==family,"search installed fonts");
+     if(apply){
+      Get<Button>(dialog,"fontPin").PerformClick();
+      Get<Button>(dialog,"fontFavorites").PerformClick();
+      Check(list.Items.Count==1&&list.SelectedItem.ToString()==family,"favorite filter");
+     }else{
+      search.Text="";
+      Get<Button>(dialog,"fontRecent").PerformClick();
+      Check(list.Items.Count==1&&list.SelectedItem.ToString()==family,"recent font after commit");
+     }
+     var watch=System.Diagnostics.Stopwatch.StartNew();
+     while(view.Image==null&&watch.ElapsedMilliseconds<8000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+     Check(view.Image!=null,"live font preview "+Get<Label>(dialog,"fontReport").Text);
+     Check(ActiveLabel(main).Texts[0].FontName==(apply?"Arial":family),"font preview isolated");
+     foreach(string control in new[]{"fontSearch","fontApply","fontCancel","fontPreview","fontFamilies","fontPin"}){
+      var item=Get<Control>(dialog,control);
+      Check(item.Visible&&dialog.ClientRectangle.Contains(dialog.RectangleToClient(item.RectangleToScreen(item.ClientRectangle))),
+       "font picker 200% "+control);
+     }
+     Capture(dialog,"font-picker-200");
+     if(!apply){Get<Button>(dialog,"fontAll").PerformClick();search.Text="Arial";}
+     ((Button)(apply?dialog.AcceptButton:dialog.CancelButton)).PerformClick();
+    }catch(Exception ex){failure=ex;dialog.DialogResult=DialogResult.Cancel;}
+   };
+   timer.Start();
+   if(inline)Press(Edit(),Keys.Control|Keys.Shift|Keys.F);
+   else Field<Button>(main,"inspectFont").PerformClick();
+   if(failure!=null)throw failure;
+   Check(seen,"font picker opened");
+  }
+  Pick(true,true);
+  Check(Edit().Focused&&Edit().SelectionLength==8&&ActiveLabel(main).Texts[0].FontName==family,"font applied without losing edit");
+  Get<NumericUpDown>(Bar(),"inlineSize").Value=13;
+  Press(Edit(),Keys.Enter);
+  var saved=ActiveLabel(main);
+  Check(saved.Texts[0].FontName==family&&saved.Texts[0].Size==13&&saved.Texts[0].Styles.Count==1,"session commit");
+  Call(main,"StepHistory",false);
+  Check(ProjectXml.Encode(ActiveLabel(main))==baseline,"text and formatting undo as one change");
+  Call(main,"StepHistory",true);
+  Check(ActiveLabel(main).Texts[0].Text=="Čokoláda 007","redo session");
+  preview.SelectElement(0);
+  Pick(false,false);
+  Check(ProjectXml.Encode(saved)==ProjectXml.Encode(ActiveLabel(main)),"cancel from properties keeps document");
+  CheckPrint(main,"Čokoláda 007",80,10,26);
+  foreach(var format in new[]{"pdf","svg","zpl","docx"})
+   ExportProject(main,format,Path.Combine(dir,"inline."+format));
+  string file=Path.Combine(dir,"edited.ean.xml");
+  Engine.Save(file,saved);
+  var reloaded=Engine.Load(file).Texts[0];
+  Check(StyledText.At(reloaded,0)==(TextEmphasis.Bold|TextEmphasis.Italic)&&StyledText.At(reloaded,9)==0,
+   "emphasis survives project persistence");
+  var fixedText=saved.Texts[0];
+  fixedText.Width=32;fixedText.Height=6;fixedText.Size=24;
+  fixedText.Text="Chocolate";
+  fixedText.Styles.Clear();
+  fixedText.Y=32;
+  Call(main,"Apply",saved);
+  Start();
+  InCanvas();
+  Check(Get<Label>(Bar(),"inlineStatus").Text.Contains(Loc.T("Text sa nezmestí do poľa")),"live overflow");
+  main.Size=new Size(1500,900);
+  Application.DoEvents();
+  var fitButton=Get<Button>(Bar(),"inlineFit");
+  Check(fitButton.Visible,"one-click fitting on a large canvas");
+  fitButton.PerformClick();
+  Application.DoEvents();
+  Check(Edit()!=null&&ActiveLabel(main).Texts[0].MinimumFitSize==6&&Get<Label>(Bar(),"inlineStatus").Text.Contains("→"),
+   "fit shows resolved size");
+  Press(Edit(),Keys.Escape);
+  Check(ActiveLabel(main).Texts[0].MinimumFitSize==0,"cancel restores fitting");
+  fixedText.Y=3;
+  Call(main,"Apply",saved);
+  Start();
+  Get<Button>(Bar(),"inlineGrow").PerformClick();
+  Check(ActiveLabel(main).Texts[0].Height>6,"grow frame without altering point size");
+  Press(Edit(),Keys.Enter);
+  main.Size=main.MinimumSize;
+  main.Font=UiFonts.Get(21);
+  Application.DoEvents();
+  Start();
+  InCanvas();
+  var end=Edit().GetPositionFromCharIndex(Edit().TextLength-1);
+  Check(Edit().GetPositionFromCharIndex(0).Y>=0&&end.Y<Edit().ClientSize.Height,
+   "short text remains visible from the first to last line at 200%");
+  Capture(preview,"inline-text-200");
+  Press(Edit(),Keys.Escape);
+  Check(FontPortability.CharacterWarning(new TextItem{FontName="Arial",Text="a\u0378"})?.Contains("U+0378")==true,
+   "font chooser reports unavailable Unicode characters");
+  main.Hide();
+ }
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CanvasTypography();LibraryOpenTime();LibraryWorkspace();CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

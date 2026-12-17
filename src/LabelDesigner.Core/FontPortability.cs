@@ -69,15 +69,24 @@ namespace EanEtikety {
        !FontLineLayout.LineStarts(original).SequenceEqual(FontLineLayout.LineStarts(text)))
      findings.Add(new LabelIssue{Element=element,Message=Loc.T("Po náhrade písma sa zmenilo zalomenie textu.")});
     if(!available)continue;
-    var missing=MissingCharacters(text,faceMaps);
-    if(missing.Count>0){
-     string codes=string.Join(", ",missing.Take(8).Select(code=>"U+"+code.ToString("X4",CultureInfo.InvariantCulture)));
-     if(missing.Count>8)codes+=" …";
-     findings.Add(new LabelIssue{Element=element,Message=string.Format(
-      Loc.T("Písmo „{0}“ neobsahuje znaky {1}."),Name(text.FontName),codes)});
-    }
+    if(CharacterWarning(text,faceMaps) is string message)findings.Add(new LabelIssue{Element=element,Message=message});
    }
    return findings;
+  }
+
+  public static string CharacterWarning(TextItem text){
+   if(!Available(text.FontName))return MissingMessage(text.FontName);
+   if(string.IsNullOrWhiteSpace(text.Text))return null;
+   return CharacterWarning(text,new());
+  }
+
+  static string CharacterWarning(TextItem text,
+      Dictionary<(string Family,TextEmphasis Style),IDictionary<int,ushort>> maps){
+   var missing=MissingCharacters(text,maps);
+   if(missing.Count==0)return null;
+   string codes=string.Join(", ",missing.Take(8).Select(code=>"U+"+code.ToString("X4",CultureInfo.InvariantCulture)));
+   if(missing.Count>8)codes+=" …";
+   return string.Format(Loc.T("Písmo „{0}“ neobsahuje znaky {1}."),Name(text.FontName),codes);
   }
 
   static SortedSet<int> MissingCharacters(TextItem text,

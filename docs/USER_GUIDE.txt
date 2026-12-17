@@ -444,6 +444,23 @@ nahradené položky. Poškodené šablóny sú v náhľade označené a preskoč
 Pre presný návrat odstráňte aj položky pridané pôvodnou
 obnovou. Zálohy fungujú offline.
 
+TEXT NA PLÁTNE
+Dvojklikom na text alebo klávesom F2 v zozname prvkov začnete písať.
+Lišta pri texte ponúka písmo, veľkosť, tučné písmo, kurzívu, zarovnanie
+a farbu. V malom okne otvoríte ďalšie možnosti tlačidlom s tromi bodkami.
+Tab a Shift+Tab presúvajú výber medzi textom a ovládacími prvkami lišty.
+Shift+Enter vloží riadok, Enter v texte potvrdí celú úpravu a Esc ju zruší.
+Počas písania vrátite poslednú zmenu cez Ctrl+Z a zopakujete cez Ctrl+Y.
+
+Kliknutím na názov písma na lište alebo vo vlastnostiach otvoríte zoznam
+s náhľadom. Pri písaní môžete použiť Ctrl+Shift+F. Ctrl+F prejde na hľadanie
+a Ctrl+D uloží alebo odoberie obľúbené písmo. Výber potvrďte cez Použiť.
+
+Ak sa text nezmestí, Prispôsobiť povolí zmenšenie do nastaveného minima.
+Šípka pri veľkosti ukazuje výsledok, napríklad 14 → 10 pt. Zväčšiť rám
+pridá výšku v rámci etikety, pokiaľ to rozloženie dovoľuje. Skontrolujte,
+či sa zväčšené pole neprekrýva s ďalšími prvkami.
+
 FORMÁTOVANIE ČASTÍ TEXTU
 Označte časť textu vo Vlastnostiach a použite B alebo I pod poľom.
 Výber možno formátovať aj cez Ctrl+B alebo Ctrl+I. Tlačidlo … otvorí

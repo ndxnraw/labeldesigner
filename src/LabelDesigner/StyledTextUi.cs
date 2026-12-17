@@ -102,6 +102,22 @@ namespace EanEtikety {
    var item=index>=0&&index<grid.Rows.Count?StyledGridText(grid.Rows[index]):null;
    int start=inspectText.SelectionStart;
    int end=item==null?start:Math.Min(start+inspectText.SelectionLength,item.Text.Length);
+   var (present,absent)=SelectionEffects(item,start,end);
+   Refresh(boldSelection,TextEmphasis.Bold,"B");
+   Refresh(italicSelection,TextEmphasis.Italic,"I");
+
+   void Refresh(SelectionFormatButton button,TextEmphasis emphasis,string caption) {
+    bool on=(present&emphasis)!=0,off=(absent&emphasis)!=0;
+    button.SetSelectionState(on?(off?CheckState.Indeterminate:CheckState.Checked):CheckState.Unchecked);
+    button.Text=caption+(on?(off?" –":" ✓"):"");
+    button.BackColor=SystemInformation.HighContrast?SystemColors.Control:
+     on?StudioTheme.Accent:dark?Color.FromArgb(33,51,69):Color.FromArgb(227,237,249);
+    button.ForeColor=on&&!SystemInformation.HighContrast?Color.White:StudioTheme.Text(dark);
+    button.Invalidate();
+   }
+  }
+
+  static (TextEmphasis Present,TextEmphasis Absent) SelectionEffects(TextItem item,int start,int end) {
    TextEmphasis present=TextEmphasis.Regular,absent=TextEmphasis.Regular;
    if(start<end) {
     var inherited=item.Bold?TextEmphasis.Bold:TextEmphasis.Regular;
@@ -115,21 +131,11 @@ namespace EanEtikety {
     }
     if(position<end)Include(inherited);
    }
-   Refresh(boldSelection,TextEmphasis.Bold,"B");
-   Refresh(italicSelection,TextEmphasis.Italic,"I");
+   return (present,absent);
 
    void Include(TextEmphasis value) {
     present|=value;
     absent|=(TextEmphasis.Bold|TextEmphasis.Italic)&~value;
-   }
-   void Refresh(SelectionFormatButton button,TextEmphasis emphasis,string caption) {
-    bool on=(present&emphasis)!=0,off=(absent&emphasis)!=0;
-    button.SetSelectionState(on?(off?CheckState.Indeterminate:CheckState.Checked):CheckState.Unchecked);
-    button.Text=caption+(on?(off?" –":" ✓"):"");
-    button.BackColor=SystemInformation.HighContrast?SystemColors.Control:
-     on?StudioTheme.Accent:dark?Color.FromArgb(33,51,69):Color.FromArgb(227,237,249);
-    button.ForeColor=on&&!SystemInformation.HighContrast?Color.White:StudioTheme.Text(dark);
-    button.Invalidate();
    }
   }
 
@@ -146,23 +152,26 @@ namespace EanEtikety {
    row.Cells[TextStylesColumn].Value = item.Styles;
   }
 
-  void ApplySelectionStyle(TextBox edit, TextEmphasis emphasis) {
+  void ApplySelectionStyle(TextBoxBase edit, TextEmphasis emphasis) {
    int index = preview.SelectedIndex;
    if (index < 0 || index >= grid.Rows.Count || preview.Selection.Count != 1 || edit.SelectionLength == 0 ||
        elementMetadata.Exists(m => m.Index == index && m.Locked)) return;
    BeginTextSession(index);
    var row = grid.Rows[index];
    var item = StyledGridText(row);
-   if (edit.SelectionStart + edit.SelectionLength > item.Text.Length) return;
-   StyledText.Toggle(item, edit.SelectionStart, edit.SelectionLength, emphasis);
+   int start=edit.SelectionStart,end=start+edit.SelectionLength;
+   if(edit==inlineText){
+    start=CanvasTextBox.DocumentOffset(item.Text,start);
+    end=CanvasTextBox.DocumentOffset(item.Text,end);
+   }
+   if (end>item.Text.Length||end<=start) return;
+   inlineTools?.BeforeChange();
+   StyledText.Toggle(item,start,end-start,emphasis);
    loading = true;
    try { row.Cells[TextStylesColumn].Value = item.Styles; }
    finally { loading = false; }
    StoreAutoGeometry(index);
-   Changed(this, EventArgs.Empty);
-   timer.Stop();
-   UpdatePreview();
-   PositionInlineText();
+   RefreshTextEdit();
    RefreshInspectorFormatting();
   }
 

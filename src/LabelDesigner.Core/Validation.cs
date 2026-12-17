@@ -76,7 +76,7 @@ public static class LabelChecks {
     add(index,false,Loc.T("Čiara alebo obdĺžnik prekrýva kód."));
   }
  }
- internal static bool TextFits(TextItem text,double dpi,bool checkWidth=false){
+ public static bool TextFits(TextItem text,double dpi,bool checkWidth=false){
   if(text.MinimumFitSize>0||text.Styles.Count>0){FixedTextLayout.Resolve(text,out bool fits);return fits;}
   var size=MeasurePlainText(text,dpi,text.Width);
   return size.Height<=text.Height*dpi/25.4+1&&(!checkWidth||size.Width<=text.Width*dpi/25.4+1);

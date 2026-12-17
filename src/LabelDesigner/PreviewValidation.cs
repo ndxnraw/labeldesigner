@@ -5,7 +5,14 @@ public static class PreviewValidation {
  public static VectorScene Build(LabelSettings source,List<LabelIssue> issues){if(!issues.Exists(i=>i.Blocking))return VectorArt.Build(source);var result=new VectorScene{Width=source.Width,Height=source.Height};try{foreach(int index in Elements.Indices(source)){if(issues.Exists(i=>i.Blocking&&i.Element==index))continue;var part=ProjectXml.Clone(source);part.Variables.Clear();part.Texts.Clear();part.Symbols.Clear();part.HideBarcode=index!=-1;part.UsePaper=part.Sheet=false;part.Layout.Enabled=false;part.Metadata.Clear();if(index>=0)part.Texts.Add(source.Texts[index]);if(index<=-3)part.Symbols.Add(source.Symbols[-3-index]);try{using(var scene=VectorArt.Build(part))foreach(var shape in scene.Shapes){var copy=shape.Copy();copy.Element=index;result.Shapes.Add(copy);}}catch{ /* The problem remains listed and the element remains selectable. */ }}var order=new Dictionary<ArtShape,int>();for(int i=0;i<result.Shapes.Count;i++)order[result.Shapes[i]]=i;result.Shapes.Sort((a,b)=>{int layer=Elements.Layer(source,a.Element).CompareTo(Elements.Layer(source,b.Element));return layer==0?order[a].CompareTo(order[b]):layer;});return result;}catch{result.Dispose();throw;}}
 }
 public partial class MainForm {
+ TextItem preparedInlineText;
  void UsePreparedGeometry(LabelSettings source,LabelSettings placed){
+  if(inlineText!=null)
+   for(int i=0;i<placed.Texts.Count;i++)
+    if(Elements.SourceIndex(placed,i)==textEditIndex){
+     preparedInlineText=NamedTextStyle.EffectiveText(placed,i);
+     break;
+    }
   if(source.VerticalStacks.Count==0&&!source.Metadata.Exists(meta=>
      meta.Calculation!=null||meta.InputBinding!=null||meta.TextStyleRules?.Count>0))return;
   foreach(int index in Elements.Indices(placed)){
@@ -22,6 +29,7 @@ public partial class MainForm {
   }
  }
  void UpdatePreview(){if(IsDisposed||Disposing)return;preview.FinishImageCrop(false);TrackHistory();scenarioPreviewIssues=null;projectedTextStyles.Clear();try{var template=Read();var raw=ProjectEditorLayout(template);LabelSettings s=raw;VectorScene scene=null;
+  preparedInlineText=null;
   preview.SetGeometryReadOnly(LayoutVariantPreviewActive);
   var scenario=raw.Scenarios.Find(item=>item.Id==activeScenarioId);
   preview.HiddenElements.Clear();

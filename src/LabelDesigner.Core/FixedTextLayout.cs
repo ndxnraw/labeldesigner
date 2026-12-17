@@ -6,7 +6,7 @@ namespace EanEtikety {
  public static class FixedTextLayout {
   const double PointsPerStep = .1;
 
-  internal static double RequiredHeight(TextItem text,double width,double dpi){
+  public static double RequiredHeight(TextItem text,double width,double dpi){
    if(string.IsNullOrWhiteSpace(text.Text))return 0;
    if(text.Styles.Count>0)return RichFieldLayout.WrappedHeight(text,width)+.05;
    using var path=new GraphicsPath();

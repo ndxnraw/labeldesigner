@@ -26,7 +26,7 @@ public sealed class StudioMenuColors:ProfessionalColorTable {
 }
 public partial class MainForm {
  TableLayoutPanel studio,studioBody,codeInspector,textInspector;Panel inspectorHost;ListBox elementList;SplitContainer tableSplit;Label selectionTitle;bool studioSync;
- TextBox inspectText;NumericUpDown[] inspectNumbers;ComboBox inspectFont;CheckBox inspectBold,inspectAutoWidth;TextAlignmentChoices inspectAlignment;Button printPrimary;ContextMenuStrip exportMenu,viewMenu,zoomMenu;string studioStatusDetails;
+ TextBox inspectText;NumericUpDown[] inspectNumbers;FontChoiceButton inspectFont;CheckBox inspectBold,inspectAutoWidth;TextAlignmentChoices inspectAlignment;Button printPrimary;ContextMenuStrip exportMenu,viewMenu,zoomMenu;string studioStatusDetails;
  static TableLayoutPanel Stack(){var p=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(12)};p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));return p;}
  static void StackAdd(TableLayoutPanel p,Control c){c.Dock=DockStyle.Top;c.Margin=new Padding(0,4,0,8);c.TabIndex=p.Controls.Count;p.Controls.Add(c,0,p.RowCount++);p.RowStyles.Add(new RowStyle(SizeType.AutoSize));}
  void StackField(TableLayoutPanel p,string title,Control c){c.AccessibleName=title;var label=new Label{Text=title,AutoSize=true,UseMnemonic=false};label.TextChanged+=delegate{c.AccessibleName=label.Text;};StackAdd(p,label);StackAdd(p,c);}
@@ -102,11 +102,9 @@ public partial class MainForm {
   projectedTextStyleLabel=ManagementLayout.Description("");
   projectedTextStyleLabel.Name="projectedTextStyle";
   StackAdd(textInspector,projectedTextStyleLabel);
-  inspectFont=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
-  foreach(var item in ((DataGridViewComboBoxColumn)grid.Columns[8]).Items)inspectFont.Items.Add(item);
+  inspectFont=new FontChoiceButton{Name="inspectFont"};
+  inspectFont.Click+=delegate{ChooseInspectorFont();};
   typographyFields=InspectorPair(textInspector,Loc.T("Font"),inspectFont,Loc.T("Veľkosť (pt)"),inspectNumbers[4]);
-  FitInspectorCombo(inspectFont);
-  inspectFont.SelectedIndexChanged+=delegate{if(!studioSync)CommitInspector();};
   inspectAlignment=new TextAlignmentChoices{Name="inspectAlignment"};
   StackAdd(textInspector,inspectAlignment);
   inspectAlignment.AlignmentChanged+=delegate{if(!studioSync)CommitInspector();};
@@ -152,13 +150,15 @@ public partial class MainForm {
  void SyncStudio(){if(studio==null||studioSync)return;studioSync=true;try{UpdateWindowTitle();SyncConditionalTextStyle(preview.SelectedIndex);foreach(ToolStripItem item in exportMenu.Items)item.Enabled=pdf.Enabled;printPrimary.Enabled=pdf.Enabled;int index=preview.SelectedIndex;SyncImageInspector(index);SyncTableInspector(index);if(textEditBefore!=null&&textEditIndex!=index)FinishTextEditing(true);SyncElementList();
   bool layoutPreview=LayoutVariantPreviewActive;nums["Width"].Enabled=nums["Height"].Enabled=!layoutPreview;SyncRotation();SyncNamedInputBinding(index);bool locked=elementMetadata.Exists(m=>m.Index==index&&m.Locked);textInspector.Enabled=!locked;foreach(DataGridViewRow row in grid.Rows){row.ReadOnly=elementMetadata.Exists(m=>m.Index==row.Index&&m.Locked);if(!row.ReadOnly){row.Cells[0].ReadOnly=SelectedInputBinding(row.Index)!=null;for(int column=1;column<=4;column++)row.Cells[column].ReadOnly=layoutPreview;bool styled=TextStyleId(row.Index)!=null;row.Cells[5].ReadOnly=row.Cells[7].ReadOnly=row.Cells[8].ReadOnly=styled;}}bool mainLocked=elementMetadata.Exists(m=>m.Index==-1&&m.Locked);codeInspector.Enabled=!mainLocked;bool inStack=preview.InVerticalStack(index);bool mainInStack=preview.InVerticalStack(-1);codeStack.Visible=index==-1&&mainInStack;textStack.Visible=inStack;codeStack.Enabled=textStack.Enabled=!layoutPreview;nums["BarX"].Enabled=nums["BarY"].Enabled=!mainInStack&&!layoutPreview;centerBarcode.Enabled=!mainLocked&&!hideBarcode&&!mainInStack&&!layoutPreview;centerBarcode.Visible=index==-1;if(ShowSelectionInspector())return;bool isCode=index==-1||index==-2;codeInspector.Visible=isCode;textInspector.Visible=!isCode;if(isCode){SyncInspectorSections(-1,false);return;}var el=ElementTransform.Get(preview.Settings,index);if(el==null)return;bool text=index>=0,translated=text&&HasTextTranslations(index),bound=SelectedInputBinding(index)!=null;bool calculated=text&&elementMetadata.Exists(meta=>meta.Index==index&&meta.Calculation!=null);UpdateUnitLabels(textInspector);selectionTitle.Text=text?Loc.T("Text"):symbols[-3-index].Name;
   bool directText=text&&!translated&&!calculated&&!bound;
-  inspectText.Visible=directText;
+  bool inline=inlineText!=null&&textEditIndex==index;
+  inspectText.Visible=directText&&!inline;
   textTranslations.Visible=text&&!calculated&&!bound;
   textDataFormat.Visible=text;
   textCalculation.Visible=text&&!bound;
-  formattingBar.Visible=text;
+  formattingBar.Visible=text&&!inline;
   boldSelection.Visible=italicSelection.Visible=styleTextButton.Visible=directText;
-  typographyFields.Visible=textStylesAction.Visible=inspectBold.Visible=inspectAlignment.Visible=text;
+  typographyFields.Visible=inspectAlignment.Visible=text&&!inline;
+  textStylesAction.Visible=inspectBold.Visible=text;
   inspectNumbers[4].Enabled=text;inspectAutoWidth.Enabled=(!translated||bound)&&!inStack;inspectNumbers[0].Enabled=inspectNumbers[1].Enabled=!inStack&&!layoutPreview;inspectNumbers[2].Enabled=inspectNumbers[3].Enabled=!layoutPreview;
   textArtworkColor.Visible=text;
   if(text){
@@ -173,7 +173,7 @@ public partial class MainForm {
   }
   bool line=index<=-3&&symbols[-3-index].Shape!=null&&symbols[-3-index].Shape.IsLine;
   double[] values={el.X/unitFactor,el.Y/unitFactor,el.Width/unitFactor,el.Height/unitFactor,el.Font};for(int i=0;i<5;i++){inspectNumbers[i].Minimum=i<2?-500/(decimal)unitFactor:i==4?4:(i==3&&line?(decimal)ShapeContent.MinimumLineThickness:1)/(decimal)unitFactor;inspectNumbers[i].Maximum=i==4?144:500/(decimal)unitFactor;if(!inspectNumbers[i].ContainsFocus)inspectNumbers[i].Value=Math.Max(inspectNumbers[i].Minimum,Math.Min(inspectNumbers[i].Maximum,(decimal)values[i]));}
-  if(text){var row=grid.Rows[index];if(!inspectText.ContainsFocus||inspectedTextIndex!=index)inspectText.Text=Convert.ToString(row.Cells[0].Value);if(!inspectFont.Items.Contains(row.Cells[8].Value))inspectFont.Items.Add(row.Cells[8].Value);inspectFont.SelectedItem=row.Cells[8].Value;inspectBold.Checked=Convert.ToBoolean(row.Cells[6].Value);inspectAlignment.Centered=Convert.ToBoolean(row.Cells[7].Value);SyncTextFitInspector(row);SyncNamedTextStyleInspector(index);inspectedTextIndex=index;RefreshInspectorFormatting();}
+  if(text){var row=grid.Rows[index];if(!inspectText.ContainsFocus||inspectedTextIndex!=index)inspectText.Text=Convert.ToString(row.Cells[0].Value);inspectFont.Text=Convert.ToString(row.Cells[8].Value);headerTips.SetToolTip(inspectFont,inspectFont.Text);inspectBold.Checked=Convert.ToBoolean(row.Cells[6].Value);inspectAlignment.Centered=Convert.ToBoolean(row.Cells[7].Value);SyncTextFitInspector(row);SyncNamedTextStyleInspector(index);inspectedTextIndex=index;RefreshInspectorFormatting();}
   SyncInspectorSections(index,text);
  }finally{studioSync=false;}}
  static void InspectorVisible(Control field,bool visible){
@@ -183,7 +183,7 @@ public partial class MainForm {
   foreach(Control child in parent.Controls)
    if(child is Label&&parent.GetRow(child)==captionRow)child.Visible=visible;
  }
- void CommitInspector(){if(studioSync||loading||preview.Selection.Count!=1||elementMetadata.Exists(m=>m.Index==preview.SelectedIndex&&m.Locked))return;int index=preview.SelectedIndex;if(index>=0&&index<grid.Rows.Count){loading=true;try{var r=grid.Rows[index];if(SelectedInputBinding(index)==null)WriteStyledText(r,inspectText.Text);for(int i=LayoutVariantPreviewActive?4:0;i<5;i++)r.Cells[i+1].Value=(double)inspectNumbers[i].Value;r.Cells[6].Value=inspectBold.Checked;r.Cells[7].Value=inspectAlignment.Centered;if(TextStyleId(index)==null||!inspectFixedFit.Checked)r.Cells[9].Value=inspectAutoWidth.Checked;inspectFitMinimum.Maximum=inspectNumbers[4].Value;r.Cells[MinimumFitColumn].Value=inspectFixedFit.Checked?(double)inspectFitMinimum.Value:0d;if(inspectFont.SelectedItem!=null)r.Cells[8].Value=inspectFont.SelectedItem;}finally{loading=false;}StoreAutoGeometry(index);Changed(this,EventArgs.Empty);}else if(!LayoutVariantPreviewActive&&index<=-3&&-3-index<symbols.Count){var symbol=symbols[-3-index];symbol.X=(double)inspectNumbers[0].Value*unitFactor;symbol.Y=(double)inspectNumbers[1].Value*unitFactor;symbol.Width=(double)inspectNumbers[2].Value*unitFactor;symbol.Height=(double)inspectNumbers[3].Value*unitFactor;if(symbol.Matrix!=null&&BarcodeCatalog.Square(symbol.Matrix.Type))symbol.Height=symbol.Width;Changed(this,EventArgs.Empty);}}
+ void CommitInspector(){if(studioSync||loading||preview.Selection.Count!=1||elementMetadata.Exists(m=>m.Index==preview.SelectedIndex&&m.Locked))return;int index=preview.SelectedIndex;if(index>=0&&index<grid.Rows.Count){loading=true;try{var r=grid.Rows[index];if(SelectedInputBinding(index)==null)WriteStyledText(r,inspectText.Text);for(int i=LayoutVariantPreviewActive?4:0;i<5;i++)r.Cells[i+1].Value=(double)inspectNumbers[i].Value;r.Cells[6].Value=inspectBold.Checked;r.Cells[7].Value=inspectAlignment.Centered;if(TextStyleId(index)==null||!inspectFixedFit.Checked)r.Cells[9].Value=inspectAutoWidth.Checked;inspectFitMinimum.Maximum=inspectNumbers[4].Value;r.Cells[MinimumFitColumn].Value=inspectFixedFit.Checked?(double)inspectFitMinimum.Value:0d;}finally{loading=false;}StoreAutoGeometry(index);Changed(this,EventArgs.Empty);}else if(!LayoutVariantPreviewActive&&index<=-3&&-3-index<symbols.Count){var symbol=symbols[-3-index];symbol.X=(double)inspectNumbers[0].Value*unitFactor;symbol.Y=(double)inspectNumbers[1].Value*unitFactor;symbol.Width=(double)inspectNumbers[2].Value*unitFactor;symbol.Height=(double)inspectNumbers[3].Value*unitFactor;if(symbol.Matrix!=null&&BarcodeCatalog.Square(symbol.Matrix.Type))symbol.Height=symbol.Width;Changed(this,EventArgs.Empty);}}
  void StyleStudioMenus(){foreach(var menu in new[]{featureMenu,projectMenu,insertMenu,exportMenu,viewMenu,zoomMenu,canvasLayoutMenu,rotationMenu,layerMenu})if(menu!=null){menu.Renderer=new StudioFeatureRenderer(dark);menu.ForeColor=StudioTheme.Text(dark);if(menu==layerMenu)foreach(ToolStripItem item in menu.Items)if(item is StudioIconMenuItem icon)icon.RefreshIcon(menu.ForeColor,(int)(20*PanelScale));}}
  void RefreshStudioMenus(){RefreshHeaderActions();foreach(var menu in new[]{exportMenu,viewMenu,zoomMenu,rotationMenu,layerMenu})if(menu!=null)foreach(ToolStripItem item in menu.Items){item.Text=Loc.T(item.Text);var dropdown=item as ToolStripDropDownItem;if(dropdown!=null)foreach(ToolStripItem child in dropdown.DropDownItems)child.Text=Loc.T(child.Text);}RefreshCanvasLayout();RefreshCanvasZoom();UpdateToolbarLayout();}
  void LoadStudioLayout(){try{string path=startupPath+".layout";if(!File.Exists(path))return;var v=File.ReadAllLines(path);tableSplit.Panel2Collapsed=v[0]!="1";LoadStudioPanels(v);LoadCanvasViewOptions(v);int size;if(v.Length>3&&int.TryParse(v[3],out size))Shown+=delegate{if(!tableSplit.Panel2Collapsed)tableSplit.SplitterDistance=Math.Max(tableSplit.Panel1MinSize,Math.Min(tableSplit.Height-tableSplit.Panel2MinSize-6,size));};}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
@@ -195,6 +195,7 @@ public partial class MainForm {
   finally{oldParent.Controls.Add(language);oldParent.Controls.SetChildIndex(language,Math.Min(oldIndex,oldParent.Controls.Count-1));}
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(InlineToolbarKey(key))return true;
   keyboardHeaderFocus=(key&Keys.KeyCode)==Keys.Tab;
   if(ProcessProjectKey(key))return true;
   if(key==EditorShortcutBindings.SearchKey){ShowEditorCommandSearch();return true;}

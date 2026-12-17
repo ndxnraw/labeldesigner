@@ -1730,3 +1730,10 @@ Modul	Module	Modul	Modul
 Typ pridáte medzi obľúbené hviezdičkou alebo Ctrl+D.	Use the star or Ctrl+D to add a favorite type.	Typ přidáte do oblíbených hvězdičkou nebo Ctrl+D.	A csillaggal vagy a Ctrl+D billentyűkkel adhat hozzá kedvenc típust.
 Tu sa zobrazia naposledy použité typy kódov.	Recently used code types appear here.	Zde se zobrazí naposledy použité typy kódů.	Itt jelennek meg a legutóbb használt kódtípusok.
 Nenašiel sa žiadny typ. Zmeňte filter alebo hľadaný text.	No matches. Change the filter or search text.	Nenalezen žádný typ. Změňte filtr nebo hledaný text.	Nincs találat. Módosítsa a szűrőt vagy a keresett szöveget.
+Vybrať písmo	Choose font	Vybrat písmo	Betűtípus kiválasztása
+Vyhľadať písmo	Search fonts	Vyhledat písmo	Betűtípus keresése
+Žiadne písma v tomto výbere.	No fonts match this selection.	V tomto výběru nejsou žádná písma.	Nincs a kiválasztásnak megfelelő betűtípus.
+Zväčšiť písmo	Increase font size	Zvětšit písmo	Betűméret növelése
+Zmenšiť písmo	Decrease font size	Zmenšit písmo	Betűméret csökkentése
+Zväčšiť rám	Grow frame	Zvětšit rám	Keret növelése
+Tab otvorí lištu. Ctrl+Shift+F vyberie písmo.	Tab moves to the toolbar. Ctrl+Shift+F opens the font picker.	Tab přejde na lištu. Ctrl+Shift+F otevře výběr písma.	A Tab az eszköztárra lép. A Ctrl+Shift+F megnyitja a betűtípus-választót.

@@ -14,10 +14,25 @@
   popis sa nestráca. Uložené veľkosti aj starý XML predvolený údaj 8 bodov sa nemenia.
 - Text vo vlastnostiach sa mení aj na etikete priebežne počas písania.
   **Enter** potvrdí, **Shift+Enter** vloží nový riadok, **Esc** obnoví pôvodný text.
-- Dvojklik na text na etikete otvorí vstup priamo na plátne. Formátovanie meníte
-  vo vlastnostiach. Enter alebo opustenie vstupu potvrdí úpravu; Esc obnoví celý
-  pôvodný rámček aj obsah. Pri otočenom texte je vstup čitateľný vodorovne,
-  výsledný text zachováva pôvodnú rotáciu. Zamknuté prvky nemožno upravovať.
+- Dvojklik na obyčajný text alebo F2 v zozname prvkov otvorí úpravu priamo
+  na plátne. Lišta sa umiestni nad text alebo pod neho. Pri malom priestore
+  sú ďalšie voľby pod **…**. Klávesom Tab prejdete z textu na lištu.
+  Pri otočenom texte sa píše vodorovne a výstup si zachová natočenie.
+  Pomenované vstupy, preklady a výpočty otvárajú príslušné nastavenia.
+  Zamknuté prvky nemožno upravovať.
+- **Ctrl+B** a **Ctrl+I** zmenia označený úsek. Písmo, veľkosť, farba
+  a zarovnanie platia pre celé pole. Počas písania sa **Ctrl+Z** a **Ctrl+Y**
+  vzťahujú na otvorenú úpravu. **Esc** obnoví obsah, formátovanie aj rám.
+- **Ctrl+Shift+F** alebo názov písma otvorí výber z nainštalovaných písiem.
+  Zoznam má vlastné ukážky a vedľa neho je náhľad poľa. **Ctrl+F** vyberie
+  hľadanie a **Ctrl+D** prepne obľúbené písmo. Nastavenia obsahujú iba názvy
+  obľúbených a šiestich nedávno použitých písiem. Sú uložené lokálne.
+- Lišta uvádza skutočnú veľkosť textu po prispôsobení. Pri pretečení môžete
+  zapnúť prispôsobenie s minimom 6 pt (najviac aktuálna veľkosť) alebo zväčšiť
+  výšku rámu po dolný okraj etikety. Nastavené minimum zostane zachované.
+  Pri variantnom rozložení, v zvislej skupine a pri otočení textu sa výška
+  cez lištu nemení. Pracovné pole môže byť počas písania väčšie ako rám na
+  etikete. Kontrola používa rozmery výstupu, ktoré overíte v náhľade tlače.
 - **Šírka podľa textu** je predvolená pre nové texty a úvodný názov produktu.
   Rámček rastie aj sa zužuje podľa obsahu; výška podľa potreby narastie pre nové
   riadky alebo zalomenie. Rozmery sú obmedzené priestorom etikety. Ručná zmena

@@ -66,6 +66,8 @@ public class WorkspaceOptions {
  public List<string> FavoriteTemplates=new();
  public List<string> FavoriteCodes=new();
  public List<string> RecentCodes=new();
+ public List<string> FavoriteFonts=new();
+ public List<string> RecentFonts=new();
  public bool CompactTemplates;
 }
 public class RecoveryDocument {public string OriginalPath,Title;public DateTime SavedUtc;public LabelSettings Label;}
@@ -135,6 +137,8 @@ public sealed class WorkspaceStore:IDisposable {
   Options.FavoriteTemplates??=new();
   Options.FavoriteCodes??=new();
   Options.RecentCodes??=new();
+  Options.FavoriteFonts??=new();
+  Options.RecentFonts??=new();
   recovery=CreateRecovery();
  }
  public void SaveOptions(){
