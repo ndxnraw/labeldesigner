@@ -637,7 +637,25 @@ class BackgroundBatchTests {
   Call(records,"ProcessCmdKey",new Message(),Keys.Control|Keys.D2);
   Check((bool)Call(steps,"ProcessCmdKey",new Message(),Keys.Control|Keys.PageUp)&&steps.SelectedIndex==1,
    "keyboard returns to mapping");
+  Call(owner,"ResetHistory",true);
+  var canvas=Field<PreviewPanel>(owner,"preview");
+  canvas.SelectMany(new[]{-1,0},false);
+  Check(canvas.Selection.Count==2,"two selected elements before batch preparation");
   Call(c,"Prepare");
+  Check(canvas.Selection.Count==2&&canvas.Selection.Contains(-1)&&canvas.Selection.Contains(0),
+   "preparation preserves the editor selection");
+  Check(Field<BatchSetup>(owner,"batchSetup").QuantityColumn==4&&Field<bool>(owner,"dirty"),"mapping marks the template as changed");
+  Call(owner,"StepHistory",false);
+  Check(Field<BatchSetup>(owner,"batchSetup").QuantityColumn==-1,"undo restores the earlier mapping");
+  Call(owner,"StepHistory",true);
+  Check(Field<BatchSetup>(owner,"batchSetup").QuantityColumn==4,"redo restores the prepared mapping");
+  string project=Path.Combine(dir,"mapped.ean.xml");
+  Call(owner,"SaveDocument",project);
+  Check(Engine.Load(project).Batch.QuantityColumn==4,"project retains the new quantity mapping");
+  Call(owner,"ResetHistory",true);
+  Call(c,"Prepare");
+  Check(!Field<bool>(owner,"dirty")&&!Field<EditHistory>(owner,"history").CanUndo,
+   "identical preparation does not dirty the saved template or add history");
   Check(records.RowCount==3,"a newly prepared batch starts with all rows despite an earlier filter");
   var print=Field<Button>(c,"printSelected");
   Find<Button>("batchFilter1").PerformClick();

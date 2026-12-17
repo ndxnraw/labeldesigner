@@ -148,7 +148,7 @@ namespace EanEtikety {
      format=review.Format;
      profile=review.Profile;
     }
-    owner.ChangeDocument(s=>s.Batch=candidate);setup=candidate;Clear();reviewEmpty=false;batch=prepared;comparisonTable=table;
+    StoreBatchSetup(candidate);setup=candidate;Clear();reviewEmpty=false;batch=prepared;comparisonTable=table;
     reviewFormat=format;reviewProfile=profile;reviewVariantMedia=variantMedia;
     routedReview=routed;reviewProfiles=profiles;records.Columns["template"].Visible=routed;
     csvLineNumbers=table!=null&&table.HasCsvLineNumbers;
@@ -169,6 +169,16 @@ namespace EanEtikety {
     if(batch.Count>0){batchSteps.SelectedIndex=ReviewStep;records.CurrentCell=records.Rows[0].Cells[0];records.Focus();}
     }catch(Exception ex){owner.Error(ex);}
     finally{if(mappingSplit.Visible)ScheduleSample();}
+   }
+   void StoreBatchSetup(BatchSetup candidate){
+    // Applying a whole label here also rebuilds the canvas and clears multi-selection.
+    owner.CommitInspectorIfFocused();
+    if(ProjectXml.Encode(owner.batchSetup)==ProjectXml.Encode(candidate))return;
+    owner.TrackHistory();
+    owner.batchSetup=candidate.Copy();
+    owner.dirty=true;
+    owner.UpdateWindowTitle();
+    owner.TrackHistory();
    }
    void SelectAll(bool selected){SetIncluded(record=>selected);}
    void SetIncluded(Predicate<BatchRecord> selected){

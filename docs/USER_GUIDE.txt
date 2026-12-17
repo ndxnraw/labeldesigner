@@ -162,6 +162,9 @@ Pripraviť dávku otvorí Kontrolu so záznamami, náhľadom etikety, súhrnom,
 problémami dát a akciami porovnania, exportu a tlače.
 Generované záznamy alebo platná predvoľba s hlavičkou môžu prejsť zo Zdroja
 priamo do Kontroly. Pri chýbajúcich hlavičkách skontrolujte mapovanie.
+Príprava dávky zachová výber prvkov na plátne. Zmenu mapovania môžete
+vrátiť cez Späť a Znova. Opakovaná príprava s rovnakým mapovaním
+neoznačí uložený projekt ako zmenený.
 
 V kroku Kontrola zobrazíte všetky záznamy, chyby, upozornenia alebo vybrané
 riadky. Filter nemení výber na tlač. Zaškrtávacie políčko v hlavičke

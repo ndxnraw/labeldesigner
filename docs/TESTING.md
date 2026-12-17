@@ -26,6 +26,9 @@ verifies positional confirmation, cancellation and invalidation.
 `BackgroundBatchTests` also exercises file drop, keyboard column search,
 inline examples with leading zeros, physical CSV lines, preview resizing,
 error, warning and selection filters and the scope of the header checkbox.
+It verifies that preparing a batch preserves canvas multi-selection, mapping
+edits survive undo, redo and saving, and preparing the same mapping again
+leaves the saved template unchanged.
 It captures the three steps at 1024 × 640 and the minimum 760 × 540 and checks
 layouts with fonts scaled to 100%, 150% and 200%. `BatchImportTests` checks
 the routed preview on an XLSX sheet with gaps before the first record.

@@ -158,7 +158,7 @@ namespace EanEtikety {
    }
 
    void PersistPresets() {
-    owner.ChangeDocument(s=>s.Batch=setup);
+    StoreBatchSetup(setup);
    }
 
    void ShowPresets() {

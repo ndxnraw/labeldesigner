@@ -202,14 +202,26 @@ namespace EanEtikety {
     layout.Controls.Add(footer,0,2);
    }
 
+   // Numeric and status changes must not resize the surrounding table layout.
+   static Panel FixedLine(Label label){
+    Line(label);
+    var line=new Panel{Dock=DockStyle.Top,Margin=Padding.Empty,Height=label.Height};
+    label.Dock=DockStyle.None;
+    label.Width=line.ClientSize.Width;
+    label.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
+    label.FontChanged+=delegate{line.Height=label.Font.Height+8;};
+    line.Controls.Add(label);
+    return line;
+   }
+
    void BuildReviewStep(Panel page){
     page.AutoScroll=false;
     var layout=StepLayout();
     page.Controls.Add(layout);
     var top=Stack();top.Padding=Padding.Empty;
     layout.Controls.Add(top,0,0);
-    Line(preparedInfo);
-    top.Controls.Add(preparedInfo,0,0);
+    var preparedLine=FixedLine(preparedInfo);
+    top.Controls.Add(preparedLine,0,0);
     top.Controls.Add(BuildFilters(),0,1);
     ConfigureGrid(records);
     records.AccessibleName=Loc.T("Pripravené záznamy");
@@ -225,17 +237,12 @@ namespace EanEtikety {
     layout.Controls.Add(reviewSplit,0,1);
     var footer=Stack();footer.TabIndex=2;footer.Padding=Padding.Empty;
     Line(detail);footer.Controls.Add(detail,0,0);
-    Line(selectionInfo);selectionInfo.Name="batchSummary";
-    var summaryLine=new Panel{Dock=DockStyle.Top,Margin=Padding.Empty,Height=selectionInfo.Height};
-    selectionInfo.Dock=DockStyle.None;
-    selectionInfo.Width=summaryLine.ClientSize.Width;
-    selectionInfo.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
-    selectionInfo.FontChanged+=delegate{summaryLine.Height=selectionInfo.Font.Height+8;};
-    summaryLine.Controls.Add(selectionInfo);
+    selectionInfo.Name="batchSummary";
+    var summaryLine=FixedLine(selectionInfo);
     footer.Controls.Add(summaryLine,0,1);
     void FitReview(){
      bool compact=layout.Height<layout.Font.Height*9+90;
-     preparedInfo.Visible=!compact||detail.Text.Length==0;
+     preparedLine.Visible=!compact||detail.Text.Length==0;
     }
     layout.SizeChanged+=delegate{FitReview();};
     layout.FontChanged+=delegate{FitReview();};
