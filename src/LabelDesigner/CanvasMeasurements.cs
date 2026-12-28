@@ -5,17 +5,22 @@ using System.Windows.Forms;
 
 namespace EanEtikety {
  public partial class MainForm {
+  void ToggleCanvasOption(string name){
+   var item=(ToolStripMenuItem)viewMenu.Items[name];
+   item.Checked=!item.Checked;
+  }
+
   void AddCanvasViewOptions(ContextMenuStrip menu) {
    menu.Items.Add(new ToolStripSeparator());
-   var rulers = new ToolStripMenuItem(Loc.T("Pravítka")) {
-    Name = "canvasRulers", Checked = preview.ShowRulers, CheckOnClick = true
-   };
-   rulers.CheckedChanged += delegate { preview.ShowRulers = rulers.Checked; };
+   var rulers=EditorMenuItem("rulers");
+   rulers.Name="canvasRulers";
+   rulers.Checked=preview.ShowRulers;
+   rulers.CheckedChanged+=delegate{preview.ShowRulers=rulers.Checked;};
    menu.Items.Add(rulers);
-   var snapping = new ToolStripMenuItem(Loc.T("Prichytávať pri presúvaní")) {
-    Name = "canvasSnapping", Checked = preview.SnapToGuides, CheckOnClick = true
-   };
-   snapping.CheckedChanged += delegate { preview.SnapToGuides = snapping.Checked; };
+   var snapping=EditorMenuItem("snapping");
+   snapping.Name="canvasSnapping";
+   snapping.Checked=preview.SnapToGuides;
+   snapping.CheckedChanged+=delegate{preview.SnapToGuides=snapping.Checked;};
    menu.Items.Add(snapping);
   }
 

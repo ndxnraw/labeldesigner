@@ -5,6 +5,7 @@ public partial class MainForm {
  BatchSetup batchSetup=new BatchSetup();List<ElementMeta> elementMetadata=new List<ElementMeta>();List<VariableField> variables=new List<VariableField>();SheetLayout sheetLayout=new SheetLayout();bool hideBarcode;
  void InitializeWorkspace(){datePreviewTimer.Tick+=delegate{RefreshDatePreview();};datePreviewTimer.Start();var starter=Read();history=new EditHistory();history.Reset(starter);savedDocument=ProjectXml.Encode(starter);try{workspace=new WorkspaceStore(startupPath);}catch(Exception ex){status.Text=ex.Message;}
   InitializeProjectTabs(starter);
+  LoadQuickTools();
   Shown+=delegate{OfferRecovery();};
   FormClosed+=delegate{foreach(var tab in openProjects)ReleaseRecovery(tab,true);};
   Disposed+=delegate{

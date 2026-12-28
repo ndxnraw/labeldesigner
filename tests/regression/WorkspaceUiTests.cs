@@ -649,8 +649,8 @@ class WorkspaceUiTests {
   Call(main,"Apply",template);Call(main,"ResetHistory",true);
   Check(Field<System.Collections.Generic.List<LabelIssue>>(main,"labelIssues").Any(issue=>issue.Message.Contains(missing)),
    "editing an imported project immediately lists its missing typeface");
-  Call(main,"BuildProjectMenu");
-  var menu=Field<ContextMenuStrip>(main,"projectMenu");
+  Call(main,"BuildTemplateMenu");
+  var menu=Field<ContextMenuStrip>(main,"templateMenu");
   var command=menu.Items.OfType<ToolStripMenuItem>().Single(item=>item.Text==Loc.T("Kontrola písiem…"));
   Review(false);
   Check(ActiveLabel(main).Texts[0].FontName==missing,"closing the preview leaves the document typeface untouched");

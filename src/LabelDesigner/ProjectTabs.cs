@@ -253,8 +253,8 @@ namespace EanEtikety {
 
   bool ProcessProjectKey(Keys key) {
    if(key==NextProjectKey||key==PreviousProjectKey){CycleProjectTab(key==NextProjectKey?1:-1);return true;}
-   if(key==NewProjectKey){if(CanSwitchProjects())NewProjectTab();return true;}
-   if(key==CloseProjectKey){CloseProjectTab();return true;}
+   if(key==NewProjectKey){if(CanSwitchProjects()){RememberCommand("new-project");NewProjectTab();}return true;}
+   if(key==CloseProjectKey){RememberCommand("close-project");CloseProjectTab();return true;}
    return false;
   }
  }

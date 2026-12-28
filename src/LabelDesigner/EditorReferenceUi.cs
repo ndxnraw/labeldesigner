@@ -38,17 +38,17 @@ namespace EanEtikety {
  public partial class MainForm {
   EditorReference editorReference;
 
+  void ToggleEditorReference(){
+   if(editorReference!=null)ChangeDocument(label=>label.EditorReference=label.EditorReference with {Hidden=!label.EditorReference.Hidden});
+  }
+
   void AddEditorReferenceMenu(ContextMenuStrip menu){
-   menu.Items.Add(FeatureItem("Referenčný podklad…",HeaderIcon.Image,EditEditorReference));
-   var show=FeatureItem("Zobraziť referenčný podklad",HeaderIcon.Visibility,delegate{
-    if(editorReference!=null)ChangeDocument(label=>label.EditorReference=label.EditorReference with {Hidden=!label.EditorReference.Hidden});
-   });
+   menu.Items.Add(EditorMenuItem("reference"));
+   var show=EditorMenuItem("reference-visible");
    show.Name="editorReferenceVisible";
+   show.Enabled=true; // Re-evaluate the loaded document when the menu opens.
    menu.Items.Add(show);
-   menu.Opening+=delegate{
-    show.Enabled=editorReference!=null;
-    show.Checked=editorReference is {Hidden:false};
-   };
+   menu.Opening+=delegate{show.Checked=editorReference is {Hidden:false};};
   }
 
   void EditEditorReference(){

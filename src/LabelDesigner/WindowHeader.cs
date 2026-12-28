@@ -27,7 +27,7 @@ public partial class MainForm {
      int side=Math.Max(LogicalToDeviceUnits(36),history.Font.Height+12);
      history.Size=new Size(side,side);
     }
-   if(compactHeaderCommands!=null)FitEditorCommands(editorTools,compactHeaderCommands);
+   if(compactHeaderCommands!=null)FitHeader();
    float dpi=DeviceDpi/96f;
    float height=ToolbarHeight(editorTools,editorTools.ClientSize.Width,(int)Math.Ceiling(44*dpi));
    if(Math.Abs(studio.RowStyles[0].Height-height)>.5)studio.RowStyles[0].Height=height;

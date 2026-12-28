@@ -1740,3 +1740,22 @@ Zväčšiť písmo	Increase font size	Zvětšit písmo	Betűméret növelése
 Zmenšiť písmo	Decrease font size	Zmenšit písmo	Betűméret csökkentése
 Zväčšiť rám	Grow frame	Zvětšit rám	Keret növelése
 Tab otvorí lištu. Ctrl+Shift+F vyberie písmo.	Tab moves to the toolbar. Ctrl+Shift+F opens the font picker.	Tab přejde na lištu. Ctrl+Shift+F otevře výběr písma.	A Tab az eszköztárra lép. A Ctrl+Shift+F megnyitja a betűtípus-választót.
+Najprv dokončite úpravu na plátne.	Finish the current canvas edit first.	Nejprve dokončete úpravu na plátně.	Előbb fejezze be a szerkesztést a vásznon.
+Spustiť	Run	Spustit	Futtatás
+Skratky…	Shortcuts…	Zkratky…	Billentyűk…
+Pripnúť	Pin	Připnout	Rögzítés
+Odopnúť	Unpin	Odepnout	Rögzítés feloldása
+Obnoviť predvolené	Restore defaults	Obnovit výchozí	Alapértékek visszaállítása
+Rýchle nástroje	Quick tools	Rychlé nástroje	Gyorseszközök
+Prispôsobiť rýchle nástroje…	Customize quick tools…	Přizpůsobit rychlé nástroje…	Gyorseszközök testreszabása…
+Panel vlastností	Properties panel	Panel vlastností	Tulajdonságok panel
+Skontrolujte chyby etikety pomocou F8.	Press F8 to review label errors.	Stisknutím F8 zkontrolujte chyby etikety.	Az F8 billentyűvel ellenőrizze a címke hibáit.
+Nie je k dispozícii ďalší krok.	No further steps available.	Další krok není k dispozici.	Nincs további lépés.
+Najprv vložte referenčný podklad.	Add a reference background first.	Nejprve vložte referenční podklad.	Először adjon hozzá referenciahátteret.
+Hlavný kód je už zobrazený.	The main barcode is already visible.	Hlavní kód je již zobrazen.	A fő vonalkód már látható.
+Vyberte jeden odomknutý text.	Select one unlocked text field.	Vyberte jedno odemčené textové pole.	Válasszon egy nem zárolt szövegmezőt.
+Prepnite na základné rozloženie.	Switch to the base layout.	Přepněte na základní rozložení.	Váltson az alapelrendezésre.
+Vyberte aspoň dva prvky alebo zvislú skupinu.	Select at least two elements or a vertical group.	Vyberte alespoň dva prvky nebo svislou skupinu.	Jelöljön ki legalább két elemet vagy egy függőleges csoportot.
+Vyberte prvok alebo skupinu.	Select an element or group.	Vyberte prvek nebo skupinu.	Válasszon egy elemet vagy csoportot.
+Najviac 50 textových polí.	Maximum 50 text fields.	Nejvýše 50 textových polí.	Legfeljebb 50 szövegmező.
+Lišta sa zmenila v inom okne. Otvorte nastavenia lišty znova.	The toolbar changed in another window. Reopen toolbar settings.	Lišta se změnila v jiném okně. Otevřete nastavení lišty znovu.	Az eszköztár egy másik ablakban megváltozott. Nyissa meg újra a beállításait.

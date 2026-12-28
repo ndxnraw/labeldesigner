@@ -60,7 +60,7 @@ public partial class MainForm {
   old.Visible=false;Controls.Remove(old);old.Parent=new Panel();legacyStudio=old.Parent;
   preview.ElementSelected+=delegate{SyncStudio();};grid.CellEnter+=delegate{if(!loading)SyncStudio();};grid.CellClick+=delegate{if(!loading)SyncStudio();};grid.CellValueChanged+=delegate{if(!loading)SyncStudio();};preview.SizeChanged+=delegate{PositionInlineText();};preview.Scroll+=delegate{PositionInlineText();};preview.EditFinished+=delegate{SyncStudio();};TextChanged+=delegate{UpdateWindowTitle();};
 
-  Disposed+=delegate{captionDelay.Dispose();headerTips.Dispose();legacyStudio.Dispose();foreach(var menu in new[]{zoomMenu,canvasLayoutMenu,exportMenu,viewMenu,projectMenu,insertMenu})menu.Dispose();};LoadStudioLayout();studioPanelsReady=true;FormClosing+=delegate{SaveStudioLayout();};MinimumSize=new Size(1024,640);Size=new Size(1440,900);ApplyTheme();Gs1State();SyncStudio();InitializeWindowHeader();ResumeLayout(true);UpdateToolbarLayout();
+  Disposed+=delegate{captionDelay.Dispose();headerTips.Dispose();legacyStudio.Dispose();foreach(var menu in new[]{zoomMenu,canvasLayoutMenu,exportMenu,viewMenu,projectMenu,insertMenu,templateMenu,dataMenu,quickMenu})menu.Dispose();};LoadStudioLayout();studioPanelsReady=true;FormClosing+=delegate{SaveStudioLayout();};MinimumSize=new Size(1024,640);Size=new Size(1440,900);ApplyTheme();Gs1State();SyncStudio();InitializeWindowHeader();ResumeLayout(true);UpdateToolbarLayout();
  }
  Control legacyStudio;Button centerBarcode;
  class StudioItem{public int Index;public string Name;public override string ToString(){return Name;}}
@@ -147,7 +147,7 @@ public partial class MainForm {
   StackAdd(textRules.Body,textStack);
   StackAdd(textInspector,Btn(Loc.T("Odstrániť prvok"),RemoveSelected,HeaderIcon.Delete));
  }
- void SyncStudio(){if(studio==null||studioSync)return;studioSync=true;try{UpdateWindowTitle();SyncConditionalTextStyle(preview.SelectedIndex);foreach(ToolStripItem item in exportMenu.Items)item.Enabled=pdf.Enabled;printPrimary.Enabled=pdf.Enabled;int index=preview.SelectedIndex;SyncImageInspector(index);SyncTableInspector(index);if(textEditBefore!=null&&textEditIndex!=index)FinishTextEditing(true);SyncElementList();
+ void SyncStudio(){if(studio==null||studioSync)return;studioSync=true;try{UpdateWindowTitle();SyncConditionalTextStyle(preview.SelectedIndex);foreach(ToolStripItem item in exportMenu.Items)item.Enabled=pdf.Enabled;printPrimary.Enabled=pdf.Enabled;SyncQuickTools();int index=preview.SelectedIndex;SyncImageInspector(index);SyncTableInspector(index);if(textEditBefore!=null&&textEditIndex!=index)FinishTextEditing(true);SyncElementList();
   bool layoutPreview=LayoutVariantPreviewActive;nums["Width"].Enabled=nums["Height"].Enabled=!layoutPreview;SyncRotation();SyncNamedInputBinding(index);bool locked=elementMetadata.Exists(m=>m.Index==index&&m.Locked);textInspector.Enabled=!locked;foreach(DataGridViewRow row in grid.Rows){row.ReadOnly=elementMetadata.Exists(m=>m.Index==row.Index&&m.Locked);if(!row.ReadOnly){row.Cells[0].ReadOnly=SelectedInputBinding(row.Index)!=null;for(int column=1;column<=4;column++)row.Cells[column].ReadOnly=layoutPreview;bool styled=TextStyleId(row.Index)!=null;row.Cells[5].ReadOnly=row.Cells[7].ReadOnly=row.Cells[8].ReadOnly=styled;}}bool mainLocked=elementMetadata.Exists(m=>m.Index==-1&&m.Locked);codeInspector.Enabled=!mainLocked;bool inStack=preview.InVerticalStack(index);bool mainInStack=preview.InVerticalStack(-1);codeStack.Visible=index==-1&&mainInStack;textStack.Visible=inStack;codeStack.Enabled=textStack.Enabled=!layoutPreview;nums["BarX"].Enabled=nums["BarY"].Enabled=!mainInStack&&!layoutPreview;centerBarcode.Enabled=!mainLocked&&!hideBarcode&&!mainInStack&&!layoutPreview;centerBarcode.Visible=index==-1;if(ShowSelectionInspector())return;bool isCode=index==-1||index==-2;codeInspector.Visible=isCode;textInspector.Visible=!isCode;if(isCode){SyncInspectorSections(-1,false);return;}var el=ElementTransform.Get(preview.Settings,index);if(el==null)return;bool text=index>=0,translated=text&&HasTextTranslations(index),bound=SelectedInputBinding(index)!=null;bool calculated=text&&elementMetadata.Exists(meta=>meta.Index==index&&meta.Calculation!=null);UpdateUnitLabels(textInspector);selectionTitle.Text=text?Loc.T("Text"):symbols[-3-index].Name;
   bool directText=text&&!translated&&!calculated&&!bound;
   bool inline=inlineText!=null&&textEditIndex==index;
@@ -184,8 +184,8 @@ public partial class MainForm {
    if(child is Label&&parent.GetRow(child)==captionRow)child.Visible=visible;
  }
  void CommitInspector(){if(studioSync||loading||preview.Selection.Count!=1||elementMetadata.Exists(m=>m.Index==preview.SelectedIndex&&m.Locked))return;int index=preview.SelectedIndex;if(index>=0&&index<grid.Rows.Count){loading=true;try{var r=grid.Rows[index];if(SelectedInputBinding(index)==null)WriteStyledText(r,inspectText.Text);for(int i=LayoutVariantPreviewActive?4:0;i<5;i++)r.Cells[i+1].Value=(double)inspectNumbers[i].Value;r.Cells[6].Value=inspectBold.Checked;r.Cells[7].Value=inspectAlignment.Centered;if(TextStyleId(index)==null||!inspectFixedFit.Checked)r.Cells[9].Value=inspectAutoWidth.Checked;inspectFitMinimum.Maximum=inspectNumbers[4].Value;r.Cells[MinimumFitColumn].Value=inspectFixedFit.Checked?(double)inspectFitMinimum.Value:0d;}finally{loading=false;}StoreAutoGeometry(index);Changed(this,EventArgs.Empty);}else if(!LayoutVariantPreviewActive&&index<=-3&&-3-index<symbols.Count){var symbol=symbols[-3-index];symbol.X=(double)inspectNumbers[0].Value*unitFactor;symbol.Y=(double)inspectNumbers[1].Value*unitFactor;symbol.Width=(double)inspectNumbers[2].Value*unitFactor;symbol.Height=(double)inspectNumbers[3].Value*unitFactor;if(symbol.Matrix!=null&&BarcodeCatalog.Square(symbol.Matrix.Type))symbol.Height=symbol.Width;Changed(this,EventArgs.Empty);}}
- void StyleStudioMenus(){foreach(var menu in new[]{featureMenu,projectMenu,insertMenu,exportMenu,viewMenu,zoomMenu,canvasLayoutMenu,rotationMenu,layerMenu})if(menu!=null){menu.Renderer=new StudioFeatureRenderer(dark);menu.ForeColor=StudioTheme.Text(dark);if(menu==layerMenu)foreach(ToolStripItem item in menu.Items)if(item is StudioIconMenuItem icon)icon.RefreshIcon(menu.ForeColor,(int)(20*PanelScale));}}
- void RefreshStudioMenus(){RefreshHeaderActions();foreach(var menu in new[]{exportMenu,viewMenu,zoomMenu,rotationMenu,layerMenu})if(menu!=null)foreach(ToolStripItem item in menu.Items){item.Text=Loc.T(item.Text);var dropdown=item as ToolStripDropDownItem;if(dropdown!=null)foreach(ToolStripItem child in dropdown.DropDownItems)child.Text=Loc.T(child.Text);}RefreshCanvasLayout();RefreshCanvasZoom();UpdateToolbarLayout();}
+ void StyleStudioMenus(){foreach(var menu in new[]{featureMenu,projectMenu,insertMenu,templateMenu,dataMenu,quickMenu,exportMenu,viewMenu,zoomMenu,canvasLayoutMenu,rotationMenu,layerMenu})if(menu!=null){menu.Renderer=new StudioFeatureRenderer(dark);menu.ForeColor=StudioTheme.Text(dark);foreach(ToolStripItem item in menu.Items)if(item is StudioIconMenuItem icon)icon.RefreshIcon(menu.ForeColor,(int)(20*PanelScale));}}
+ void RefreshStudioMenus(){RefreshHeaderActions();RefreshCommandHints();foreach(var menu in new[]{exportMenu,viewMenu,zoomMenu,rotationMenu,layerMenu})if(menu!=null)foreach(ToolStripItem item in menu.Items){item.Text=Loc.T(item.Text);var dropdown=item as ToolStripDropDownItem;if(dropdown!=null)foreach(ToolStripItem child in dropdown.DropDownItems)child.Text=Loc.T(child.Text);}RefreshCanvasLayout();RefreshCanvasZoom();UpdateToolbarLayout();}
  void LoadStudioLayout(){try{string path=startupPath+".layout";if(!File.Exists(path))return;var v=File.ReadAllLines(path);tableSplit.Panel2Collapsed=v[0]!="1";LoadStudioPanels(v);LoadCanvasViewOptions(v);int size;if(v.Length>3&&int.TryParse(v[3],out size))Shown+=delegate{if(!tableSplit.Panel2Collapsed)tableSplit.SplitterDistance=Math.Max(tableSplit.Panel1MinSize,Math.Min(tableSplit.Height-tableSplit.Panel2MinSize-6,size));};}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
  void SaveStudioLayout(){try{RememberStudioPanelWidths();Atomic(startupPath+".layout",delegate(string p){Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllLines(p,new[]{TableVisibleInLayout?"1":"0",leftOpen?"1":"0",rightOpen?"1":"0",tableSplit.SplitterDistance.ToString(),leftPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),inspectorPanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),preview.ShowRulers?"1":"0",preview.SnapToGuides?"1":"0"});});}catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}}
  void StudioPreferences(){using(var dialog=new Form{Text=Loc.T("Nastavenia"),Size=new Size(440,330),MinimumSize=new Size(360,260),StartPosition=FormStartPosition.CenterParent,Font=Font,ShowInTaskbar=false,AutoScaleMode=AutoScaleMode.Dpi}){
@@ -195,6 +195,7 @@ public partial class MainForm {
   finally{oldParent.Controls.Add(language);oldParent.Controls.SetChildIndex(language,Math.Min(oldIndex,oldParent.Controls.Count-1));}
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(HeaderKey(key))return true;
   if(InlineToolbarKey(key))return true;
   if(CanvasCommandKey(key))return true;
   keyboardHeaderFocus=(key&Keys.KeyCode)==Keys.Tab;
@@ -205,19 +206,19 @@ public partial class MainForm {
   if(key==(Keys.Control|Keys.OemMinus)||key==(Keys.Control|Keys.Subtract)){AdjustCanvasZoom(false);return true;}
   if(key==(Keys.Control|Keys.D0)||key==(Keys.Control|Keys.NumPad0)){preview.ViewZoom=0;return true;}
   if(key==Keys.F6||key==(Keys.Shift|Keys.F6)){CycleEditorSection(key==(Keys.Shift|Keys.F6));return true;}
-  if(key==Keys.F8){FocusProblems();return true;}
-  if(key==Keys.F4){FocusInspector();return true;}
-  if(key==Keys.F11&&!EditorShortcuts.ContainsValue(key)){ToggleFocusMode();return true;}
+  if(key==Keys.F8){RememberCommand("check");FocusProblems();return true;}
+  if(key==Keys.F4){RememberCommand("properties");FocusInspector();return true;}
+  if(key==Keys.F11&&!EditorShortcuts.ContainsValue(key)){RememberCommand("focus-mode");ToggleFocusMode();return true;}
   if((key==(Keys.Shift|Keys.F10)||key==Keys.Apps)&&elementList!=null&&elementList.Focused){OpenLayerMenuFromKeyboard();return true;}
   if((key==Keys.F2||key==Keys.Enter)&&elementList!=null&&elementList.Focused){EditSelection();return true;}
-  if(!EditingText()&&(key==(Keys.Control|Keys.Z)||key==(Keys.Control|Keys.Y))){StepHistory(key==(Keys.Control|Keys.Y));return true;}
+  if(!EditingText()&&(key==(Keys.Control|Keys.Z)||key==(Keys.Control|Keys.Y))){RememberCommand(key==(Keys.Control|Keys.Y)?"redo":"undo");StepHistory(key==(Keys.Control|Keys.Y));return true;}
   if(!EditingText()&&(key==(Keys.Control|Keys.OemCloseBrackets)||key==(Keys.Control|Keys.OemOpenBrackets))){RotateSelected(key==(Keys.Control|Keys.OemCloseBrackets)?90:-90);return true;}
   if((key==(Keys.Control|Keys.C)||key==(Keys.Control|Keys.V))&&!EditingText()){if(key==(Keys.Control|Keys.C))CopyElement();else PasteElement();return true;}
   if(key==Keys.Delete&&(elementList.Focused||preview.Focused)){RemoveSelected();return true;}
-  if(key==(Keys.Control|Keys.O)){Open();return true;}
-  if(key==(Keys.Control|Keys.S)){Save();return true;}
-  if(key==(Keys.Control|Keys.Shift|Keys.S)){SaveAs();return true;}
-  if(key==(Keys.Control|Keys.P)){PrintLabel();return true;}
+  if(key==(Keys.Control|Keys.O)){RememberCommand("open");Open();return true;}
+  if(key==(Keys.Control|Keys.S)){RememberCommand("save");Save();return true;}
+  if(key==(Keys.Control|Keys.Shift|Keys.S)){RememberCommand("save-as");SaveAs();return true;}
+  if(key==(Keys.Control|Keys.P)){RememberCommand("print");PrintLabel();return true;}
   if(TryRunCustomShortcut(key))return true;
   return base.ProcessCmdKey(ref msg,key);
  }

@@ -17,6 +17,13 @@ public partial class MainForm {
  void ApplyColors(Control c){if(c is Form)WindowTheme.Apply((Form)c,dark);bool contrast=StudioTheme.HighContrast;Color bg=StudioTheme.Bg(dark),panel=StudioTheme.Panel(dark),fg=StudioTheme.Text(dark),edge=StudioTheme.Edge(dark);c.BackColor=c is Form||c.Parent==this?bg:panel;c.ForeColor=fg;
   if(contrast&&c is TextBoxBase){c.BackColor=SystemColors.Window;c.ForeColor=SystemColors.WindowText;}
   var button=c as Button;if(button!=null){bool export=button==pdf||button==docx||button==zpl||button==svg||button==printPrimary;button.BackColor=contrast?SystemColors.Control:export?StudioTheme.Accent:dark?Color.FromArgb(33,51,69):Color.FromArgb(227,237,249);button.ForeColor=!contrast&&export?Color.White:fg;button.FlatAppearance.BorderColor=!contrast&&export?Color.FromArgb(48,158,255):edge;button.FlatAppearance.MouseOverBackColor=contrast?SystemColors.Highlight:Color.FromArgb(51,118,185);button.Cursor=Cursors.Hand;}
+  if(c is ModernButton menuButton&&menuButton.Parent==headerCommands&&headerCommands!=null&&
+     menuButton!=printPrimary&&menuButton.Name!="exportCommand"&&!contrast){
+   bool navigation=menuButton.AccessibleRole==AccessibleRole.ButtonMenu;
+   if(navigation)menuButton.BackColor=panel;
+   menuButton.FlatAppearance.BorderColor=menuButton.BackColor;
+   menuButton.FlatAppearance.MouseOverBackColor=dark?Color.FromArgb(42,72,103):Color.FromArgb(205,226,250);
+  }
   var iconButton=c as HeaderActionButton;if(iconButton!=null)iconButton.RefreshPalette();
   var tab=c as ModernTabs;if(tab!=null)tab.Dark=dark;
   var table=c as DataGridView;if(table!=null){table.EnableHeadersVisualStyles=false;table.BackgroundColor=panel;table.GridColor=edge;table.DefaultCellStyle.BackColor=contrast?SystemColors.Window:panel;table.DefaultCellStyle.ForeColor=contrast?SystemColors.WindowText:fg;table.DefaultCellStyle.SelectionBackColor=contrast?SystemColors.Highlight:Color.FromArgb(35,86,134);table.DefaultCellStyle.SelectionForeColor=contrast?SystemColors.HighlightText:Color.White;table.AlternatingRowsDefaultCellStyle.BackColor=contrast?SystemColors.Window:dark?Color.FromArgb(22,34,46):Color.FromArgb(245,248,252);table.ColumnHeadersDefaultCellStyle.BackColor=contrast?SystemColors.Control:dark?Color.FromArgb(20,33,46):Color.FromArgb(222,233,246);table.ColumnHeadersDefaultCellStyle.ForeColor=fg;table.RowHeadersDefaultCellStyle.BackColor=panel;table.RowHeadersDefaultCellStyle.ForeColor=fg;}

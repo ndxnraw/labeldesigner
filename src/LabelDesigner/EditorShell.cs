@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace EanEtikety {
  public partial class MainForm {
-  UiContextMenuStrip projectMenu,insertMenu;
+  UiContextMenuStrip projectMenu,insertMenu,templateMenu,dataMenu,quickMenu;
   Button canvasZoomMode,zoomIn,zoomOut;
   FlowLayoutPanel canvasTools;
   ModernButton scenarioAction;
@@ -28,59 +28,49 @@ namespace EanEtikety {
    insertMenu=new UiContextMenuStrip();
    featureMenu=new UiContextMenuStrip();
    AddEditorMenu("projectCommand","Projekt",projectMenu,HeaderIcon.Library,BuildProjectMenu);
-   undoButton=HeaderAction("Späť",HeaderIcon.Undo,"Ctrl+Z",()=>StepHistory(false));
-   redoButton=HeaderAction("Znova",HeaderIcon.Redo,"Ctrl+Y",()=>StepHistory(true));
-   AddEditorCommand(undoButton);
-   AddEditorCommand(redoButton);
+   templateMenu=new UiContextMenuStrip();
+   dataMenu=new UiContextMenuStrip();
    AddEditorMenu("insertCommand","Vložiť",insertMenu,HeaderIcon.AddText,BuildInsertMenu);
-   var batch=FindEditorCommand("batch");
-   AddEditorCommand(NamedEditorButton("batchCommand",batch.Title,()=>RunEditorCommand(batch),batch.Icon));
-
-   viewMenu=new UiContextMenuStrip();
-   var leftPanel=FindEditorCommand("left-panel");
-   viewMenu.Items.Add(Loc.T(leftPanel.Title),null,delegate{RunEditorCommand(leftPanel);});
-   viewMenu.Items.Add(Loc.T("Vlastnosti"),null,delegate{SetStudioPanel(2,studioBody.ColumnStyles[2].Width==0);});
-   viewMenu.Items.Add(Loc.T("Obnoviť rozloženie"),null,delegate{ResetStudioPanels();});
-   viewMenu.Items.Add(Loc.T("Tabuľka"),null,delegate{ToggleStudioTable();});
-   var focus=EditorMenuItem("focus-mode");
-   focus.Name="focusMode";
-   viewMenu.Items.Add(focus);
-   AddCanvasViewOptions(viewMenu);
-   AddEditorReferenceMenu(viewMenu);
-   AddSafetyZoneMenu(viewMenu);
-   viewMenu.Items.Add(EditorMenuItem("cut-contour"));
-   viewMenu.Opening+=delegate{
-    ((ToolStripMenuItem)viewMenu.Items[0]).Checked=studioBody.ColumnStyles[0].Width>0;
-    ((ToolStripMenuItem)viewMenu.Items[0]).ShortcutKeyDisplayString=CommandShortcutCaption(leftPanel);
-    ((ToolStripMenuItem)viewMenu.Items[1]).Checked=studioBody.ColumnStyles[2].Width>0;
-    ((ToolStripMenuItem)viewMenu.Items[3]).Checked=!tableSplit.Panel2Collapsed;
-    focus.Checked=focusMode;
-    focus.ShortcutKeyDisplayString=CommandShortcutCaption(FindEditorCommand("focus-mode"));
-   };
+   AddEditorMenu("templateCommand","Šablóna",templateMenu,HeaderIcon.Label,BuildTemplateMenu);
+   AddEditorMenu("dataCommand","Dáta",dataMenu,HeaderIcon.Data,BuildDataMenu);
+   BuildViewMenu();
    AddEditorMenu("viewCommand","Zobrazenie",viewMenu,HeaderIcon.Panels);
    AddEditorMenu("moreCommand","Nástroje",featureMenu,HeaderIcon.Tools,BuildFeatureMenu);
 
+   undoButton=HeaderAction("Späť",HeaderIcon.Undo,"Ctrl+Z",()=>RunEditorCommand(FindEditorCommand("undo")));
+   redoButton=HeaderAction("Znova",HeaderIcon.Redo,"Ctrl+Y",()=>RunEditorCommand(FindEditorCommand("redo")));
+   AddEditorCommand(undoButton);
+   AddEditorCommand(redoButton);
+   BuildQuickTools();
    exportMenu=new UiContextMenuStrip();
-   foreach(string format in new[]{"pdf","docx","zpl","svg"}){
-    var command=FindEditorCommand(format);
-    var item=new ToolStripMenuItem(Loc.T(command.Title)){Tag=command};
-    item.Click+=delegate{RunEditorCommand(command);};
-    exportMenu.Items.Add(item);
-   }
-   exportMenu.Opening+=delegate{
-    foreach(ToolStripMenuItem item in exportMenu.Items){
-     var command=(EditorCommand)item.Tag;
-     item.ShortcutKeyDisplayString=CommandShortcutCaption(command);
-     item.Enabled=command.Enabled;
-    }
-   };
+   PopulateMenu(exportMenu,"pdf","docx","zpl","svg");
+   exportMenu.Opening+=delegate{foreach(ToolStripMenuItem item in exportMenu.Items)RefreshCommandItem(item);};
    AddEditorMenu("exportCommand","Exportovať",exportMenu,HeaderIcon.Export);
    var print=FindEditorCommand("print");
    printPrimary=NamedEditorButton("printCommand",print.Title,()=>RunEditorCommand(print),print.Icon);
    printPrimary.AccessibleDescription="Ctrl+P";
    AddEditorCommand(printPrimary);
-   compactHeaderCommands=new[]{"moreCommand","viewCommand","batchCommand","exportCommand","projectCommand","insertCommand"}
+   compactHeaderCommands=new[]{"moreCommand","viewCommand","templateCommand","dataCommand","exportCommand","insertCommand","projectCommand","printCommand"}
     .Select(name=>(ModernButton)headerCommands.Controls[name]).ToArray();
+  }
+
+  void BuildViewMenu(){
+   viewMenu=new UiContextMenuStrip();
+   PopulateMenu(viewMenu,"left-panel","toggle-properties","reset-panels","toggle-table","focus-mode");
+   var focus=(ToolStripMenuItem)viewMenu.Items[4];
+   focus.Name="focusMode";
+   AddCanvasViewOptions(viewMenu);
+   AddEditorReferenceMenu(viewMenu);
+   viewMenu.Items.Add(EditorMenuItem("safety"));
+   viewMenu.Items.Add(EditorMenuItem("draw-zone"));
+   viewMenu.Items.Add(EditorMenuItem("cut-contour"));
+   viewMenu.Opening+=delegate{
+    foreach(var item in viewMenu.Items.OfType<ToolStripMenuItem>())RefreshCommandItem(item);
+    ((ToolStripMenuItem)viewMenu.Items[0]).Checked=studioBody.ColumnStyles[0].Width>0;
+    ((ToolStripMenuItem)viewMenu.Items[1]).Checked=studioBody.ColumnStyles[2].Width>0;
+    ((ToolStripMenuItem)viewMenu.Items[3]).Checked=!tableSplit.Panel2Collapsed;
+    focus.Checked=focusMode;
+   };
   }
 
   ModernButton NamedEditorButton(string name,string title,Action action,HeaderIcon? glyph=null) {
@@ -102,7 +92,16 @@ namespace EanEtikety {
   }
 
   void AddEditorCommand(Button button) {
-   if(button is ModernButton modern)PrepareEditorTool(modern,UpdateToolbarLayout);
+   if(button is ModernButton modern){
+    PrepareEditorTool(modern,UpdateToolbarLayout);
+    modern.GotFocus+=delegate{
+     if(keyboardHeaderFocus&&modern.IconOnly)
+      headerTips.Show(headerTips.GetToolTip(modern),modern,0,modern.Height+2,3000);
+    };
+    modern.LostFocus+=delegate{headerTips.Hide(modern);};
+    modern.MouseDown+=delegate{keyboardHeaderFocus=false;headerTips.Hide(modern);};
+    modern.Click+=delegate{headerTips.Hide(modern);};
+   }
    else button.Margin=new Padding(0,2,4,2);
    button.TabIndex=headerCommands.Controls.Count;
    headerCommands.Controls.Add(button);
@@ -110,7 +109,12 @@ namespace EanEtikety {
 
   void AddEditorMenu(string name,string title,ContextMenuStrip menu,HeaderIcon glyph,Action prepare=null) {
    Button button=null;
-   button=NamedEditorButton(name,title,()=>{prepare?.Invoke();menu.Show(button,new Point(0,button.Height));},glyph);
+   button=NamedEditorButton(name,title,()=>{
+    prepare?.Invoke();
+    menu.Font=button.Font;
+    menu.Show(button,new Point(0,button.Height));
+    if(keyboardHeaderFocus)menu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(item=>item.Enabled)?.Select();
+   },glyph);
    button.AccessibleRole=AccessibleRole.ButtonMenu;
    AddEditorCommand(button);
   }

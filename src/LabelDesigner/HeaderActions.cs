@@ -5,7 +5,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 namespace EanEtikety {
 public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows,Previous,Next,Search,
- Duplicate,Lock,Unlock,Group,Ungroup,Front,Back,Align,SpaceX,SpaceY,More}
+ Duplicate,Lock,Unlock,Group,Ungroup,Front,Back,Align,SpaceX,SpaceY,More,Up,Down,NewProject}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
 public sealed class HeaderActionButton:Button {
@@ -45,6 +45,12 @@ public sealed class HeaderActionButton:Button {
   if(kind==HeaderIcon.SpaceY)using(var swap=new Matrix(0,1,1,0,0,0))p.Transform(swap);break;
  case HeaderIcon.More:
   for(int x=2;x<=16;x+=7)p.AddEllipse(x,9,2,2);break;
+ case HeaderIcon.NewProject:
+  p.AddLines(new PointF[]{new(11,18),new(3,18),new(3,2),new(12,2),new(17,7),new(17,10)});
+  p.StartFigure();p.AddLines(new PointF[]{new(12,2),new(12,7),new(17,7)});
+  p.StartFigure();p.AddLine(13,15,19,15);p.StartFigure();p.AddLine(16,12,16,18);break;
+ case HeaderIcon.Up:p.AddLines(new PointF[]{new(3,13),new(10,6),new(17,13)});break;
+ case HeaderIcon.Down:p.AddLines(new PointF[]{new(3,7),new(10,14),new(17,7)});break;
  case HeaderIcon.Previous:p.AddLines(new PointF[]{new(13,3),new(6,10),new(13,17)});break;
  case HeaderIcon.Next:p.AddLines(new PointF[]{new(7,3),new(14,10),new(7,17)});break;
  case HeaderIcon.Search:p.AddEllipse(2,2,12,12);p.StartFigure();p.AddLine(12.5f,12.5f,18,18);break;

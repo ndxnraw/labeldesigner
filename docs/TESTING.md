@@ -290,6 +290,14 @@ uses canvas mouse gestures on a rotated image and verifies the live preview,
 frame-preserving reset and replacement, Windows print rendering and the crop
 in the exported PDF and ZPL.
 
+`Revision304Tests` checks that menu actions have icons and are searchable,
+navigates the header by keyboard, and exercises aliases, pinning, order,
+cancel, reset and restart. It tests a 1024 × 640 window with 100%, 150% and
+200% header fonts in all four languages. It checks overflow access,
+search footer captions and list width. The test saves `navigation-200.png`,
+`search.png` and `search-200.png`. Font scaling is simulated. Moving the
+window between monitors with different DPI settings remains a manual check.
+
 `EditorRefinementTests` exercises Ctrl+K, accent-insensitive matching,
 keyboard result selection, command availability, assigning and running an
 alias, and keeping editing-side shortcuts in text inputs. Checking occupied

@@ -20,7 +20,13 @@
   s plným názvom pre čítačku obrazovky.
 - **Ctrl+K** otvorí vyhľadávanie príkazov. Šípky menia výber, textové pole
   si ponechá fokus počas písania. Enter vykoná dostupný príkaz a Esc zavrie
-  okno. Nastavenia skratiek zachytia kombináciu kláves priamo v poli
+  okno. **Ctrl+medzerník** prepne pripnutie na lište a **Ctrl+↑ / Ctrl+↓**
+  zmenia poradie. V okne Prispôsobiť rýchle nástroje Enter prepína pripnutie,
+  Použiť zmeny potvrdí a Esc ich zahodí.
+- Na hornej lište šípky **← / →** menia výber a **↓** otvorí ponuku.
+  **Esc** na lište vráti ovládanie na plátno. Tri bodky sprístupnia
+  nástroje, ktoré sa pri zväčšení písma nezmestili.
+- Nastavenia skratiek zachytia kombináciu kláves priamo v poli
   Vlastná skratka. Pri úprave textu majú prednosť skratky textového poľa.
 - **Tab / Shift+Tab:** postup medzi dostupnými ovládacími prvkami. Vlastné tlačidlá
   a rozbaľovacie polia prekresľujú označenie aktívneho prvku pri zmene výberu.

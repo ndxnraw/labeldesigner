@@ -1,12 +1,15 @@
 ND LabelDesigner — Pre-release — Windows
-Aktualizované 18. novembra 2026
+Aktualizované 28. decembra 2026
 
 Rozbaľte celý ZIP a spustite ND-LabelDesigner.exe.
 Rozbaľte celý balík Windows-NET10-x64 do samostatného priečinka.
 Balík obsahuje .NET 10 a funguje offline bez inštalácie runtime.
 
 NOVÉ FUNKCIE Pre-release
-Lišta ponúka Projekt, Vložiť, Dávka, Zobrazenie, Nástroje, Exportovať a Tlač.
+Lišta ponúka Projekt, Vložiť, Šablóna, Dáta, Zobrazenie, Nástroje,
+Exportovať a Tlač. Dáta → Dávka otvorí import CSV a XLSX. V ponuke Dáta
+nájdete aj katalógy a tlačové pracovisko. V ponuke Šablóna sú vstupy,
+upraviteľné polia, jazyky, štýly, pravidlá, varianty a scenáre.
 Keď sa názvy príkazov nezmestia, niektoré sa zobrazia ako ikony s popisom.
 Pod plátnom je mierka, výber variantu a prístup k scenárom. Výber scenára
 sa zobrazí po uložení prvého scenára.
@@ -24,10 +27,26 @@ Počet etikiet v dávke/hárku a počet kópií celej tlačovej úlohy sú odli�
 
 VYHĽADÁVANIE PRÍKAZOV A KLÁVESOVÉ SKRATKY
 
-Stlačte Ctrl+K alebo vyberte Nástroje → Nastavenia a pomoc → Vyhľadať
-príkaz…. Zadajte časť názvu, napríklad bez diakritiky pridat ciaru.
-Hľadať možno aj podľa ponuky alebo skratky. Šípky vyberú výsledok,
-Enter spustí dostupný príkaz a Esc zavrie vyhľadávanie.
+Stlačte Ctrl+K alebo kliknite na lupu v hornej lište. Zadajte časť
+názvu, ponuku či skratku. Nájdete aj výrazy bez diakritiky ako pridat
+ciaru. Skúste Excel pre dávku, logo pre obrázok alebo QR pre kód.
+Šípky vyberú výsledok, Enter spustí dostupný príkaz a Esc okno zavrie.
+Pri nedostupnom príkaze sa zobrazí dôvod. Na začiatku zoznamu sú
+obľúbené príkazy a potom najviac šesť nedávnych príkazov z tejto relácie.
+
+V okne Ctrl+K pripnete alebo odopnete príkaz hviezdičkou či Ctrl+medzerník.
+Ctrl+šípka hore alebo dole zmení poradie. Zmeny sa uložia hneď a platia
+pre všetky etikety v tomto pracovnom priestore. Späť, Znova, vyhľadávanie
+a Tlač zostávajú pevne na lište. Tri bodky sprístupnia aj pripnuté príkazy,
+ktoré sa do okna nezmestili.
+
+Ak chcete zmeniť viac položiek naraz, vyberte tri bodky → Prispôsobiť
+rýchle nástroje…. Enter tu prepína pripnutie. Obnoviť predvolené vráti
+pôvodný výber. Použiť uloží zmeny, Esc ich zahodí.
+
+Pomocou F6 alebo Shift+F6 prejdite na hornú lištu. Šípky vľavo a vpravo
+vyberú tlačidlo, šípka dole otvorí ponuku a Enter vyvolá príkaz.
+Esc zatvorí otvorenú ponuku a z lišty vráti ovládanie na plátno.
 
 Klávesové skratky… otvoríte z vyhľadávania alebo z ponuky Nastavenia
 a pomoc. Vyberte príkaz, prejdite do poľa Vlastná skratka a stlačte
@@ -334,7 +353,7 @@ náhrady ostávajú v platnosti. Knižnica funguje offline.
 
 JAZYKOVÉ VARIANTY TEXTU
 
-V ponuke Projekt → Jazyky etikety zadajte kódy, napríklad SK, CZ alebo
+V ponuke Šablóna → Jazyky etikety zadajte kódy, napríklad SK, CZ alebo
 EN. Vyberte jazyk pre náhľad a jednorazový výstup. Pri jednotlivom
 textovom poli otvorte Údaje a preklady → Preklady textu a vyplňte jeho
 varianty. Preklady sa uložia do šablóny. Použijú rovnaký rám, typografiu
@@ -478,7 +497,7 @@ Zalamovanie a prispôsobenie písma počítajú s oboma štýlmi spoločne.
 POMENOVANÉ TEXTOVÉ ŠTÝLY
 Pre jeden text otvorte Štýly a pravidlá → Textové štýly…
 Pri výbere viacerých textov je tlačidlo Textové štýly… priamo vo vlastnostiach.
-Štýly môžete spravovať aj cez Projekt → Textové štýly…. Pridajte pomenovaný
+Štýly môžete spravovať aj cez Šablóna → Textové štýly…. Pridajte pomenovaný
 štýl s písmom, veľkosťou, zarovnaním a prípadným minimom pri zmenšovaní.
 Priradiť k výberu pripojí štýl k označeným odomknutým textom. Úpravou
 definície sa upravia všetky priradené texty. Tučné písmo a kurzívu možno
@@ -489,7 +508,7 @@ možno zmeny použiť a prejsť na dotknuté pole v editore. Štýly sa ukladaj�
 v projekte alebo šablóne a sú dostupné offline.
 
 KONTROLA PÍSIEM PRI PRENOSE ŠABLÓNY
-V ponuke Projekt → Kontrola písiem… nájdete použité a chýbajúce písma.
+V ponuke Šablóna → Kontrola písiem… nájdete použité a chýbajúce písma.
 Výber riadka zobrazí dotknuté texty a pomenované štýly. Vyberte dostupnú
 náhradu a otvorte Náhľad a kontrola scenárov… na porovnanie oboch verzií.
 Výsledky označia zmenené zalomenie, pretečenie poľa a chýbajúce znaky
@@ -812,17 +831,17 @@ Kontrola dávky pridá aj pôvodné číslo riadka zo zdrojového súboru.
 FARBY V EDITORE A TLAČ ZEBRA
 Tlačidlo A s farebnou čiarou otvorí voľbu Farba textu… Dvojklik na čiaru alebo obdĺžnik
 otvorí ich nastavenia farieb. Farbu môžete vybrať, zadať ako #RRGGBB alebo
-použiť vzorku z ponuky Projekt → Paleta farieb šablóny…
+použiť vzorku z ponuky Šablóna → Paleta farieb šablóny…
 Vymazanie vzorky z palety ponechá už priradené farby prvkov.
 PDF, SVG a farebná tlač cez Windows zachovávajú farby. Po zapnutí priamej
 tlače Zebra (ZPL) sa náhľad zmení na čiernobiely podľa bodov odosielaných
 tlačiarni. Čitateľnosť kódov možno skontrolovať v tlačovom náhľade.
 
 TLAČOVÉ PRACOVISKO
-V editore otvorte Projekt → Nastavenie tlačového pracoviska… a pripnite
+V editore otvorte Dáta → Nastavenie tlačového pracoviska… a pripnite
 šablónu z knižnice s uloženým profilom média. Voľba Vytvoriť skratku…
 uloží odkaz napríklad na pracovnú plochu Windows. Tlačidlom Použiť uložte výber.
-Zo skratky alebo cez Projekt → Tlačové pracovisko vyberte šablónu a stlačte Enter.
+Zo skratky alebo cez Dáta → Tlačové pracovisko vyberte šablónu a stlačte Enter.
 Vo vyplnení použite výber z katalógu podľa kódu alebo názvu, doplňte údaje
 a zadajte počet etikiet. Skontrolujte náhľad a profil média a potvrďte tlač.
 Zadané hodnoty platia len pre tlačovú úlohu. Šablóna zostáva iba na čítanie.

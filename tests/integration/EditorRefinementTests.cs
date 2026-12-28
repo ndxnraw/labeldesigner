@@ -3092,7 +3092,7 @@ class EditorRefinementTests {
   using var form=new MainForm(Path.Combine(dir,"studio-shell.xml"));
   form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Size=form.MinimumSize;form.Show();form.Hide();form.Show();Application.DoEvents();
   var row=F<FlowLayoutPanel>(form,"headerCommands");
-  foreach(string name in new[]{"projectCommand","insertCommand","batchCommand","viewCommand","exportCommand","printCommand"})
+  foreach(string name in new[]{"projectCommand","insertCommand","templateCommand","dataCommand","viewCommand","exportCommand","printCommand"})
    Check(row.Controls.ContainsKey(name)&&row.Controls[name].Text.Length>0,"visible named command: "+name);
   var preview=F<PreviewPanel>(form,"preview");var zoom=F<Button>(form,"canvasZoomMode");
   var template=(LabelSettings)Call(form,"Read");

@@ -100,16 +100,11 @@ namespace EanEtikety {
  public partial class MainForm {
   LabelSafetyZones labelSafety;
 
-  void AddSafetyZoneMenu(ContextMenuStrip menu){
-   menu.Items.Add(FeatureItem("Bezpečné zóny…",HeaderIcon.Panels,()=>EditSafetyZones(null)));
-   var draw=FeatureItem("Vyznačiť voľnú zónu…",HeaderIcon.Panels,delegate{
-    if(labelSafety?.Zones.Count>=LabelSafetyZones.MaximumZones)
-     throw new InvalidDataException(Loc.T("Najviac 32 voľných zón."));
-    status.Text=Loc.T("Potiahnutím vyznačte zónu na etikete. Esc zruší výber.");
-    preview.BeginSafetyZone(area=>EditSafetyZones(area),UpdatePreview);
-   });
-   menu.Items.Add(draw);
-   menu.Opening+=delegate{draw.Enabled=!LayoutVariantPreviewActive;};
+  void DrawSafetyZone(){
+   if(labelSafety?.Zones.Count>=LabelSafetyZones.MaximumZones)
+    throw new InvalidDataException(Loc.T("Najviac 32 voľných zón."));
+   status.Text=Loc.T("Potiahnutím vyznačte zónu na etikete. Esc zruší výber.");
+   preview.BeginSafetyZone(area=>EditSafetyZones(area),UpdatePreview);
   }
 
   void EditSafetyZones(RectangleF? newZone){

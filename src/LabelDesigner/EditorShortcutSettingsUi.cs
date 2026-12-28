@@ -105,6 +105,7 @@ namespace EanEtikety {
        return;
       }
       editorShortcuts=draft;
+      RefreshCommandHints();
      }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
       feedback.Text=Loc.T("Klávesové skratky sa nepodarilo uložiť.")+" "+ex.Message;
       return;

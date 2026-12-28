@@ -22,7 +22,10 @@ majú vlastné lokálne obnovovacie kópie. Tlač a export používajú aktívnu
 etiketu.
 
 **Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
-Hľadať možno podľa názvu príkazu, ponuky aj skratky, tiež bez diakritiky.
+Hľadať možno podľa názvu, ponuky, skratky aj výrazov ako Excel, QR a logo.
+Pripnutie cez Ctrl+medzerník a poradie cez Ctrl+šípku hore alebo dole
+sa ukladajú lokálne. Pod tromi bodkami nájdete zvyšné pripnuté nástroje
+aj možnosť obnoviť predvolenú lištu.
 Šípky menia výber a Enter spustí dostupný príkaz. Vlastné skratky
 sa ukladajú do miestneho pracovného priečinka a dopĺňajú predvolené.
 Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
@@ -32,7 +35,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Kompaktný tlačový náhľad a nastavenie hárka.** Obnovenie tlačiarní je pri
   ich výbere. Karta Zebra a mriežka hárka zobrazujú nastavenia podľa aktívnych
   volieb. Samolepiace hárky majú páry polí a tlačidlá mimo posúvaného obsahu.
-- **Kontrola písiem** v ponuke **Projekt** zobrazí chýbajúce rodiny písma
+- **Kontrola písiem** v ponuke **Šablóna** zobrazí chýbajúce rodiny písma
   a ich použitie v prvkoch a pomenovaných štýloch. Náhrada sa najprv zobrazí
   vedľa pôvodnej etikety. Kontrola používa bežný náhľad aj uložené scenáre
   a označí zmenené zalomenie, pretečenie a znaky, ktoré písmo neobsahuje.
@@ -48,18 +51,18 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   Ak prekročí rám, upozornenie označí bunku a pri dávke aj pôvodný riadok súboru.
 - **Farby v editore.** Farbu textu nastavíte vo vlastnostiach prvku. Pri úprave
   čiary alebo obdĺžnika môžete zvoliť farbu čiary, obrysu a výplne podľa tvaru.
-  **Projekt → Paleta farieb šablóny…** uloží do projektu až 32 farieb na ďalšie
+  **Šablóna → Paleta farieb šablóny…** uloží do projektu až 32 farieb na ďalšie
   použitie. Farebný výstup používa tlač cez Windows, PDF aj SVG. Pri priamej
   tlači Zebra sa v náhľade zobrazia čiernobiele body ako vo výstupe ZPL.
-- **Tlačové pracovisko** sa otvára z ponuky **Projekt → Tlačové pracovisko**
-  alebo skratkou Windows s argumentom `--print-station`. V ponuke **Projekt →
+- **Tlačové pracovisko** sa otvára z ponuky **Dáta → Tlačové pracovisko**
+  alebo skratkou Windows s argumentom `--print-station`. V ponuke **Dáta →
   Nastavenie tlačového pracoviska…** vyberte uložené šablóny a ku každej pripnite
   tlačiareň s profilom média. Tam vytvoríte aj skratku. Pracovisko načíta
   pripnuté šablóny iba na čítanie. Pri vyplnení možno vyhľadať položku z
   vloženého alebo pripojeného zdieľaného katalógu podľa kódu či názvu.
   Náhľad zobrazuje médium a počet etikiet. Rovnaký profil sa použije v
   predtlačovej kontrole aj pri odoslaní. Všetky údaje zostávajú lokálne.
-- **Tlač viacerých položiek** v ponuke **Projekt → Tlač viacerých položiek…**
+- **Tlač viacerých položiek** v ponuke **Dáta → Tlač viacerých položiek…**
   pripraví dočasný zoznam zo zdieľaného katalógu. Každý riadok má vlastné
   údaje a počet etikiet. Rovnaký kód môžete pridať pre odlišné šarže.
   Kliknutím na riadok sa zobrazí jeho etiketa a výsledok kontroly.
@@ -67,7 +70,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   **Tlačiť podľa média…** rozdelí pripravené položky na úlohy s vlastným
   potvrdením. Po prijatí úlohy tlačovým systémom sa jej riadky označia
   ako odoslané. Zoznam platí, kým je jeho okno otvorené.
-- **Tlač z katalógu** v ponuke **Projekt → Tlač z katalógu…** vyhľadá
+- **Tlač z katalógu** v ponuke **Dáta → Tlač z katalógu…** vyhľadá
   položku podľa celého alebo čiastočného kódu a podľa názvu. V **Knižnici
   katalógov → Pravidlá tlače z katalógu…** priraďte stĺpec katalógu k
   predvoľbe dávky uloženej v knižnici šablón. Tlač pri každom výbere načíta
@@ -87,7 +90,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   Pri tlači aj exporte sa zobrazia skupiny s počtami podľa rozmerov dokumentu,
   rozloženia a profilu média. Každá tlačová úloha sa potvrdzuje osobitne.
   Porovnanie referenčných dávok je dostupné pri tlači z jednej šablóny.
-- **Zdieľaný lokálny katalóg** založíte cez **Projekt → Knižnica katalógov…**
+- **Zdieľaný lokálny katalóg** založíte cez **Dáta → Knižnica katalógov…**
   importom CSV/XLSX alebo skopírovaním katalógu z otvoreného projektu.
   Voľba **Zdieľaný katalóg…** v projekte alebo správe uloženej šablóny
   priradí stĺpce katalógu k pomenovaným vstupom danej šablóny.
@@ -112,7 +115,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   vstupe má prednosť bunka zo súboru, aj keď je prázdna. Krok **Kontrola**
   zobrazí kód položky, výslednú etiketu a pôvodný riadok a stĺpec pri
   chýbajúcom alebo neznámom kóde. Úplne prázdne riadky sa preskočia.
-- **Vložený katalóg položiek** v ponuke **Projekt → Vložený katalóg položiek…** importuje
+- **Vložený katalóg položiek** v ponuke **Dáta → Vložený katalóg položiek…** importuje
   CSV alebo hárok XLSX. Vyberte stĺpec s jedinečným kódom, voliteľný názov
   a namapujte stĺpce na pomenované vstupy. Uloženú šablónu možno aktualizovať
   cez **Správa šablóny → Katalóg položiek…**. Pred uložením sa zobrazia chyby
@@ -127,7 +130,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   Kódy používajú vstupy typu Text, ktoré zachovajú úvodné nuly z CSV a
   z textových alebo vhodne formátovaných číselných buniek XLSX.
   Kontrola označí vstup a prvok, pri dávke aj pôvodný riadok a stĺpec.
-- **Pomenované vstupy šablóny** v ponuke Projekt majú typ text, číslo alebo
+- **Pomenované vstupy šablóny** v ponuke Šablóna majú typ text, číslo alebo
   dátum, predvolenú hodnotu a voliteľnú povinnosť. Bez prvku na plátne môžu
   riadiť výpočty alebo zobrazenie prvkov. Pri rýchlom vyplnení, mapovaní
   CSV/XLSX a v scenároch sa zobrazia pod rovnakým názvom. Zadaná prázdna
@@ -194,7 +197,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Formátovanie častí textu** umožňuje použiť tučné písmo a kurzívu v jednom
   poli. Hodnoty premenných preberajú štýl zástupného textu a všetky štýly sa
   spoločne zalamujú aj prispôsobujú pevnej ploche.
-- **Pomenované textové štýly** otvoríte v ponuke **Projekt → Textové štýly…**
+- **Pomenované textové štýly** otvoríte v ponuke **Šablóna → Textové štýly…**
   alebo v paneli vlastností výberu. Štýl určuje písmo, veľkosť, zarovnanie
   vľavo alebo na stred a voliteľné minimum písma pri prispôsobení poľu.
   Príkaz **Priradiť k výberu** ho použije na označené odomknuté textové
@@ -282,7 +285,7 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   s uloženými nastaveniami a vyžiada sa nové predtlačové potvrdenie. Pozri
   [História tlače](PRINT_HISTORY.md).
 
-- **Pracovný priestor editora:** Projekt, Vložiť, Dávka, Zobrazenie, Nástroje,
+- **Pracovný priestor editora:** Projekt, Vložiť, Šablóna, Dáta, Zobrazenie, Nástroje,
   Exportovať a Tlač sú na jednej lište. Pri menšej šírke alebo väčšom písme
   môžu niektoré príkazy zobraziť iba ikonu s popisom. V zozname Prvky ostáva
   zvislé posúvanie a pri dlhom názve ukáže bublina celý text. Pravý panel
