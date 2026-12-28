@@ -158,7 +158,7 @@ namespace EanEtikety {
   }
   void InitializeSelectionInspector(){selectionInspector=Stack();inspectorHost.Controls.Add(selectionInspector);selectionOverview=new FocusText{AutoSize=true,UseMnemonic=false,Font=new Font(Font,FontStyle.Bold)};StackAdd(selectionInspector,selectionOverview);
    string[] names={"Zoskupiť","Rozoskupiť","Rozloženie a výber","Odstrániť prvok"};
-   var icons=new[]{HeaderIcon.Panels,HeaderIcon.Undo,HeaderIcon.Settings,HeaderIcon.Delete};
+   var icons=new[]{HeaderIcon.Group,HeaderIcon.Ungroup,HeaderIcon.Settings,HeaderIcon.Delete};
    for(int i=0;i<names.Length;i++){int command=i;var button=Btn(Loc.T(names[i]),delegate{try{if(command==0)Arrange("group");else if(command==1)Arrange("ungroup");else if(command==2)ShowArrange();else RemoveSelected();}catch(Exception ex){Error(ex);}},icons[i]);selectionActions.Add(button);StackAdd(selectionInspector,button);}selectionVisibility=VisibilityAction();StackAdd(selectionInspector,selectionVisibility);
    selectionStack=StackAction();StackAdd(selectionInspector,selectionStack);
    multiTextStylesAction=TextStylesAction("multiTextStyles");
@@ -184,7 +184,11 @@ namespace EanEtikety {
    var groups=new HashSet<string>();foreach(int index in selected){var meta=elementMetadata.Find(m=>m.Index==index);if(!preview.InVerticalStack(index)&&meta!=null&&!string.IsNullOrEmpty(meta.Group))groups.Add(meta.Group);}foreach(var meta in elementMetadata)if(groups.Contains(meta.Group??"")&&!selected.Contains(meta.Index))selected.Add(meta.Index);
    int primary=selected.Find(i=>!preview.Selection.Contains(i));if(selected.Contains(preview.SelectedIndex))primary=preview.SelectedIndex;if(selected.Contains(primary)){selected.Remove(primary);selected.Insert(0,primary);}preview.SelectMany(selected,true);
   }
-  bool ShowSelectionInspector(){int count=preview.Selection.Count;bool show=count!=1||preview.SelectedIndex==-2;selectionInspector.Visible=show;if(!show)return false;selectionOverview.Text=count==0?Loc.T("Nie je vybraný prvok"):Loc.T("Vybrané prvky")+": "+count;foreach(var button in selectionActions)button.Enabled=count>0;selectionVisibility.Enabled=CanEditVisibility();selectionStack.Enabled=CanConfigureStack();multiTextStylesAction.Visible=preview.Selection.Exists(index=>index>=0&&!elementMetadata.Exists(meta=>meta.Index==index&&meta.Locked));codeInspector.Visible=textInspector.Visible=false;return true;}
+  bool ShowSelectionInspector(){int count=preview.Selection.Count;bool show=count!=1||preview.SelectedIndex==-2;selectionInspector.Visible=show;if(!show)return false;selectionOverview.Text=count==0?Loc.T("Nie je vybraný prvok"):Loc.T("Vybrané prvky")+": "+count;foreach(var button in selectionActions)button.Enabled=count>0;bool grouped=SelectedVisibilityGroup()!=null;
+   selectionActions[0].Visible=count>1&&!grouped;
+   selectionActions[1].Visible=count>1&&grouped;
+   selectionActions[0].Enabled=selectionActions[1].Enabled=MovableSelection();
+   selectionVisibility.Enabled=CanEditVisibility();selectionStack.Enabled=CanConfigureStack();multiTextStylesAction.Visible=preview.Selection.Exists(index=>index>=0&&!elementMetadata.Exists(meta=>meta.Index==index&&meta.Locked));codeInspector.Visible=textInspector.Visible=false;return true;}
   void ToggleSelectionLock(){var selected=SelectedElements();bool unlock=selected.Count>0&&selected.TrueForAll(index=>elementMetadata.Exists(m=>m.Index==index&&m.Locked));Arrange(unlock?"unlock":"lock");}
   void EditSelection(){if(preview.Selection.Count!=1)return;int index=preview.SelectedIndex;if(elementMetadata.Exists(m=>m.Index==index&&m.Locked))return;if(index==-1){if(LayoutVariantPreviewActive)FocusInspector();else ChooseBarcode(true);return;}if(index>=0)BeginInlineText(index);else if(index<=-3&&!LayoutVariantPreviewActive)EditSymbol(index);}
   void SelectEditorIssue(LabelIssue issue){preview.HighlightedSafetyZone=issue?.SafetyZone;if(issue!=null&&issue.Element!=-2){preview.SelectElement(issue.Element);preview.ProblemElements.Clear();preview.ProblemElements.Add(issue.Element);}preview.Invalidate();}

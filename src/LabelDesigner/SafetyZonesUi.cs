@@ -17,6 +17,7 @@ namespace EanEtikety {
   internal void BeginSafetyZone(Action<RectangleF> completed,Action cancelled){
    FinishImageCrop(false);
    StopDrag();newSafetyZone=completed;zoneStart=null;
+   InteractionChanged?.Invoke();
    zoneCancelled=cancelled;
    Cursor=Cursors.Cross;Focus();
   }
@@ -24,6 +25,7 @@ namespace EanEtikety {
    if(newSafetyZone==null)return false;
    var cancelled=zoneCancelled;zoneCancelled=null;
    newSafetyZone=null;zoneStart=null;Capture=false;Cursor=Cursors.Default;Invalidate();
+   InteractionChanged?.Invoke();
    if(notify)cancelled?.Invoke();
    return true;
   }

@@ -82,6 +82,33 @@ Revision301Tests checks canvas placement with and without snapping, including
 an Alt override while the pointer is stationary. It exercises rotated group
 bounds at fit and scrolled zoom, edge measurements in project units, ruler
 hit testing, undo and persistence of the canvas preferences.
+It also checks horizontal and vertical gap matching, hidden neighbours, the
+Shift axis constraint, Ctrl selection and copy previews, cancellation, single
+undo on drop, locked groups, object toolbar navigation and the small-window
+layout at 200% font size.
+
+`UiPerf` writes `canvas-timings.csv` in its test results folder. The test
+measures pointer hit testing and a drag frame including snapping, scene
+translation and painting on a 960 × 680 canvas. Each measurement uses 24
+warm-up iterations and 120 samples. It records median times and the 95th
+percentile for drag frames in milliseconds. There is no physical display
+refresh, printer or document load in the timed loop. The 100-element case
+combines two 50-text vector scenes on the same panel for stress testing.
+The project limits remain 50 text fields, 20 symbols and one primary barcode.
+To compare earlier code, run the same `tests/regression/UiPerf.cs` against
+both source trees on the same Windows computer with
+`./scripts/test-sdk.ps1 -Suites UiPerf`. Compare runs on an idle system.
+
+Local comparison with commit `81295aa` using the same measurement code.
+Times are milliseconds per pointer message or per painted frame. The figures
+describe this Windows machine and are not pass thresholds for hosted runners.
+
+| Elements | Median hover before → after | Median drag and paint before → after | 95th percentile drag and paint before → after |
+|---:|---:|---:|---:|
+| 10 | 2.425 → 0.088 | 4.93 → 4.18 | 8.18 → 5.00 |
+| 50 | 5.365 → 0.082 | 11.39 → 6.40 | 19.85 → 7.42 |
+| 100 | 10.011 → 0.089 | 18.37 → 7.56 | 34.09 → 8.87 |
+
 SymbolTests exercises native shape insertion and editing, thin rotated lines,
 hollow and filled rectangles, and barcode quiet-zone and overlap checks.
 It compares the editor artwork, vector print preview, Windows print drawing,

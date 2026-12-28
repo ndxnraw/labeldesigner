@@ -17,7 +17,8 @@ Panely si po skrytí a opätovnom otvorení zachovávajú šírku aj po reštart
 Ponuka Nástroje obsahuje rozloženie vrátane hárkov, kontrolu a údržbu,
 históriu tlače, aktualizácie, nastavenia a pomoc.
 Späť/Znova: Ctrl+Z/Ctrl+Y alebo dve ikony na hornej lište.
-Ctrl/Shift pridáva prvky do výberu; ťahanie prázdnej plochy vytvorí výberový obdĺžnik.
+Kliknutím s Ctrl alebo Shift pridáte prvok do výberu alebo ho z výberu odoberiete.
+Ťahaním po prázdnej ploche označíte prvky výberovým obdĺžnikom.
 Podrobný postup a limity: docs/FEATURES.md.
 Počet etikiet v dávke/hárku a počet kópií celej tlačovej úlohy sú odlišné.
 
@@ -533,6 +534,26 @@ pred výstupom upozornia, keď tvar zasiahne do voľného okraja alebo prekryje
 kód. Veľmi tenký obrys si pri tepelnej tlači overte v rozlíšení média.
 
 PRESNÉ PRESÚVANIE NA PLÁTNE
+Po označení prvku sa pri výbere objaví lišta s ikonami. Môžete vytvoriť
+kópiu, uzamknúť výber, zmeniť poradie vrstiev, zarovnať prvky alebo ich
+odstrániť. Viac prvkov môžete zoskupiť. Pri výbere aspoň troch prvkov
+sú dostupné aj rovnomerné rozostupy v riadku alebo v stĺpci.
+Ak je lišta úzka, zvyšné príkazy otvorí tlačidlo s tromi bodkami.
+
+Na plátne premiestnite výber šípkami o 0,1 mm alebo so Shift o 1 mm.
+Tab prejde na lištu, ľavá a pravá šípka prepínajú možnosti a Enter
+vykoná príkaz. Esc vráti ovládanie na plátno. F2 upraví jeden prvok.
+
+Ťahanie so Shift obmedzí pohyb na jednu os. Pri ťahaní s Ctrl uvidíte
+náhľad kópie. Pustením myši kópiu vložíte, klávesom Esc ju zrušíte.
+Ctrl+D na plátne pridá kópiu posunutú o 2 mm doprava a nadol.
+Ak už máte k Ctrl+D priradený vlastný príkaz, zostáva v platnosti.
+
+Medzery medzi susednými prvkami sa zobrazujú v milimetroch. Znak =
+označuje rovnaké medzery. Pri zapnutom prichytávaní môžete vyrovnať
+odstup medzi dvoma susedmi aj nadviazať na ich doterajší rozostup.
+Pri zmene veľkosti vidíte šírku a výšku v mm.
+
 Pri presúvaní prvku alebo výberu ukážu vodiace čiary blízke zarovnanie
 hrán a stredov s okrajom etikety alebo s iným prvkom. Popis pri kurzore
 uvádza vzdialenosť obrysu výberu od štyroch okrajov v mm alebo cm.

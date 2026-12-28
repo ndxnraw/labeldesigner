@@ -128,6 +128,7 @@ namespace EanEtikety {
    preview.Margin=Padding.Empty;
    preview.AccessibleName=Loc.T("Plátno etikety");
    area.Controls.Add(preview,0,0);
+   BuildSelectionTools();
 
    zoomMenu=new UiContextMenuStrip();
    foreach(double value in ZoomPresets) {

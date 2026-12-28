@@ -6,7 +6,7 @@ class Revision301Tests {
  [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);[DllImport("user32.dll")]static extern IntPtr GetDC(IntPtr h);[DllImport("user32.dll")]static extern int ReleaseDC(IntPtr h,IntPtr dc);[DllImport("gdi32.dll")]static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);[DllImport("gdi32.dll",CharSet=CharSet.Unicode)]static extern int GetTextFace(IntPtr dc,int count,StringBuilder face);
  static void NativeFont(Control c){c.CreateControl();var dc=GetDC(c.Handle);var font=SendMessage(c.Handle,0x31,IntPtr.Zero,IntPtr.Zero);var old=SelectObject(dc,font);try{var face=new StringBuilder(128);GetTextFace(dc,128,face);Check(face.ToString()=="Source Sans 3","native GDI font: "+c.GetType()+" "+face);}finally{SelectObject(dc,old);ReleaseDC(c.Handle,dc);}}
  static void Fonts(Control c,Control exception){if(c!=exception)Check(c.Font.Name=="Source Sans 3","font: "+c.GetType()+" "+c.Text+" "+c.Font.Name);if(c is ComboBox||c is NumericUpDown||c is DataGridView)return;foreach(Control child in c.Controls)Fonts(child,exception);}
- [STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Control.CheckForIllegalCrossThreadCalls=true;Pure();PrecisionCanvas();Ui();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+assertions+" assertions: nearest X/Y/canvas/edges/centres, pixel tolerance, all element kinds, zoom and scroll, mouse-up/Esc/capture clear guides, resize unsnapped, cached scene, model and save exact coordinates, Source Sans 3 in managed and native GDI controls, menus/dialogs/tooltips, preserved header and label fonts, languages/restart.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] a){dir=Path.GetFullPath(a[0]);Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Control.CheckForIllegalCrossThreadCalls=true;Pure();SpacingAndGestures();SelectionTools();PrecisionCanvas();Ui();File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+assertions+" assertions: nearest X/Y/canvas/edges/centres, pixel tolerance, all element kinds, zoom and scroll, mouse-up/Esc/capture clear guides, resize unsnapped, cached scene, model and save exact coordinates, Source Sans 3 in managed and native GDI controls, menus/dialogs/tooltips, preserved header and label fonts, languages/restart.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
  static void Pure(){var target=new ElementEdit{Index=1,X=41.12345,Y=37.98765,Width=12,Height=9};var targets=new List<ElementEdit>{target};foreach(double scale in new[]{.5,1,2,4,8,15})foreach(double anchor in new[]{0d,.5,1}){var move=new ElementEdit{Index=0,Width=7,Height=5};move.X=target.X+anchor*(target.Width-move.Width)+3/scale;move.Y=target.Y+anchor*(target.Height-move.Height)-3/scale;var result=SmartGuides.CalculateSnap(move,targets,200,160,scale,scale); // Verify chosen line matches an exact anchor, even where several fall inside tolerance.
  Check(result.X!=null&&result.Y!=null,"both axes");bool x=false,y=false;foreach(double m in new[]{0d,.5,1})foreach(double t in new[]{0d,.5,1}){x|=Math.Abs(result.Element.X+m*move.Width-target.X-t*target.Width)<1e-9;y|=Math.Abs(result.Element.Y+m*move.Height-target.Y-t*target.Height)<1e-9;}Check(x&&y,"exact target anchors");}
  var empty=new List<ElementEdit>();var c=SmartGuides.CalculateSnap(new ElementEdit{Index=0,X=47.9,Y=37.2,Width=4,Height=6},empty,100,80,10,10);Equal(c.Element.X,48,"canvas centre X");Equal(c.Element.Y,37,"canvas centre Y");
@@ -16,6 +16,9 @@ class Revision301Tests {
  var many=new List<ElementEdit>();for(int i=0;i<70;i++)many.Add(new ElementEdit{Index=i+1,X=i*.73,Y=i*.41,Width=12,Height=9});var sw=Stopwatch.StartNew();for(int i=0;i<10000;i++)SmartGuides.CalculateSnap(new ElementEdit{Index=0,X=i%50,Y=i%37,Width=7,Height=5},many,100,80,6,6);sw.Stop();File.WriteAllText(Path.Combine(dir,"snap-performance.txt"),"10000 calculations, 70 targets: "+sw.Elapsed.TotalMilliseconds+" ms");}
  sealed class BypassPreview:PreviewPanel {
   public bool Alt;
+  public Keys Modifiers;
+  protected override Keys CanvasModifiers=>Modifiers;
+  public void Cancel(){var message=new Message();ProcessCmdKey(ref message,Keys.Escape);}
   protected override bool BypassSnapping { get { return Alt; } }
   public void Pointer(Point from,Point to){
    OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,from.X,from.Y,0));
@@ -25,6 +28,158 @@ class Revision301Tests {
   public void Frame(){typeof(PreviewPanel).GetMethod("FlushDragMove",flags).Invoke(this,null);}
   public void Release(Point to){OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,to.X,to.Y,0));}
  }
+ static void SpacingAndGestures(){
+  var pair=new[]{new RectangleF(5,12,10,6),new RectangleF(40,13,9,5)};
+  var close=SpacingGuides.Measure(new RectangleF(22.8f,12,10,6),pair,true,.5);
+  Check(close.Equal&&Math.Abs(close.Correction+.3)<.001,"snap between neighbours");
+  Check(!SpacingGuides.Measure(new RectangleF(22.8f,27,10,6),pair,true,.5).Equal,"ignore unrelated rows");
+  Check(!SpacingGuides.Measure(new RectangleF(21,12,10,6),pair,true,.5).Equal,"respect tolerance");
+  var column=new[]{new RectangleF(4,4,8,7),new RectangleF(4,14,8,11)};
+  var extend=SpacingGuides.Measure(new RectangleF(4,28.2f,8,6),column,false,.4);
+  Check(extend.Equal&&Math.Abs(extend.Correction+.2)<.001,"extend column with equal gap");
+  var backwards=SpacingGuides.Measure(new RectangleF(4,-4.8f,8,6),column,false,.4);
+  Check(backwards.Equal&&Math.Abs(backwards.Correction+.2)<.001,"match next gap");
+  using var window=new Form{StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000),ClientSize=new Size(880,600)};
+  using var p=new BypassPreview{Compact=true,Dock=DockStyle.Fill,Image=new Bitmap(1,1),Settings=CanvasSample()};
+  window.Controls.Add(p);
+  window.Show();
+  p.SelectElement(1);
+  p.ElementEdited+=e=>Elements.Set(p.Settings,e);
+  Point At(int index)=>Point.Round(p.ScreenPoint(ElementTransform.Center(p.Element(index))));
+  var start=At(1);
+  float scale=p.LabelRectangle().Width/100f;
+  var end=new Point(start.X+(int)Math.Round(6*scale)+2,start.Y);
+  p.Pointer(start,end);
+  Check(Math.Abs(p.Element(1).X-30)<.001,"moving object snaps to equal gaps");
+  p.Alt=true;p.Frame();
+  Check(Math.Abs(p.Element(1).X-30)>.05,"Alt frees gap snap");
+  p.Alt=false;p.Frame();p.Release(end);
+  p.Settings.Texts[1].X=24;
+  p.HiddenElements.Add(2);
+  p.Pointer(start,end);
+  Check(Math.Abs(p.Element(1).X-30)>.05,"hidden item cannot create a gap");
+  p.Cancel();
+  p.HiddenElements.Clear();
+  p.SnapToGuides=false;
+  p.Modifiers=Keys.Shift;
+  end=new Point(start.X+30,start.Y+15);
+  p.Pointer(start,end);
+  Equal(p.Element(1).Y,15,"Shift locks the smaller axis");
+  p.Modifiers=Keys.None;p.Frame();
+  Check(p.Element(1).Y>15,"releasing Shift releases the axis without extra motion");
+  p.Cancel();
+  Equal(p.Element(1).X,24,"cancel returns to original");
+  p.Modifiers=Keys.Control;
+  p.Pointer(At(0),At(0));p.Release(At(0));
+  Check(p.Selection.Count==2,"Ctrl click still extends selection");
+  p.Pointer(start,end);
+  Check(p.IsDragging&&p.Selection.Count==2&&p.Element(1).X==24,"Ctrl drag previews copies of selection");
+  p.Cancel();
+  Check(p.Settings.Texts.Count==3&&p.Selection.Count==2&&!p.IsDragging,"copy cancelled");
+ }
+
+ static LabelSettings CanvasSample(){
+  var s=new LabelSettings{Width=100,Height=55,HideBarcode=true};
+  foreach(int x in new[]{10,24,50})s.Texts.Add(new TextItem{X=x,Y=15,Width=10,Height=7,Text="A"+x,Size=9});
+  return s;
+ }
+
+ static void SelectionTools(){
+  using var f=new MainForm(Path.Combine(dir,"canvas-tools.xml"));
+  f.StartPosition=FormStartPosition.Manual;
+  f.Location=new Point(-20000,-20000);
+  f.Show();f.Hide();f.Show();
+  f.Size=new Size(1380,810);
+  var p=Field<PreviewPanel>(f,"preview");
+  var tools=Field<Panel>(f,"objectTools");
+  Button Tool(string name)=>(Button)tools.Controls["object-"+name];
+  void Key(Keys key){
+   Check((bool)Call(f,"ProcessCmdKey",new Message(),key),"key "+key);
+   Application.DoEvents();
+  }
+  void CheckTools(){
+   Check(tools.Visible&&p.ClientRectangle.Contains(tools.Bounds),"tools on canvas "+tools.Bounds+" / "+p.ClientSize);
+   foreach(Control c in tools.Controls)if(c.Visible){
+    Check(tools.ClientRectangle.Contains(c.Bounds)&&c.Height>=c.Font.Height,"tools fit "+c.Name+" "+c.Bounds);
+    Check(!string.IsNullOrEmpty(c.AccessibleName),"tool has name "+c.Name);
+   }
+  }
+  var s=CanvasSample();
+  Call(f,"Apply",s);Call(f,"ResetHistory",true);
+  p.SelectMany(new[]{0,1,2},true);
+  p.Focus();Application.DoEvents();
+  CheckTools();
+  Check(Tool("spaceX").Visible&&Tool("group").Visible,"three elements offer distribution and group");
+  Snap(f,"selection-toolbar");
+  Key(Keys.Tab);
+  Check(tools.ContainsFocus,"keyboard reaches tools");
+  Key(Keys.Right);Key(Keys.Escape);
+  Check(p.Focused,"Esc to canvas");
+  Key(Keys.Right);Key(Keys.Shift|Keys.Down);
+  Check(Math.Abs(p.Element(1).X-24.1)<.001&&p.Element(2).Y==16&&p.Selection.Count==3,"precise and large steps preserve group");
+  Tool("spaceX").PerformClick();
+  Check(Math.Abs(p.Element(1).X-30.1)<.001,"distribute at equal distances");
+  Tool("group").PerformClick();
+  Check(Tool("ungroup").Visible&&!Tool("group").Visible,"group toggled");
+  Tool("lock").PerformClick();
+  Check(Tool("unlock").Visible&&!Tool("delete").Visible&&p.Handles().Length==0,"locked selection protected");
+  p.Focus();Key(Keys.Right);
+  Check(Math.Abs(p.Element(1).X-30.1)<.001,"cannot nudge locked selection");
+  Tool("unlock").PerformClick();
+  var before=ProjectXml.Encode((LabelSettings)Call(f,"Read"));
+  p.Focus();Key(Keys.Control|Keys.D);
+  Check(p.Settings.Texts.Count==6&&p.Selection.Count==3&&p.SelectedIndex==3,"duplicate group selected");
+  Check(Elements.Meta(p.Settings,3).Group!=Elements.Meta(p.Settings,0).Group&&
+   Elements.Meta(p.Settings,3).Group==Elements.Meta(p.Settings,4).Group,"independent group");
+  Key(Keys.Control|Keys.Z);
+  Check(ProjectXml.Encode((LabelSettings)Call(f,"Read"))==before,"duplication undone once");
+  Call(f,"Apply",s);Call(f,"ResetHistory",true);
+  p.SelectElement(1);p.SnapToGuides=false;
+  var start=Point.Round(p.ScreenPoint(ElementTransform.Center(p.Element(1))));
+  var end=new Point(start.X+45,start.Y+23);
+  Call(p,"StartDrag",-1,start,true);
+  Mouse(p,"OnMouseMove",end);
+  Check(!tools.Visible&&p.Settings.Texts.Count==3,"copy is transient and toolbar retracts");
+  Key(Keys.Delete);
+  Check(p.Settings.Texts.Count==3&&p.IsDragging,"Delete cannot invalidate a pending gesture");
+  Key(Keys.Escape);
+  Check(p.Settings.Texts.Count==3&&tools.Visible,"Esc leaves no copy");
+  Call(p,"StartDrag",-1,start,true);
+  Mouse(p,"OnMouseMove",end);Mouse(p,"OnMouseUp",end);
+  Check(p.Settings.Texts.Count==4&&p.Element(1).X==24&&p.Element(3).X>24&&p.Element(3).Y>15,"drop leaves original in place");
+  Key(Keys.Control|Keys.Z);
+  Check(p.Settings.Texts.Count==3,"one undo for copy drag");
+  p.SelectElement(1);
+  Check(!Tool("spaceX").Visible&&!Tool("group").Visible,"no unrelated tools for one element");
+  p.Focus();Key(Keys.F2);
+  var input=Field<RichTextBox>(f,"inlineText");
+  Check(!tools.Visible&&input.Focused,"only text tools in text mode");
+  input.Select(0,0);
+  Check(!(bool)Call(f,"CanvasCommandKey",Keys.Right)&&p.Element(1).X==24,"caret key does not nudge");
+  Key(Keys.Escape);
+  p.SnapToGuides=true;
+  start=Point.Round(p.ScreenPoint(ElementTransform.Center(p.Element(1))));
+  end=new Point(start.X+(int)Math.Round(p.LabelRectangle().Width*.06),start.Y);
+  Mouse(p,"OnMouseDown",start);Mouse(p,"OnMouseMove",end);
+  Check(Field<GapMeasure>(p,"horizontalGaps").Equal,"equal spacing drawn");
+  Snap(f,"canvas-matching-gaps");
+  Key(Keys.Escape);
+  p.SelectMany(new[]{0,1,2},true);
+  f.Size=f.MinimumSize;f.Font=UiFonts.Get(21);
+  Application.DoEvents();
+  CheckTools();
+  Snap(f,"selection-toolbar-200");
+  if(Tool("more").Visible){
+   Tool("more").PerformClick();
+   var menu=Field<UiContextMenuStrip>(f,"actionMenu");
+   Check(menu.Items.Count>0,"overflow actions available");
+   menu.Close();
+  }
+  p.Focus();Key(Keys.Escape);
+  Check(!tools.Visible,"no selection hides tools");
+  Call(f,"Apply",LabelSettings.Default());f.Hide();
+ }
+
  static void MomentaryBypass(){
   using(var form=new Form{Size=new Size(850,640),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)})
   using(var p=new BypassPreview{Compact=true,Dock=DockStyle.Fill,Image=new Bitmap(1,1),Settings=LabelSettings.Default()}){

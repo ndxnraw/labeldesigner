@@ -47,7 +47,7 @@ namespace EanEtikety {
   }
 
   bool VisibleRotationHandle(PointF point) {
-   const int hitRadius = 8;
+   float hitRadius = KnobRadius;
    return point.X >= RulerWidth + hitRadius && point.Y >= RulerHeight + hitRadius &&
     point.X < ClientSize.Width - hitRadius && point.Y < ClientSize.Height - hitRadius;
   }
@@ -138,12 +138,14 @@ namespace EanEtikety {
    float top = Compact ? ShowRulers ? RulerHeight + 2 : 2 : 84;
    float x = Math.Max(left, Math.Min(ClientSize.Width - size.Width - 14, latestMouse.X + 16));
    float y = latestMouse.Y + 18;
+   if (dragBounds.Width>0) y=Math.Max(y,LabelRectangle().Top+dragBounds.Bottom*scaleY+12);
    if (y + size.Height + 10 > ClientSize.Height) y = latestMouse.Y - size.Height - 14;
    y = Math.Max(top, y);
    using (var background = new SolidBrush(StudioTheme.Panel(Dark)))
    using (var foreground = new SolidBrush(StudioTheme.Text(Dark)))
    using (var border = new Pen(StudioTheme.Edge(Dark))) {
-    var box = new RectangleF(x, y, size.Width + 12, size.Height + 8);
+    var box = FreeCaption(x,y,(int)Math.Ceiling(size.Width)+12,(int)Math.Ceiling(size.Height)+8);
+    x=box.Left;y=box.Top;
     graphics.FillRectangle(background, box);
     graphics.DrawRectangle(border, box.X, box.Y, box.Width, box.Height);
     graphics.DrawString(caption, Font, foreground, x + 6, y + 4);

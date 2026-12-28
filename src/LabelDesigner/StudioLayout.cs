@@ -175,7 +175,7 @@ public partial class MainForm {
   double[] values={el.X/unitFactor,el.Y/unitFactor,el.Width/unitFactor,el.Height/unitFactor,el.Font};for(int i=0;i<5;i++){inspectNumbers[i].Minimum=i<2?-500/(decimal)unitFactor:i==4?4:(i==3&&line?(decimal)ShapeContent.MinimumLineThickness:1)/(decimal)unitFactor;inspectNumbers[i].Maximum=i==4?144:500/(decimal)unitFactor;if(!inspectNumbers[i].ContainsFocus)inspectNumbers[i].Value=Math.Max(inspectNumbers[i].Minimum,Math.Min(inspectNumbers[i].Maximum,(decimal)values[i]));}
   if(text){var row=grid.Rows[index];if(!inspectText.ContainsFocus||inspectedTextIndex!=index)inspectText.Text=Convert.ToString(row.Cells[0].Value);inspectFont.Text=Convert.ToString(row.Cells[8].Value);headerTips.SetToolTip(inspectFont,inspectFont.Text);inspectBold.Checked=Convert.ToBoolean(row.Cells[6].Value);inspectAlignment.Centered=Convert.ToBoolean(row.Cells[7].Value);SyncTextFitInspector(row);SyncNamedTextStyleInspector(index);inspectedTextIndex=index;RefreshInspectorFormatting();}
   SyncInspectorSections(index,text);
- }finally{studioSync=false;}}
+ }finally{studioSync=false;PositionSelectionTools();}}
  static void InspectorVisible(Control field,bool visible){
   var parent=(TableLayoutPanel)field.Parent;
   int captionRow=parent.GetRow(field)-1;
@@ -196,6 +196,7 @@ public partial class MainForm {
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
   if(InlineToolbarKey(key))return true;
+  if(CanvasCommandKey(key))return true;
   keyboardHeaderFocus=(key&Keys.KeyCode)==Keys.Tab;
   if(ProcessProjectKey(key))return true;
   if(key==EditorShortcutBindings.SearchKey){ShowEditorCommandSearch();return true;}

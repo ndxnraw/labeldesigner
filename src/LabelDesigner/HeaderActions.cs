@@ -4,7 +4,8 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Collections.Generic;
 namespace EanEtikety {
-public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows,Previous,Next,Search}
+public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode,CenterCode,Table,Panels,Zoom,Settings,Help,About,Undo,Redo,Tools,Library,Image,Barcode,Data,Check,Diagnostics,Update,AutoSave,Visibility,Delete,Layers,Label,Favorite,Rows,Previous,Next,Search,
+ Duplicate,Lock,Unlock,Group,Ungroup,Front,Back,Align,SpaceX,SpaceY,More}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
 public sealed class HeaderActionButton:Button {
@@ -17,6 +18,33 @@ public sealed class HeaderActionButton:Button {
  public HeaderActionButton(HeaderIcon value){icon=value;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);AutoSize=false;FlatStyle=FlatStyle.Flat;Size=new Size(36,36);MinimumSize=new Size(36,36);Margin=new Padding(0,4,8,2);AccessibleRole=AccessibleRole.PushButton;source=CreateIcon(value);RebuildGeometry();RefreshPalette();}
  internal static GraphicsPath CreateIcon(HeaderIcon kind){var p=new GraphicsPath();if(kind>=HeaderIcon.Export){switch(kind){
 
+ case HeaderIcon.Duplicate:
+  p.AddRectangle(new RectangleF(7,7,11,11));p.StartFigure();
+  p.AddLines(new PointF[]{new(4,13),new(2,13),new(2,2),new(13,2),new(13,4)});break;
+ case HeaderIcon.Lock:case HeaderIcon.Unlock:
+  p.AddRectangle(new RectangleF(3,9,14,9));p.StartFigure();
+  p.AddArc(6,1,8,9,180,180);p.AddLine(14,5,14,9);
+  if(kind==HeaderIcon.Lock){p.StartFigure();p.AddLine(6,5,6,9);}
+  p.StartFigure();p.AddLine(10,12,10,15);break;
+ case HeaderIcon.Group:case HeaderIcon.Ungroup:
+  p.AddRectangle(new RectangleF(2,2,7,7));p.AddRectangle(new RectangleF(11,11,7,7));
+  if(kind==HeaderIcon.Group){
+   p.StartFigure();p.AddLines(new PointF[]{new(12,3),new(17,3),new(17,8)});
+   p.StartFigure();p.AddLines(new PointF[]{new(3,12),new(3,17),new(8,17)});
+  }
+  break;
+ case HeaderIcon.Front:case HeaderIcon.Back:
+  p.AddRectangle(new RectangleF(2,10,16,3));
+  p.StartFigure();p.AddLine(2,17,18,17);
+  p.StartFigure();p.AddLines(new PointF[]{new(5,7),new(10,2),new(15,7)});
+  if(kind==HeaderIcon.Back)using(var invert=new Matrix(1,0,0,-1,0,20))p.Transform(invert);break;
+ case HeaderIcon.Align:
+  p.AddLine(2,1,2,19);p.AddRectangle(new RectangleF(6,4,12,4));p.AddRectangle(new RectangleF(6,12,7,4));break;
+ case HeaderIcon.SpaceX:case HeaderIcon.SpaceY:
+  for(int x=2;x<18;x+=7)p.AddRectangle(new RectangleF(x,3,2,14));
+  if(kind==HeaderIcon.SpaceY)using(var swap=new Matrix(0,1,1,0,0,0))p.Transform(swap);break;
+ case HeaderIcon.More:
+  for(int x=2;x<=16;x+=7)p.AddEllipse(x,9,2,2);break;
  case HeaderIcon.Previous:p.AddLines(new PointF[]{new(13,3),new(6,10),new(13,17)});break;
  case HeaderIcon.Next:p.AddLines(new PointF[]{new(7,3),new(14,10),new(7,17)});break;
  case HeaderIcon.Search:p.AddEllipse(2,2,12,12);p.StartFigure();p.AddLine(12.5f,12.5f,18,18);break;

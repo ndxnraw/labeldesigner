@@ -391,6 +391,9 @@ Chyba	Error	Chyba	Hiba
 Upozornenie	Warning	Upozornění	Figyelmeztetés
 Bez problémov	No issues	Bez problémů	Nincs probléma
 Zoskupiť	Group	Seskupit	Csoportosítás
+Duplikovať	Duplicate	Duplikovat	Másolat készítése
+Nástroje výberu	Selection tools	Nástroje výběru	Kijelölési eszközök
+Šípky posunú výber o 0,1 mm, so Shift o 1 mm. Tab otvorí nástroje výberu.	Arrow keys move the selection by 0.1 mm, or 1 mm with Shift. Tab opens selection tools.	Šipky posunou výběr o 0,1 mm, se Shift o 1 mm. Tab otevře nástroje výběru.	A nyilak 0,1 mm-rel, a Shift billentyűvel 1 mm-rel mozgatják a kijelölést. A Tab megnyitja a kijelölési eszközöket.
 Rozoskupiť	Ungroup	Oddělit skupinu	Csoport felbontása
 Zamknúť	Lock	Zamknout	Zárolás
 Odomknúť	Unlock	Odemknout	Feloldás
