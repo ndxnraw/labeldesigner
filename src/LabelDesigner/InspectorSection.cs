@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace EanEtikety {
  // The header stays in the tab order while the body can be removed from layout.
- sealed class InspectorSection : Button {
+ sealed class InspectorSection : StudioButton {
   readonly Dictionary<string,bool> choices=new();
   readonly bool initiallyOpen;
   string scope="";
@@ -99,7 +99,7 @@ namespace EanEtikety {
     using var dot=new SolidBrush(ink);
     g.FillEllipse(dot,Width-14,y-3,6,6);
    }
-   if(Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-2,-2),ink,background);
+   PaintKeyboardFocus(g,ink);
   }
  }
 }

@@ -177,6 +177,7 @@ namespace EanEtikety {
     ReleaseRecovery(previous,true);
    }
    RefreshProjectTabs();
+   FinishWelcome();
    return true;
   }
 

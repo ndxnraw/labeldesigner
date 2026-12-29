@@ -1,9 +1,19 @@
 ND LabelDesigner — Pre-release — Windows
-Aktualizované 28. decembra 2026
+Aktualizované 29. decembra 2026
 
 Rozbaľte celý ZIP a spustite ND-LabelDesigner.exe.
 Rozbaľte celý balík Windows-NET10-x64 do samostatného priečinka.
 Balík obsahuje .NET 10 a funguje offline bez inštalácie runtime.
+
+SPUSTENIE
+Počas načítania sa zobrazí logo. Na úvodnej obrazovke vyberte Nová etiketa
+(Ctrl+N) pre výber rozmerov, Otvoriť (Ctrl+O) pre súbor alebo Šablóny pre
+miestnu knižnicu. Nedávny projekt otvoríte kliknutím alebo ho vyberte
+šípkami a stlačte Enter. Ak je disk odpojený, projekt zostane v zozname.
+Po zrušení výberu zostanete na úvodnej obrazovke. V editore Ctrl+N
+naďalej otvorí novú kartu s predvolenou etiketou.
+Pri ovládaní klávesnicou ukazuje súvislý obrys aktívne tlačidlo.
+Skratka tlačového pracoviska otvorí priamo pracovisko.
 
 NOVÉ FUNKCIE Pre-release
 Lišta ponúka Projekt, Vložiť, Šablóna, Dáta, Zobrazenie, Nástroje,

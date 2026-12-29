@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace EanEtikety {
  public partial class MainForm {
-  sealed class FontChoiceButton:Button {
+  sealed class FontChoiceButton:StudioButton {
    internal FontChoiceButton(){
     FlatStyle=FlatStyle.Flat;
     UseMnemonic=false;
@@ -29,7 +29,7 @@ namespace EanEtikety {
      TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
     using var pen=new Pen(color,1.6f);
     e.Graphics.DrawLines(pen,new[]{new Point(Width-16,Height/2-2),new Point(Width-11,Height/2+3),new Point(Width-6,Height/2-2)});
-    if(Focused)ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(ClientRectangle,-3,-3),color,BackColor);
+    PaintKeyboardFocus(e.Graphics,color);
    }
    protected override bool ProcessCmdKey(ref Message msg,Keys key){
     if(key==Keys.F4||key==(Keys.Alt|Keys.Down)||key==Keys.Enter){PerformClick();return true;}

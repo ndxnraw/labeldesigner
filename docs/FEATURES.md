@@ -14,6 +14,14 @@ vykresľovanie a exporty. Samostatný Windows x64 ZIP obsahuje runtime.
 Existujúce projekty, šablóny a profily tlače zostávajú použiteľné offline.
 Názov produktu je naďalej Pre-release.
 
+**Spustenie.** Po zobrazení loga sa otvorí úvodná obrazovka s výberom
+rozmerov novej etikety (Ctrl+N), otvorením súboru (Ctrl+O), šablónami
+a nedávnymi projektmi. Zoznam vychádza z miestnej histórie. Aplikácia
+číta súbor až po výbere projektu. Úspešná obnova otvorí rozpracovanú
+etiketu priamo v editore. Okno pri štarte zohľadňuje mierku monitora
+a priestor vyhradený pre panel úloh. Späť, Znova a vyhľadávanie majú
+rovnaké pozadie ako ponuky. Klávesnicové zameranie označuje súvislý obrys.
+
 **Otvorené projekty.** Etikety možno upravovať v samostatných kartách
 jedného okna. Ctrl+Tab a Ctrl+Shift+Tab prepínajú medzi kartami. Otvorenie
 už načítaného súboru vyberie jeho kartu. Kroky Späť a Znova, výber na
@@ -27,7 +35,7 @@ vlastné formáty, obľúbené a nedávne rozmery aj lokálne profily médií.
 Papier A4 nastavíte v režime Hárok. Náhľad zobrazuje
 tvar výseku, bezpečný odstup a rozloženie hárka. Kontrola používa
 rovnaké limity ako tlač. Potvrdením sa otvorí prázdna etiketa na novej
-karte. Ctrl+N a + naďalej ihneď otvárajú štartovaciu etiketu.
+karte. V editore Ctrl+N a + naďalej ihneď otvárajú štartovaciu etiketu.
 
 **Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
 Hľadať možno podľa názvu, ponuky, skratky aj výrazov ako Excel, QR a logo.

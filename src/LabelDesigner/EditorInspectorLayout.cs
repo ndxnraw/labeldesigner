@@ -20,8 +20,6 @@ namespace EanEtikety {
   }
 
   void BuildCodeInspector(TableLayoutPanel basic){
-   codeInspector=Stack();
-   inspectorHost.Controls.Add(codeInspector);
    InspectorHeading(codeInspector,"Čiarový kód");
    kind.AccessibleName=Loc.T("Typ kódu");
    StackAdd(codeInspector,kind);

@@ -156,7 +156,7 @@ namespace EanEtikety {
    var row=index>=0&&index<elementList.Items.Count?elementList.GetItemRectangle(index):Rectangle.Empty;
    layerMenu.Show(elementList,new Point(row.Left+12,Math.Max(0,Math.Min(row.Bottom,elementList.ClientSize.Height))));
   }
-  void InitializeSelectionInspector(){selectionInspector=Stack();inspectorHost.Controls.Add(selectionInspector);selectionOverview=new FocusText{AutoSize=true,UseMnemonic=false,Font=new Font(Font,FontStyle.Bold)};StackAdd(selectionInspector,selectionOverview);
+  void InitializeSelectionInspector(){selectionOverview=new FocusText{AutoSize=true,UseMnemonic=false,Font=new Font(Font,FontStyle.Bold)};StackAdd(selectionInspector,selectionOverview);
    string[] names={"Zoskupiť","Rozoskupiť","Rozloženie a výber","Odstrániť prvok"};
    var icons=new[]{HeaderIcon.Group,HeaderIcon.Ungroup,HeaderIcon.Settings,HeaderIcon.Delete};
    for(int i=0;i<names.Length;i++){int command=i;var button=Btn(Loc.T(names[i]),delegate{try{if(command==0)Arrange("group");else if(command==1)Arrange("ungroup");else if(command==2)ShowArrange();else RemoveSelected();}catch(Exception ex){Error(ex);}},icons[i]);selectionActions.Add(button);StackAdd(selectionInspector,button);}selectionVisibility=VisibilityAction();StackAdd(selectionInspector,selectionVisibility);

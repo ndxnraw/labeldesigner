@@ -41,7 +41,37 @@ public class ModernComboBox:ComboBox {
  protected override void OnEnabledChanged(EventArgs e){base.OnEnabledChanged(e);Invalidate();}
  protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);Invalidate();}
 }
-public class ModernButton:Button {
+// The menu can give focus back to its opener after the mouse has been
+// released. Remember the input method across that round trip, per UI thread.
+public abstract class StudioButton : Button {
+ sealed class FocusInput : IMessageFilter {
+  internal bool Keyboard;
+  public bool PreFilterMessage(ref Message message) {
+   bool next;
+   switch(message.Msg) {
+    case 0x100: case 0x104: next=true;break; // WM_KEYDOWN, WM_SYSKEYDOWN
+    case 0x201: case 0x204: case 0x207: case 0x246: next=false;break; // mouse or pointer down
+    default:return false;
+   }
+   if(next!=Keyboard){
+    Keyboard=next;
+    if(FromHandle(message.HWnd) is StudioButton button)button.Invalidate();
+   }
+   return false;
+  }
+ }
+ [ThreadStatic] static FocusInput input;
+ protected StudioButton() {
+  if(input==null)Application.AddMessageFilter(input=new FocusInput());
+ }
+ protected void PaintKeyboardFocus(Graphics g,Color ink) {
+  if(!Focused||!input.Keyboard||Width<10||Height<10)return;
+  using var pen=new Pen(ink,Math.Max(1.5f,DeviceDpi/64f));
+  g.DrawRectangle(pen,3,3,Width-7,Height-7);
+ }
+}
+
+public class ModernButton:StudioButton {
  HeaderIcon? glyph;
  GraphicsPath glyphPath;
  bool iconOnly;
@@ -132,7 +162,7 @@ public class ModernButton:Button {
    flags&=~TextFormatFlags.HorizontalCenter;
   }
   if(!icon)TextRenderer.DrawText(g,WrapLongWords?WrapCaption(Text,Font,Width-CaptionPadding):Text,Font,textArea,ink,flags);
-  if(Focused&&Width>12&&Height>12)ControlPaint.DrawFocusRectangle(g,new Rectangle(5,5,Width-10,Height-10),ink,back);
+  PaintKeyboardFocus(g,ink);
  }
  protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
  protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}

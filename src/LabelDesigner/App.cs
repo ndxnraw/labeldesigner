@@ -27,6 +27,7 @@ public partial class MainForm:Form {
   var upper=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};upper.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,440));upper.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));root.Controls.Add(upper,0,2);
   var tabs=new ModernTabs{Dock=DockStyle.Fill,Margin=new Padding(0,0,12,0)};upper.Controls.Add(tabs,0,0);upper.Controls.Add(preview,1,0);preview.Dock=DockStyle.Fill;
   var basic=Tab(tabs,Loc.T("Etiketa a kód"));var page=Tab(tabs,Loc.T("Papier a kópie"));
+  basic.SuspendLayout();page.SuspendLayout();
   ComboStyle(units);units.DropDownStyle=ComboBoxStyle.DropDownList;units.Items.AddRange(new object[]{"mm","cm"});AddRow(basic,Loc.T("Jednotky rozmerov"),units);units.SelectedIndexChanged+=delegate{ChangeUnit();};
   AddNum(basic,Loc.T("Šírka etikety (mm)"),"Width",10,500,60);AddNum(basic,Loc.T("Výška etikety (mm)"),"Height",10,500,45);
   ComboStyle(kind);kind.DropDownStyle=ComboBoxStyle.DropDownList;kind.Items.AddRange(MoreBarcodes.Names);AddRow(basic,Loc.T("Typ kódu"),kind);kind.SelectedIndexChanged+=delegate(object sender,EventArgs args){formatHint.Text=MoreBarcodes.Hint(MoreBarcodes.Kinds[Math.Max(0,kind.SelectedIndex)]);Changed(sender,args);};
@@ -37,6 +38,7 @@ public partial class MainForm:Form {
   digits.Text=Loc.T("Zobraziť popis");digits.AutoSize=true;AddRow(basic,Loc.T("Popis kódu"),digits);digits.CheckedChanged+=Changed;AddNum(basic,Loc.T("Veľkosť popisu (pt)"),"DigitSize",4,72,10);
   ComboStyle(dpi);dpi.DropDownStyle=ComboBoxStyle.DropDownList;dpi.Items.AddRange(new object[]{"203 DPI",Loc.T("203,2 DPI (8 bodov/mm)"),"300 DPI",Loc.T("304,8 DPI (12 bodov/mm)"),"600 DPI",Loc.T("609,6 DPI (24 bodov/mm)")});AddRow(basic,Loc.T("Rozlíšenie tlačiarne"),dpi);dpi.SelectedIndexChanged+=Changed;
   SetupPaper(page);
+  basic.ResumeLayout(true);page.ResumeLayout(true);
   var texts=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Margin=new Padding(0,14,0,0)};texts.RowStyles.Add(new RowStyle(SizeType.AutoSize));texts.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.Controls.Add(texts,0,3);
   var textTools=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,WrapContents=true,AutoScroll=false};textTools.Controls.Add(new Label{Text=Loc.T("Textové polia"),Font=UiFonts.Get(12,FontStyle.Bold),AutoSize=true,Margin=new Padding(0,8,18,0)});textTools.Controls.Add(Btn(Loc.T("Pridať text"),AddText));textTools.Controls.Add(Btn(Loc.T("Odstrániť prvok"),RemoveText));textTools.Controls.Add(Btn(Loc.T("Vybrať kód"),delegate{preview.SelectElement(-1);}));textTools.Controls.Add(Btn(Loc.T("Centrovať kód"),CenterBarcode));textTools.Controls.Add(Btn(Loc.T("Symbol Zálohované"),delegate{EditSymbol(-2);}));textTools.Controls.Add(new Label{Text=Loc.T("Dvojklik: úprava."),AutoSize=true,Margin=new Padding(14,10,0,0)});texts.Controls.Add(textTools,0,0);
   grid.Dock=DockStyle.Fill;grid.BackgroundColor=Color.White;grid.BorderStyle=BorderStyle.None;grid.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;grid.RowHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;grid.RowHeadersWidth=28;grid.SelectionMode=DataGridViewSelectionMode.CellSelect;grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;grid.RowTemplate.Height=34;grid.ColumnHeadersHeight=38;grid.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
@@ -52,9 +54,8 @@ public partial class MainForm:Form {
 // before modern WinForms applies a later monitor-DPI transition.
 AutoScaleDimensions=new SizeF(96,96);PerformAutoScale();
 // Top-level non-client rounding can otherwise reduce the minimum after a DPI change.
-EventHandler restoreMinimum=delegate{if(!IsDisposed&&!Disposing)MinimumSize=LogicalToDeviceUnits(new Size(1024,640));};
-Shown+=restoreMinimum;
-DpiChanged+=delegate{if(IsHandleCreated&&!IsDisposed&&!Disposing)BeginInvoke((Action)delegate{restoreMinimum(this,EventArgs.Empty);});};
+Load+=delegate{FitEditorWindow(true);};
+DpiChanged+=delegate{if(IsHandleCreated&&!IsDisposed&&!Disposing)BeginInvoke((Action)delegate{FitEditorWindow(false);});};
 FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&!ConfirmCloseProjects())args.Cancel=true;};
  }
  void CenterBarcode(){if(LayoutVariantPreviewActive||preview.InVerticalStack(-1)||elementMetadata.Exists(m=>m.Index==-1&&m.Locked))return;nums["BarX"].Value=(decimal)Display((N("Width")-N("BarWidth"))/2);preview.SelectElement(-1);timer.Stop();UpdatePreview();}
@@ -144,7 +145,15 @@ Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
    using var host=new MainForm(StartupStore.DefaultPath,true);
    using var window=host.CreatePrintStationWindow();
    Application.Run(window);
-  }else Application.Run(new MainForm());
+  }else{
+   using var splash=new LaunchSplash();
+   splash.Show();
+   splash.Update();
+   using var editor=new MainForm();
+   editor.ShowWelcome();
+   editor.Load+=delegate{splash.Close();};
+   Application.Run(editor);
+  }
  }
  static void Assert(bool val,string what){if(!val)throw new Exception("Test zlyhal: "+what);}
  static void Reject(Action a,string what){bool rejected=false;try{a();}catch{rejected=true;}Assert(rejected,what);}

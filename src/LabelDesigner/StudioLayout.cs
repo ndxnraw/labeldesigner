@@ -49,24 +49,35 @@ public partial class MainForm {
   inspectorHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};
   right.Controls.Add(inspectorHost);
   InitializePanelDividers(left,right);
+  // Populate each inspector once before measuring its auto-sized rows.
+  // Otherwise every insertion or margin change measures the whole sidebar.
+  inspectorHost.SuspendLayout();
+  codeInspector=Stack();
+  textInspector=Stack();
+  selectionInspector=Stack();
+  TableLayoutPanel[] panels=[codeInspector,textInspector,selectionInspector];
+  foreach(var panel in panels){
+   panel.SuspendLayout();
+   inspectorHost.Controls.Add(panel);
+  }
   BuildCodeInspector(basic);
   BuildInspector();
   InitializeSelectionInspector();
-  CompactInspector(codeInspector);
-  CompactInspector(textInspector);
-  CompactInspector(selectionInspector);
+  foreach(var panel in panels){
+   CompactInspector(panel);
+   panel.ResumeLayout(true);
+  }
+  inspectorHost.ResumeLayout(true);
   InitializeRotationMenu();BuildEditorStatus();
   // Keep legacy export enable-state controls and preferences alive without displaying them.
   old.Visible=false;Controls.Remove(old);old.Parent=new Panel();legacyStudio=old.Parent;
   preview.ElementSelected+=delegate{SyncStudio();};grid.CellEnter+=delegate{if(!loading)SyncStudio();};grid.CellClick+=delegate{if(!loading)SyncStudio();};grid.CellValueChanged+=delegate{if(!loading)SyncStudio();};preview.SizeChanged+=delegate{PositionInlineText();};preview.Scroll+=delegate{PositionInlineText();};preview.EditFinished+=delegate{SyncStudio();};TextChanged+=delegate{UpdateWindowTitle();};
 
-  Disposed+=delegate{captionDelay.Dispose();headerTips.Dispose();legacyStudio.Dispose();foreach(var menu in new[]{zoomMenu,canvasLayoutMenu,exportMenu,viewMenu,projectMenu,insertMenu,templateMenu,dataMenu,quickMenu})menu.Dispose();};LoadStudioLayout();studioPanelsReady=true;FormClosing+=delegate{SaveStudioLayout();};MinimumSize=new Size(1024,640);Size=new Size(1440,900);ApplyTheme();Gs1State();SyncStudio();InitializeWindowHeader();ResumeLayout(true);UpdateToolbarLayout();
+  Disposed+=delegate{captionDelay.Dispose();headerTips.Dispose();legacyStudio.Dispose();foreach(var menu in new[]{zoomMenu,canvasLayoutMenu,exportMenu,viewMenu,projectMenu,insertMenu,templateMenu,dataMenu,quickMenu})menu.Dispose();};LoadStudioLayout();studioPanelsReady=true;FormClosing+=delegate{if(welcome==null)SaveStudioLayout();};MinimumSize=new Size(1024,640);Size=new Size(1440,900);ApplyTheme();Gs1State();SyncStudio();InitializeWindowHeader();ResumeLayout(true);UpdateToolbarLayout();
  }
  Control legacyStudio;Button centerBarcode;
  class StudioItem{public int Index;public string Name;public override string ToString(){return Name;}}
  void BuildInspector(){
-  textInspector=Stack();
-  inspectorHost.Controls.Add(textInspector);
   selectionTitle=InspectorHeading(textInspector,"Text");
   inspectText=new TextEditBox{Multiline=true,Height=64,MaxLength=4000,HideSelection=false};
   void FitTextBox(object sender,EventArgs args){
@@ -195,6 +206,7 @@ public partial class MainForm {
   finally{oldParent.Controls.Add(language);oldParent.Controls.SetChildIndex(language,Math.Min(oldIndex,oldParent.Controls.Count-1));}
  }SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(welcome!=null)return welcome.Command(key)||base.ProcessCmdKey(ref msg,key);
   if(HeaderKey(key))return true;
   if(InlineToolbarKey(key))return true;
   if(CanvasCommandKey(key))return true;

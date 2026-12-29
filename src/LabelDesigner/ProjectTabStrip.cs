@@ -335,7 +335,7 @@ internal sealed class ProjectTabStrip : Panel
         base.Dispose(disposing);
     }
 
-    private sealed class TabButton : Button
+    private sealed class TabButton : StudioButton
     {
         private readonly ProjectTabStrip owner;
         private readonly int index;
@@ -415,8 +415,7 @@ internal sealed class ProjectTabStrip : Panel
                 TextRenderer.DrawText(graphics, Text, Font, new Rectangle(inset, 0, Width - inset * 2, Height),
                     ink, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            if (Focused && Width > 8 && Height > 8)
-                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(ClientRectangle, -4, -4), ink, back);
+            PaintKeyboardFocus(graphics, ink);
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() => new TabAccessibility(this);

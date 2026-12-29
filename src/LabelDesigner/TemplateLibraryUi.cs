@@ -248,6 +248,7 @@ namespace EanEtikety {
      quick.FlatAppearance.BorderColor=StudioTheme.Accent;
     }
     library.ShowDialog(this);
+    welcome?.RefreshRecent(options.Recent);
    }catch(Exception ex){Error(ex);}
   }
 

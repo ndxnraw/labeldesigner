@@ -11,7 +11,9 @@ namespace EanEtikety {
   readonly UiToolTip tip=new();
   int hovered=-1;
 
-  internal RecentProjectsList(List<string> paths){
+  readonly bool welcome;
+  internal RecentProjectsList(List<string> paths,bool welcome=false){
+   this.welcome=welcome;
    Name="recentProjects";
    AccessibleName=Loc.T("Nedávne projekty");
    Dock=DockStyle.Fill;
@@ -20,16 +22,18 @@ namespace EanEtikety {
    BorderStyle=BorderStyle.None;
    DrawMode=DrawMode.OwnerDrawFixed;
    ItemHeight=Font.Height*2+16;
-   FontChanged+=delegate{ItemHeight=Font.Height*2+16;};
+   if(!welcome)FontChanged+=delegate{ItemHeight=Font.Height*2+16;};
    Items.AddRange(paths.ToArray());
-   VisibleChanged+=delegate{if(Visible)LoadDates();};
+   // The start page must not probe files on removable or disconnected drives.
+   if(!welcome)VisibleChanged+=delegate{if(Visible)LoadDates();};
    MouseMove+=delegate(object sender,MouseEventArgs e){
     int index=IndexFromPoint(e.Location);
     if(index==hovered)return;
     hovered=index;
+    if(welcome){Cursor=index<0?Cursors.Default:Cursors.Hand;Invalidate();}
     tip.SetToolTip(this,index<0?null:(string)Items[index]);
    };
-   MouseLeave+=delegate{hovered=-1;tip.SetToolTip(this,null);};
+   MouseLeave+=delegate{hovered=-1;tip.SetToolTip(this,null);if(welcome)Invalidate();};
   }
 
   bool started;
@@ -54,7 +58,7 @@ namespace EanEtikety {
 
   protected override void OnDrawItem(DrawItemEventArgs e){
    if(e.Index<0||e.Index>=Items.Count)return;
-   e.DrawBackground();
+   if(!welcome)e.DrawBackground();
    var path=(string)Items[e.Index];
    var date=modified.GetValueOrDefault(path,"");
    var line=Rectangle.Inflate(e.Bounds,-8,-6);
@@ -62,6 +66,33 @@ namespace EanEtikety {
    var flags=TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix;
    var secondary=StudioTheme.HighContrast||e.State.HasFlag(DrawItemState.Selected)?
     e.ForeColor:BackColor.GetBrightness()<.5?Color.LightSteelBlue:Color.FromArgb(78,93,110);
+   if(welcome){
+    bool selected=e.State.HasFlag(DrawItemState.Selected);
+    bool dark=BackColor.GetBrightness()<.5;
+    var box=e.Bounds;
+    box.Height-=LogicalToDeviceUnits(8);
+    if(box.Width<2||box.Height<2)return;
+    using var background=new SolidBrush(BackColor);
+    using var surface=new SolidBrush(selected?SystemColors.Highlight:StudioTheme.Panel(dark));
+    using var shape=LaunchArtwork.Rounded(box,LogicalToDeviceUnits(9));
+    var g=e.Graphics;
+    g.FillRectangle(background,e.Bounds);
+    var mode=g.SmoothingMode;
+    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    g.FillPath(surface,shape);
+    if(!selected&&hovered==e.Index&&!StudioTheme.HighContrast){
+     using var highlight=new SolidBrush(Color.FromArgb(26,ForeColor));
+     g.FillPath(highlight,shape);
+    }
+    g.SmoothingMode=mode;
+    int icon=Font.Height, inset=Math.Min(icon,e.Bounds.Width/14);
+    WelcomePage.DrawIcon(g,HeaderIcon.Label,selected||StudioTheme.HighContrast?e.ForeColor:
+     dark?Color.LightSkyBlue:StudioTheme.Accent,
+     new Rectangle(inset,box.Y+(box.Height-icon)/2,icon,icon));
+    line.Y=box.Y+box.Height/2-line.Height;
+    line.X+=icon+inset;
+    line.Width-=icon+inset;
+   }
    var dateArea=line;
    int dateWidth=TextRenderer.MeasureText(date,Font).Width;
    if(dateWidth>0&&dateWidth<line.Width/2){
@@ -70,11 +101,11 @@ namespace EanEtikety {
    }
    string file=Path.GetFileName(path);
    string title=file.EndsWith(".ean.xml",StringComparison.OrdinalIgnoreCase)?file[..^8]:file;
-   TextRenderer.DrawText(e.Graphics,title,Font,line,e.ForeColor,flags|TextFormatFlags.EndEllipsis);
+   TextRenderer.DrawText(e.Graphics,title,welcome?UiFonts.Get(Font.Size,FontStyle.Bold):Font,line,e.ForeColor,flags|TextFormatFlags.EndEllipsis);
    dateArea.Y+=line.Height;
    TextRenderer.DrawText(e.Graphics,Path.GetDirectoryName(path),UiFonts.Get(Font.Size*.88f),dateArea,secondary,
     flags|TextFormatFlags.PathEllipsis);
-   e.DrawFocusRectangle();
+   if(!welcome)e.DrawFocusRectangle();
   }
   protected override void Dispose(bool disposing){
    if(disposing)tip.Dispose();

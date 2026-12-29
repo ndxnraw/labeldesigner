@@ -6,9 +6,9 @@ public partial class MainForm {
  readonly Timer captionDelay=new Timer{Interval=400};
  [StructLayout(LayoutKind.Sequential)]struct MouseTracking {public int Size,Flags;public IntPtr Window;public int Hover;}
  [DllImport("user32.dll")]static extern bool TrackMouseEvent(ref MouseTracking tracking);
- void UpdateWindowTitle(){if(studio==null||updatingTitle||switchingProject)return;updatingTitle=true;try{string title="ND LabelDesigner — Pre-release  |  "+(dirty?"• ":"")+ActiveProjectTitle();if(Text!=title)Text=title;AccessibleName=title+(dirty?" — "+Loc.T("Neuložené zmeny"):"");RefreshProjectTabs();}finally{updatingTitle=false;}}
+ void UpdateWindowTitle(){if(studio==null||updatingTitle||switchingProject)return;updatingTitle=true;try{string title=welcome!=null?"ND LabelDesigner — Pre-release":"ND LabelDesigner — Pre-release  |  "+(dirty?"• ":"")+ActiveProjectTitle();if(Text!=title)Text=title;AccessibleName=title+(dirty?" — "+Loc.T("Neuložené zmeny"):"");RefreshProjectTabs();}finally{updatingTitle=false;}}
  void InitializeWindowHeader(){
-  Shown+=delegate{ActiveControl=preview;preview.Focus();HideHeaderHints();UpdateToolbarLayout();};
+  Shown+=delegate{if(welcome!=null){welcome.FocusStart();return;}ActiveControl=preview;preview.Focus();HideHeaderHints();UpdateToolbarLayout();};
   Activated+=delegate{windowActive=true;RefreshHeaderSurface();};Deactivate+=delegate{windowActive=false;HideHeaderHints();RefreshHeaderSurface();};
   DpiChanged+=delegate{BeginInvoke((Action)delegate{RefreshHeaderActions();UpdateToolbarLayout();});};
   captionDelay.Tick+=delegate{captionDelay.Stop();if(windowActive&&WindowState!=FormWindowState.Minimized&&captionTracking){headerTips.SetToolTip(this,Text);headerTips.Show(Text,this,PointToClient(Cursor.Position).X,0,3000);}};
@@ -19,7 +19,7 @@ public partial class MainForm {
  // Calculate from child preferred sizes, never from the wrapped panel's current height.
  public static int ToolbarHeight(FlowLayoutPanel panel,int width,int minimum){int x=0,row=0,total=0;foreach(Control c in panel.Controls){if(!c.Visible)continue;Size size=c.AutoSize?c.GetPreferredSize(Size.Empty):c.Size;int w=size.Width+c.Margin.Horizontal,h=Math.Max(size.Height,c.Height)+c.Margin.Vertical;if(x>0&&x+w>width){total+=row;x=0;row=0;}x+=w;row=Math.Max(row,h);}return Math.Max(minimum,total+row+panel.Padding.Vertical);}
  void UpdateToolbarLayout(){
-  if(studio==null||editorTools==null||layingOutHeader||WindowState==FormWindowState.Minimized||ClientSize.Width<=0||editorTools.Width<=0)return;
+  if(welcome!=null||studio==null||editorTools==null||layingOutHeader||WindowState==FormWindowState.Minimized||ClientSize.Width<=0||editorTools.Width<=0)return;
   layingOutHeader=true;
   try{
    foreach(Control control in editorTools.Controls)

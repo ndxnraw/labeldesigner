@@ -8,9 +8,9 @@ public enum HeaderIcon {Open,Save,SaveAs,Print,Export,AddText,Deposit,SelectCode
  Duplicate,Lock,Unlock,Group,Ungroup,Front,Back,Align,SpaceX,SpaceY,More,Up,Down,NewProject,SwapDimensions}
 // Logical vector paths are created once per button. Pens, brushes and scaled paths
 // are cached outside OnPaint and disposed with their owner.
-public sealed class HeaderActionButton:Button {
+public sealed class HeaderActionButton:StudioButton {
  readonly HeaderIcon icon; GraphicsPath source,scaled,outline;
- SolidBrush normal,hover,pressed,disabled; Pen border,ink,disabledInk,focus;
+ SolidBrush normal,hover,pressed,disabled; Pen border,ink,disabledInk;
  bool hot,down;
  public HeaderIcon Icon {get{return icon;}}
 
@@ -88,8 +88,8 @@ public sealed class HeaderActionButton:Button {
  float ScaleFactor {get{return Math.Max(1,Height/36f);}}
  public static Bitmap MenuImage(HeaderIcon icon,Color color,int size){var image=new Bitmap(size,size);using(var g=Graphics.FromImage(image))using(var path=CreateIcon(icon))using(var matrix=new Matrix((size-4)/20f,0,0,(size-4)/20f,2,2))using(var pen=new Pen(color,1.7f)){path.Transform(matrix);g.SmoothingMode=SmoothingMode.AntiAlias;g.DrawPath(pen,path);}return image;}
  void RebuildGeometry(){if(source==null)return;if(scaled!=null)scaled.Dispose();if(outline!=null)outline.Dispose();float s=ScaleFactor;scaled=(GraphicsPath)source.Clone();float x=(Width-20*s)/2;using(var m=new Matrix(s,0,0,s,x,(Height-20*s)/2))scaled.Transform(m);outline=new GraphicsPath();float d=8*s,r=Width-2,b=Height-2;outline.AddArc(1,1,d,d,180,90);outline.AddArc(r-d,1,d,d,270,90);outline.AddArc(r-d,b-d,d,d,0,90);outline.AddArc(1,b-d,d,d,90,90);outline.CloseFigure();RefreshPalette();}
- void DisposePalette(){if(normal!=null){normal.Dispose();hover.Dispose();pressed.Dispose();disabled.Dispose();border.Dispose();ink.Dispose();disabledInk.Dispose();focus.Dispose();normal=null;}}
- public void RefreshPalette(){DisposePalette();bool hc=SystemInformation.HighContrast;Color bg=hc?SystemColors.Control:BackColor,fg=hc?SystemColors.ControlText:ForeColor;normal=new SolidBrush(bg);hover=new SolidBrush(hc?SystemColors.Highlight:ControlPaint.Light(bg,.15f));pressed=new SolidBrush(hc?SystemColors.Highlight:ControlPaint.Dark(bg,.15f));disabled=new SolidBrush(bg);border=new Pen(hc?SystemColors.WindowText:FlatAppearance.BorderColor);ink=new Pen(fg,1.6f*ScaleFactor){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};disabledInk=new Pen(SystemColors.GrayText,1.6f*ScaleFactor){LineJoin=LineJoin.Round};focus=new Pen(hc?SystemColors.Highlight:StudioTheme.Accent,2*ScaleFactor);Invalidate();}
+ void DisposePalette(){if(normal!=null){normal.Dispose();hover.Dispose();pressed.Dispose();disabled.Dispose();border.Dispose();ink.Dispose();disabledInk.Dispose();normal=null;}}
+ public void RefreshPalette(){DisposePalette();bool hc=SystemInformation.HighContrast;Color bg=hc?SystemColors.Control:BackColor,fg=hc?SystemColors.ControlText:ForeColor;normal=new SolidBrush(bg);hover=new SolidBrush(hc?SystemColors.Highlight:FlatAppearance.MouseOverBackColor.IsEmpty?ControlPaint.Light(bg,.15f):FlatAppearance.MouseOverBackColor);pressed=new SolidBrush(hc?SystemColors.Highlight:ControlPaint.Dark(bg,.15f));disabled=new SolidBrush(bg);border=new Pen(hc?SystemColors.WindowText:FlatAppearance.BorderColor);ink=new Pen(fg,1.6f*ScaleFactor){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};disabledInk=new Pen(SystemColors.GrayText,1.6f*ScaleFactor){LineJoin=LineJoin.Round};Invalidate();}
  protected override void OnSizeChanged(EventArgs e){base.OnSizeChanged(e);RebuildGeometry();}
  protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);RefreshPalette();}
  protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hot=true;Invalidate();}
@@ -103,7 +103,7 @@ public sealed class HeaderActionButton:Button {
  public void ResetInteraction(){hot=false;down=false;Invalidate();}
  protected override void OnLostFocus(EventArgs e){down=false;base.OnLostFocus(e);Invalidate();}
  protected override void OnEnabledChanged(EventArgs e){base.OnEnabledChanged(e);down=false;Invalidate();}
- protected override void OnPaint(PaintEventArgs e){if(outline==null||normal==null)return;var g=e.Graphics;g.Clear(Parent==null?BackColor:Parent.BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;g.FillPath(!Enabled?disabled:down?pressed:hot?hover:normal,outline);g.DrawPath(border,outline);bool high=SystemInformation.HighContrast&&Enabled&&(hot||down);ink.Color=high?SystemColors.HighlightText:SystemInformation.HighContrast?SystemColors.ControlText:ForeColor;g.DrawPath(Enabled?ink:disabledInk,scaled);if(Focused&&ShowFocusCues)g.DrawRectangle(focus,3,3,Width-7,Height-7);}
+ protected override void OnPaint(PaintEventArgs e){if(outline==null||normal==null)return;var g=e.Graphics;g.Clear(Parent==null?BackColor:Parent.BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;g.FillPath(!Enabled?disabled:down?pressed:hot?hover:normal,outline);g.DrawPath(border,outline);bool high=SystemInformation.HighContrast&&Enabled&&(hot||down);ink.Color=high?SystemColors.HighlightText:SystemInformation.HighContrast?SystemColors.ControlText:ForeColor;g.DrawPath(Enabled?ink:disabledInk,scaled);PaintKeyboardFocus(g,ink.Color);}
  protected override void Dispose(bool disposing){if(disposing){DisposePalette();if(source!=null)source.Dispose();if(scaled!=null)scaled.Dispose();if(outline!=null)outline.Dispose();}base.Dispose(disposing);}
 }
 public partial class MainForm {

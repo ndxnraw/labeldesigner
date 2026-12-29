@@ -290,6 +290,15 @@ uses canvas mouse gestures on a rotated image and verifies the live preview,
 frame-preserving reset and replacement, Windows print rendering and the crop
 in the exported PDF and ZPL.
 
+`Revision304Tests` captures the splash and the welcome page in both themes,
+including an empty list and 200% text. It checks cancel, new label, template
+library access, recent projects, missing paths, recovery, keyboard navigation,
+button focus and the borderless toolbar. It checks working-area calculations
+with offset monitors and a taskbar. The timing in `launch.txt` is diagnostic
+and includes test setup. To check a physical display, launch the application
+at 125% scale with a visible taskbar and verify that the editor status bar
+remains above it after opening a project.
+
 `Revision304Tests` opens the format picker from the tab strip and checks
 Ctrl+N, the five built-in label sizes, live numeric edits, safety and DPI limits, sheet
 overflow, grid fitting, saved sizes, favorites, recent sizes, media profiles

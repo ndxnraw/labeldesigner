@@ -37,22 +37,12 @@ class Revision304Tests {
  }
 
  static T FormatControl<T>(Form dialog,string name) where T:Control=>(T)dialog.Controls.Find("format"+name,true).Single();
- static void FormatDialog(MainForm owner,Action<Form> inspect){
-  Exception error=null;
-  bool seen=false;
-  using var timer=new Timer{Interval=80};
-  timer.Tick+=delegate{
-   var d=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=owner&&f.Modal);
-   if(d==null)return;
-   timer.Stop();seen=true;
-   try{Check(d.Name=="newLabelFormatDialog","format dialog opened "+d.Text);inspect(d);}
-   catch(Exception ex){error=ex;}
-   if(d.DialogResult==DialogResult.None)d.DialogResult=DialogResult.Cancel;
-  };
-  timer.Start();
-  ((Button)owner.Controls.Find("newLabelFormat",true).Single()).PerformClick();
-  if(error!=null)throw error;
-  Check(seen,"format dialog visible");
+ static void FormatDialog(MainForm owner,Action<Form> inspect,Action launch=null){
+  launch??=((Button)owner.Controls.Find("newLabelFormat",true).Single()).PerformClick;
+  Respond(owner,launch,d=>{
+   Check(d.Name=="newLabelFormatDialog","format dialog opened "+d.Text);
+   inspect(d);
+  });
  }
 
  static void FormatShot(Form d,string name){
@@ -243,6 +233,160 @@ class Revision304Tests {
  static bool NoQuickTools(Control.ControlCollection buttons)=>
   !buttons.Cast<Control>().Any(b=>b.Name.StartsWith("quick-",StringComparison.Ordinal));
 
+ static void Capture(Control view,string name){
+  using var picture=new Bitmap(view.Width,view.Height);
+  view.DrawToBitmap(picture,new Rectangle(Point.Empty,picture.Size));
+  picture.Save(Path.Combine(dir,name+".png"));
+ }
+ static void Respond(Form owner,Action run,Action<Form> act){
+  Exception error=null;
+  bool seen=false;
+  using var timer=new Timer{Interval=80};
+  timer.Tick+=delegate{
+   var d=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=owner&&f.Modal);
+   if(d==null)return;
+   timer.Stop();seen=true;
+   try{act(d);}catch(Exception ex){error=ex;}
+   if(d.DialogResult==DialogResult.None)d.DialogResult=DialogResult.Cancel;
+  };
+  timer.Start();run();
+  if(error!=null)throw error;
+  Check(seen,"expected modal window");
+ }
+ static void Welcome(){
+  var fit=typeof(MainForm).GetMethod("FitWindow",BindingFlags.Static|BindingFlags.NonPublic);
+  foreach(var work in new[]{new Rectangle(0,0,1920,1020),new Rectangle(-1280,52,1280,668),new Rectangle(80,-100,944,568)}){
+   foreach(bool center in new[]{true,false}){
+    var rect=(Rectangle)fit.Invoke(null,new object[]{new Rectangle(70,0,1800,1125),work,center});
+    Check(work.Contains(rect)&&rect.Width==Math.Min(work.Width,1800)&&rect.Height==work.Height,"fit taskbar "+work);
+   }
+  }
+  var clock=System.Diagnostics.Stopwatch.StartNew();
+  var splashType=typeof(MainForm).Assembly.GetType("EanEtikety.LaunchSplash");
+  using var splash=(Form)Activator.CreateInstance(splashType,true);
+  splash.StartPosition=FormStartPosition.Manual;splash.Location=new Point(-20000,-20000);
+  splash.Show();splash.Update();
+  long feedback=clock.ElapsedMilliseconds;
+  clock.Stop();
+  Capture(splash,"launch");
+  string path=Path.Combine(dir,"welcome.xml");
+  clock.Start();
+  using(var owner=new MainForm(path)){
+   Call(owner,"ShowWelcome");
+   owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+   owner.Load+=delegate{splash.Close();};
+   owner.Show();Application.DoEvents();
+   if(!owner.ContainsFocus){owner.Hide();owner.Show();Application.DoEvents();}
+   File.WriteAllText(Path.Combine(dir,"launch.txt"),"Splash "+feedback+" ms, home "+clock.ElapsedMilliseconds+" ms");
+   var page=F<Control>(owner,"welcome");
+   var studio=F<Control>(owner,"studio");
+   var create=(Button)page.Controls["welcomeNew"];
+   Capture(page,"welcome-empty");
+   Check(splash.IsDisposed&&page.Visible&&!studio.Visible&&create.Focused,"home before studio");
+   Check(page.Controls["welcomeEmpty"].Visible&&page.Controls["welcomeOpen"].Visible,"empty and open");
+   var tabs=F<System.Collections.IList>(owner,"openProjects");
+   Respond(owner,((Button)page.Controls["welcomeTemplates"]).PerformClick,d=>{
+    Check(d.Controls.Find("templateLibraryTabs",true).Length==1,"template library from home");
+   });
+   Check(page.Visible&&!studio.Visible,"template cancellation");
+   FormatDialog(owner,d=>{},()=>Key(owner,Keys.Control|Keys.N));
+   Check(page.Visible&&tabs.Count==1&&!studio.Visible,"cancel leaves start intact");
+   FormatDialog(owner,d=>FormatControl<Button>(d,"Create").PerformClick(),create.PerformClick);
+   Check(page.IsDisposed&&studio.Visible&&tabs.Count==1&&owner.Text.EndsWith("Nová etiketa"),"create replaces initial scratch");
+   Check(!F<bool>(owner,"dirty")&&!F<Button>(owner,"undoButton").Enabled,"clean history");
+   Key(owner,Keys.Control|Keys.N);
+   Check(tabs.Count==2,"editor keeps original Ctrl+N");
+   owner.Close();
+  }
+  var file=Path.Combine(dir,"Káva 250 g.ean.xml");
+  Engine.Save(file,LabelSettings.Default());
+  using(var workspace=new WorkspaceStore(path)){
+   workspace.Remember(Path.Combine(dir,"Etikety","A4 – hárok.ean.xml"));
+   workspace.Remember(Path.Combine(dir,"Balenie","Darčeková súprava.ean.xml"));
+   workspace.Remember(Path.Combine(dir,"Etikety","Zelený čaj 100 g.ean.xml"));
+   workspace.Remember(file);
+  }
+  using(var owner=new MainForm(path)){
+   owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+   Call(owner,"ShowWelcome");
+   owner.Show();owner.Hide();owner.Show();Application.DoEvents();
+   var page=F<Control>(owner,"welcome");
+   var recent=(ListBox)page.Controls["recentProjects"];
+   Check(recent.Visible&&recent.Items.Count==4&&(string)recent.Items[0]==file&&!page.Controls["welcomeEmpty"].Visible,"stored recents in MRU order");
+   Capture(page,"welcome");
+   owner.Size=owner.MinimumSize;
+   owner.Font=UiFonts.Get(20);
+   Application.DoEvents();
+   Capture(page,"welcome-200");
+   foreach(string action in new[]{"welcomeNew","welcomeOpen","welcomeTemplates","recentProjects"}){
+    Control c=page.Controls[action];
+    Check(c.Visible&&c.CanSelect&&page.ClientRectangle.Contains(c.Bounds)&&c.Height>c.Font.Height,"accessible "+action);
+   }
+   Check(!recent.HorizontalScrollbar&&recent.Height>=recent.ItemHeight&&recent.Height%recent.ItemHeight==0,"whole recent rows");
+   foreach(string action in new[]{"welcomeOpen","welcomeTemplates","recentProjects"}){
+    Check((bool)Call(owner,"ProcessDialogKey",Keys.Tab)&&page.Controls[action].Focused,"Tab to "+action);
+   }
+   Check(recent.SelectedIndex==0,"keyboard default recent");
+   recent.SelectedIndex=1;
+   Respond(owner,()=>Call(recent,"OnKeyDown",new KeyEventArgs(Keys.Enter)),d=>{
+    Check(d.Text==Loc.T("Nedávne projekty"),"unavailable path warning");
+    d.DialogResult=DialogResult.OK;
+   });
+   Check(page.Visible&&recent.Items.Count==4,"missing recent keeps page and paths");
+   recent.SelectedIndex=0;
+   Call(recent,"OnKeyDown",new KeyEventArgs(Keys.Enter));Application.DoEvents();
+   Check(page.IsDisposed&&F<string>(owner,"settingsPath")==file&&F<System.Collections.IList>(owner,"openProjects").Count==1,"recent Enter opens sole tab");
+   owner.Close();
+  }
+ }
+ static void RecentMouse(){
+  string path=Path.Combine(dir,"welcome.xml");
+  using var owner=new MainForm(path);
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+  Call(owner,"ShowWelcome");
+  owner.Show();Application.DoEvents();
+  var home=F<Control>(owner,"welcome");
+  var recent=(ListBox)home.Controls["recentProjects"];
+  Call(recent,"OnMouseClick",new MouseEventArgs(MouseButtons.Left,1,5,5,0));
+  Check(home.IsDisposed&&F<string>(owner,"settingsPath")==Path.Combine(dir,"Káva 250 g.ean.xml"),"single click on recent");
+  owner.Close();
+ }
+ static void RecoverFromWelcome(){
+  string path=Path.Combine(dir,"recover-home.xml");
+  StartupStore.Save(path,new StartupProfile{Language="en",DarkMode=false});
+  using(var workspace=new WorkspaceStore(path)){
+   workspace.Remember(Path.Combine(dir,"Coffee.ean.xml"));
+   workspace.SaveRecovery(LabelSettings.Default(),null);
+  }
+  using var owner=new MainForm(path);
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+  Call(owner,"ShowWelcome");
+  var home=F<Control>(owner,"welcome");
+  Respond(owner,()=>{owner.Show();Application.DoEvents();},d=>{
+   Check(home.Visible&&home.BackColor==StudioTheme.Bg(false)&&home.Controls["welcomeNew"].Text=="New label","light localized home");
+   Capture(home,"welcome-light");
+   Check(d.Text==Loc.T("Obnova práce"),"recovery prompt");
+   d.DialogResult=DialogResult.Yes;
+  });
+  Check(home.IsDisposed&&F<Control>(owner,"studio").Visible&&F<bool>(owner,"dirty")&&
+   F<System.Collections.IList>(owner,"openProjects").Count==1,"recovery replaces welcome and scratch");
+  Respond(owner,owner.Close,d=>d.DialogResult=DialogResult.No);
+ }
+ static void ButtonFocus(Button button){
+  using var keyboard=new Bitmap(button.Width,button.Height);
+  using var mouse=new Bitmap(button.Width,button.Height);
+  var key=Message.Create(button.Handle,0x100,(IntPtr)Keys.Tab,IntPtr.Zero);
+  Application.FilterMessage(ref key);
+  button.DrawToBitmap(keyboard,button.ClientRectangle);
+  var click=Message.Create(button.Handle,0x201,IntPtr.Zero,IntPtr.Zero);
+  Application.FilterMessage(ref click);
+  button.DrawToBitmap(mouse,button.ClientRectangle);
+  int different=0;
+  for(int x=5;x<button.Width-5;x++)
+   if(keyboard.GetPixel(x,3)!=mouse.GetPixel(x,3))different++;
+  Check(different>=button.Width-12,"continuous keyboard-only focus "+button.Name);
+ }
+
  static void Navigation(){
   string path=Path.Combine(dir,"quick.xml");
   Loc.Language="sk";
@@ -252,10 +396,13 @@ class Revision304Tests {
    var row=F<FlowLayoutPanel>(owner,"headerCommands");
    var canvas=F<PreviewPanel>(owner,"preview");
    var buttons=row.Controls;
+   foreach(var command in new Button[]{F<Button>(owner,"undoButton"),F<Button>(owner,"redoButton"),(Button)buttons["searchCommand"]})
+    Check(command.BackColor==row.BackColor&&command.FlatAppearance.BorderColor==row.BackColor,"flat command "+command.AccessibleName);
    Check(NoQuickTools(buttons),"new workspace starts without pinned tools");
    Check(owner.Controls.Find("newLabelFormat",true).SingleOrDefault() is Button {Visible:true},"format picker beside new tab");
    var project=(Button)buttons["projectCommand"];
    Check(project.Focus(),"keyboard can enter menus");
+   ButtonFocus(project);
    Key(owner,Keys.Right);
    Check(buttons["insertCommand"].Focused,"right selects next command");
    Key(owner,Keys.Left);Key(owner,Keys.Down);
@@ -360,12 +507,12 @@ class Revision304Tests {
    reopened.Close();
   }
  }
- [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Formats();Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
+ [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Welcome();RecentMouse();RecoverFromWelcome();Formats();Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
  foreach(var id in new[]{"projectCommand","insertCommand","templateCommand","dataCommand","viewCommand","moreCommand","exportCommand","printCommand","quickMore","searchCommand"})
   Check(commands.Controls.ContainsKey(id)&&commands.Controls[id].Visible,"header command "+id);
  Call(f,"BuildProjectMenu");
  Check(F<ContextMenuStrip>(f,"projectMenu").Items.Count<=9,"short project menu");
  Check(NoQuickTools(commands.Controls),"no preselected quick tools");
  foreach(var width in new[]{1440,1024,1440,1100}){f.Size=new Size(width,850);Call(f,"UpdateToolbarLayout");Check(studio.RowStyles[0].Height<=90,"compact toolbar height");Check(studio.RowStyles[1].Height>0&&studio.RowStyles[1].Height<110,"project tab row stays compact");foreach(Control c in commands.Controls)if(c.Visible)Check(c.Right<=commands.ClientSize.Width+1&&c.Bottom<=commands.ClientSize.Height+1,"no clipped control: "+c.AccessibleName);}
- f.Size=new Size(1440,900);Snap(f,"dark");Call(f,"ToggleTheme");Snap(f,"light");Call(f,"ToggleTheme");f.Size=f.MinimumSize;Snap(f,"minimum");f.WindowState=FormWindowState.Minimized;Application.DoEvents();f.WindowState=FormWindowState.Normal;Application.DoEvents();Check(studio.RowStyles[0].Height<=90&&projects.Visible&&studio.RowStyles[1].Height<110,"restore compact toolbar and project tabs");foreach(string language in Loc.Codes){F<ComboBox>(f,"language").SelectedIndex=Array.IndexOf(Loc.Codes,language);foreach(Control c in commands.Controls)if(c is HeaderActionButton)Check(c.AccessibleName==Loc.T(c.AccessibleName),"localized action");}F<ComboBox>(f,"language").SelectedIndex=0;Call(f,"Apply",LabelSettings.Default());f.Close();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" assertions: new format dialog, library, live dimensions, sheets, A4 print rendering and PDF, ZPL, one toolbar, menu coverage, favorites, search, 200% keyboard navigation and accessible history tooltips, no clipping at 1024/1100/1440, minimize/restore, both themes, four languages, Source Sans 3 managed and native GDI font audit. Real monitor DPI and Windows caption rendering remain manual checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ f.Size=new Size(1440,900);Snap(f,"dark");Call(f,"ToggleTheme");Snap(f,"light");Call(f,"ToggleTheme");f.Size=f.MinimumSize;Snap(f,"minimum");f.WindowState=FormWindowState.Minimized;Application.DoEvents();f.WindowState=FormWindowState.Normal;Application.DoEvents();Check(studio.RowStyles[0].Height<=90&&projects.Visible&&studio.RowStyles[1].Height<110,"restore compact toolbar and project tabs");foreach(string language in Loc.Codes){F<ComboBox>(f,"language").SelectedIndex=Array.IndexOf(Loc.Codes,language);foreach(Control c in commands.Controls)if(c is HeaderActionButton)Check(c.AccessibleName==Loc.T(c.AccessibleName),"localized action");}F<ComboBox>(f,"language").SelectedIndex=0;Call(f,"Apply",LabelSettings.Default());f.Close();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" assertions: splash, welcome page, fitting the working area, mouse and keyboard focus, new format dialog, library, live dimensions, sheets, A4 print rendering and PDF, ZPL, one toolbar, menu coverage, favorites, search, 200% keyboard navigation and accessible history tooltips, no clipping at 1024/1100/1440, minimize/restore, both themes, four languages, Source Sans 3 managed and native GDI font audit. Real monitor DPI and Windows caption rendering remain manual checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }
