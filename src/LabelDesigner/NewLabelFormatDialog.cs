@@ -43,8 +43,8 @@ public partial class MainForm
             "Obdĺžnik", "Kruh", "Ovál", "Zaoblený");
         readonly ModernComboBox resolution = Choice("formatDpi", "Rozlíšenie (DPI)",
             Dpis.Select(d => d.ToString("0.#") + " DPI").ToArray());
-        readonly NumericUpDown width = Number("formatWidth", 10, 500, 60);
-        readonly NumericUpDown height = Number("formatHeight", 10, 500, 45);
+        readonly NumericUpDown width = Number("formatWidth", 10, 500, LabelFormatLibrary.Default.Format.Width);
+        readonly NumericUpDown height = Number("formatHeight", 10, 500, LabelFormatLibrary.Default.Format.Height);
         readonly NumericUpDown inset = Number("formatInset", 0, 250, 0);
         readonly NumericUpDown radius = Number("formatRadius", 0, 250, 3);
         readonly NumericUpDown pageWidth = Number("formatPageWidth", 10, 500, 210);
@@ -165,7 +165,7 @@ public partial class MainForm
             }
             foreach (var input in new[] { shape, resolution, mode })
                 input.SelectedIndexChanged += (_, _) => RefreshPreview();
-            ReloadList(LabelFormatLibrary.Standard[2]);
+            ReloadList(LabelFormatLibrary.Default);
             Shown += (_, _) => library.Focus();
         }
 

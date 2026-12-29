@@ -78,11 +78,10 @@ internal sealed class LabelFormatLibrary
 {
     internal static readonly FormatEntry[] Standard =
     {
-        new("", new(40, 30)), new("", new(50, 30)), new("", new(60, 45)),
-        new("", new(100, 50)), new("", new(100, 150)),
-        new("A4 · 3 × 5", new(60, 45, Sheet: new(210, 297, 3, 5, 10, 10, 2, 2))),
-        new("A4 · 2 × 4", new(99, 67, Sheet: new(210, 297, 2, 4, 5, 10, 2, 2)))
+        new("", new(50, 30)), new("", new(80, 40)), new("", new(100, 40)),
+        new("", new(100, 50)), new("", new(100, 150))
     };
+    internal static FormatEntry Default => Standard[0];
 
     public List<FormatEntry> Custom { get; init; } = new();
     public List<FormatEntry> Favorites { get; init; } = new();

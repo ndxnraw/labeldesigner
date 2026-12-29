@@ -73,7 +73,7 @@ class Revision304Tests {
   Key(main,Keys.Control|Keys.W);
   FormatDialog(main,d=>{
    var list=FormatControl<ListBox>(d,"Library");
-   Check(list.Focused&&list.Items.Count>=7,"size library initially focused");
+   Check(list.Focused&&list.SelectedIndex==0,"size library initially focused on the first standard label");
    FormatShot(d,"normal");
    var create=FormatControl<Button>(d,"Create");
    var summary=FormatControl<Label>(d,"Summary");
@@ -81,10 +81,16 @@ class Revision304Tests {
    var height=FormatControl<NumericUpDown>(d,"Height");
    var inset=FormatControl<NumericUpDown>(d,"Inset");
    var shape=FormatControl<ComboBox>(d,"Shape");
-   list.SelectedIndex=0;
-   Check(width.Value==40&&height.Value==30&&summary.Text=="40 × 30 mm","roll preset");
+   var sizes=new[]{"50 × 30 mm","80 × 40 mm","100 × 40 mm","100 × 50 mm","100 × 150 mm"};
+   Check(list.Items.Cast<object>().Select(item=>item.ToString()).SequenceEqual(sizes),"only the five standard label sizes");
+   for(int i=0;i<sizes.Length;i++){
+    list.SelectedIndex=i;
+    Check(summary.Text==sizes[i]&&create.Enabled&&!FormatControl<Control>(d,"Columns").Visible,"single label "+sizes[i]);
+   }
+   list.SelectedIndex=1;
+   Check(width.Value==80&&height.Value==40,"80 × 40 roll preset");
    FormatControl<Button>(d,"Swap").PerformClick();
-   Check(summary.Text=="30 × 40 mm","swap dimensions");
+   Check(summary.Text=="40 × 80 mm","swap dimensions");
    width.Value=height.Value=500;
    FormatControl<ComboBox>(d,"Dpi").SelectedIndex=5;
    Check(!create.Enabled,"excessive dot count blocked");
@@ -121,11 +127,13 @@ class Revision304Tests {
    saveTimer.Start();
    Key(d,Keys.Control|Keys.S);
    Key(d,Keys.Control|Keys.Space);
-   Check(list.Items.Count==8,"named format saved");
+   Check(list.Items.Count==sizes.Length+1,"named format saved");
    FormatShot(d,"rounded");
-   list.SelectedIndex=6;
+   list.SelectedIndex=1;
+   width.Value=60;height.Value=45;
+   FormatControl<ComboBox>(d,"Mode").SelectedIndex=1;
    var columns=FormatControl<NumericUpDown>(d,"Columns");
-   Check(columns.Visible&&columns.Value==3&&create.Enabled,"A4");
+   Check(columns.Visible&&columns.Value==3&&create.Enabled,"A4 available as paper for custom label sizes");
    columns.Value=4;
    Check(!create.Enabled&&FormatControl<Label>(d,"Warning").Visible,"sheet overflow");
    FormatShot(d,"overflow");
@@ -232,6 +240,9 @@ class Revision304Tests {
   main.Close();
  }
 
+ static bool NoQuickTools(Control.ControlCollection buttons)=>
+  !buttons.Cast<Control>().Any(b=>b.Name.StartsWith("quick-",StringComparison.Ordinal));
+
  static void Navigation(){
   string path=Path.Combine(dir,"quick.xml");
   Loc.Language="sk";
@@ -241,6 +252,7 @@ class Revision304Tests {
    var row=F<FlowLayoutPanel>(owner,"headerCommands");
    var canvas=F<PreviewPanel>(owner,"preview");
    var buttons=row.Controls;
+   Check(NoQuickTools(buttons),"new workspace starts without pinned tools");
    Check(owner.Controls.Find("newLabelFormat",true).SingleOrDefault() is Button {Visible:true},"format picker beside new tab");
    var project=(Button)buttons["projectCommand"];
    Check(project.Focus(),"keyboard can enter menus");
@@ -263,9 +275,17 @@ class Revision304Tests {
     using var shot=new Bitmap(d.Width,d.Height);
     d.DrawToBitmap(shot,new Rectangle(Point.Empty,d.Size));shot.Save(Path.Combine(dir,"search.png"));
     Check(titles.All(name=>list.Items.Cast<ListViewItem>().Any(item=>item.Text==name)),"every menu command searchable");
+    Check(!list.Items.Cast<ListViewItem>().Any(item=>item.SubItems[3].Text==Loc.T("Obľúbené")),"no default favorites in Ctrl+K");
     foreach(var pair in new[]{("excel","batch"),("logo","add-image"),("qr","add-code"),("pravitka","rulers"),("rolka","new-format")}){
      q.Text=pair.Item1;
      Check(list.SelectedItems.Count==1&&list.SelectedItems[0].Name==pair.Item2,"query "+pair.Item1);
+    }
+    q.Clear();
+    // Populate the narrow header explicitly so the overflow and reordering tests still exercise a full toolbar.
+    foreach(string id in new[]{"open","save","add-text","add-code","add-image","new-project","batch"}){
+     list.Items[id].Selected=true;
+     Key(d,Keys.Control|Keys.Space);
+     Check(buttons.ContainsKey("quick-"+id),"pin "+id);
     }
     q.Text="pravitka";
     Key(d,Keys.Control|Keys.Space);
@@ -289,7 +309,7 @@ class Revision304Tests {
    Dialog(owner,true,(d,q,list)=>{
     Check(list.Items[5].Name=="add-code","custom order visible");
     ((Button)d.Controls.Find("resetQuickTools",true).Single()).PerformClick();
-    Check(list.Items[3].Name=="add-code","restore defaults in draft");
+    Check(!list.Items.Cast<ListViewItem>().Any(item=>item.SubItems[3].Text==Loc.T("Obľúbené")),"restore empty defaults in draft");
     Key(d,Keys.Escape);
    });
    Check(buttons.GetChildIndex(buttons["quick-add-code"])>buttons.GetChildIndex(buttons["quick-add-image"]),"cancel retains custom order");
@@ -335,7 +355,8 @@ class Revision304Tests {
     ((Button)d.Controls.Find("resetQuickTools",true).Single()).PerformClick();
     ((Button)d.AcceptButton).PerformClick();
    });
-   Check(buttons.GetChildIndex(buttons["quick-add-code"])<buttons.GetChildIndex(buttons["quick-add-image"]),"apply restores defaults");
+   Check(NoQuickTools(buttons),"reset clears pinned commands");
+   Check(((List<string>)Call(reopened,"ReadQuickTools")).Count==0,"empty toolbar saved");
    reopened.Close();
   }
  }
@@ -344,7 +365,7 @@ class Revision304Tests {
   Check(commands.Controls.ContainsKey(id)&&commands.Controls[id].Visible,"header command "+id);
  Call(f,"BuildProjectMenu");
  Check(F<ContextMenuStrip>(f,"projectMenu").Items.Count<=9,"short project menu");
- Check(commands.Controls.ContainsKey("quick-save")&&commands.Controls.ContainsKey("quick-add-code"),"default quick tools");
+ Check(NoQuickTools(commands.Controls),"no preselected quick tools");
  foreach(var width in new[]{1440,1024,1440,1100}){f.Size=new Size(width,850);Call(f,"UpdateToolbarLayout");Check(studio.RowStyles[0].Height<=90,"compact toolbar height");Check(studio.RowStyles[1].Height>0&&studio.RowStyles[1].Height<110,"project tab row stays compact");foreach(Control c in commands.Controls)if(c.Visible)Check(c.Right<=commands.ClientSize.Width+1&&c.Bottom<=commands.ClientSize.Height+1,"no clipped control: "+c.AccessibleName);}
  f.Size=new Size(1440,900);Snap(f,"dark");Call(f,"ToggleTheme");Snap(f,"light");Call(f,"ToggleTheme");f.Size=f.MinimumSize;Snap(f,"minimum");f.WindowState=FormWindowState.Minimized;Application.DoEvents();f.WindowState=FormWindowState.Normal;Application.DoEvents();Check(studio.RowStyles[0].Height<=90&&projects.Visible&&studio.RowStyles[1].Height<110,"restore compact toolbar and project tabs");foreach(string language in Loc.Codes){F<ComboBox>(f,"language").SelectedIndex=Array.IndexOf(Loc.Codes,language);foreach(Control c in commands.Controls)if(c is HeaderActionButton)Check(c.AccessibleName==Loc.T(c.AccessibleName),"localized action");}F<ComboBox>(f,"language").SelectedIndex=0;Call(f,"Apply",LabelSettings.Default());f.Close();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" assertions: new format dialog, library, live dimensions, sheets, A4 print rendering and PDF, ZPL, one toolbar, menu coverage, favorites, search, 200% keyboard navigation and accessible history tooltips, no clipping at 1024/1100/1440, minimize/restore, both themes, four languages, Source Sans 3 managed and native GDI font audit. Real monitor DPI and Windows caption rendering remain manual checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

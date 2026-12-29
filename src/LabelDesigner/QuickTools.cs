@@ -9,7 +9,7 @@ namespace EanEtikety {
  public partial class MainForm {
   const string QuickToolsTitle="Prispôsobiť rýchle nástroje…";
   const string QuickToolsFile="editor-quick-tools.txt";
-  static readonly string[] DefaultPins={"open","save","add-text","add-code","add-image","new-project","batch"};
+  static readonly string[] DefaultPins=Array.Empty<string>();
   readonly List<string> recentCommands=new();
   readonly List<ModernButton> quickButtons=new();
   List<string> pinnedCommands=new();
