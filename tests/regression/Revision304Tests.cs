@@ -36,6 +36,202 @@ class Revision304Tests {
   Check(seen,"command window opened");
  }
 
+ static T FormatControl<T>(Form dialog,string name) where T:Control=>(T)dialog.Controls.Find("format"+name,true).Single();
+ static void FormatDialog(MainForm owner,Action<Form> inspect){
+  Exception error=null;
+  bool seen=false;
+  using var timer=new Timer{Interval=80};
+  timer.Tick+=delegate{
+   var d=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=owner&&f.Modal);
+   if(d==null)return;
+   timer.Stop();seen=true;
+   try{Check(d.Name=="newLabelFormatDialog","format dialog opened "+d.Text);inspect(d);}
+   catch(Exception ex){error=ex;}
+   if(d.DialogResult==DialogResult.None)d.DialogResult=DialogResult.Cancel;
+  };
+  timer.Start();
+  ((Button)owner.Controls.Find("newLabelFormat",true).Single()).PerformClick();
+  if(error!=null)throw error;
+  Check(seen,"format dialog visible");
+ }
+
+ static void FormatShot(Form d,string name){
+  Application.DoEvents();
+  using var shot=new Bitmap(d.Width,d.Height);
+  d.DrawToBitmap(shot,new Rectangle(Point.Empty,d.Size));shot.Save(Path.Combine(dir,"format-"+name+".png"));
+ }
+ static void Formats(){
+  Loc.Language="sk";
+  string path=Path.Combine(dir,"formats.xml");
+  using var main=new MainForm(path);
+  main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);
+  main.Size=new Size(1024,640);main.Show();Application.DoEvents();
+  var tabs=F<System.Collections.IList>(main,"openProjects");
+  int initial=tabs.Count;
+  Key(main,Keys.Control|Keys.N);
+  Check(tabs.Count==initial+1,"Ctrl+N opens immediately");
+  Key(main,Keys.Control|Keys.W);
+  FormatDialog(main,d=>{
+   var list=FormatControl<ListBox>(d,"Library");
+   Check(list.Focused&&list.Items.Count>=7,"size library initially focused");
+   FormatShot(d,"normal");
+   var create=FormatControl<Button>(d,"Create");
+   var summary=FormatControl<Label>(d,"Summary");
+   var width=FormatControl<NumericUpDown>(d,"Width");
+   var height=FormatControl<NumericUpDown>(d,"Height");
+   var inset=FormatControl<NumericUpDown>(d,"Inset");
+   var shape=FormatControl<ComboBox>(d,"Shape");
+   list.SelectedIndex=0;
+   Check(width.Value==40&&height.Value==30&&summary.Text=="40 × 30 mm","roll preset");
+   FormatControl<Button>(d,"Swap").PerformClick();
+   Check(summary.Text=="30 × 40 mm","swap dimensions");
+   width.Value=height.Value=500;
+   FormatControl<ComboBox>(d,"Dpi").SelectedIndex=5;
+   Check(!create.Enabled,"excessive dot count blocked");
+   width.Value=30;height.Value=40;
+   FormatControl<ComboBox>(d,"Dpi").SelectedIndex=2;
+   Check(width.Focus(),"keyboard enters numeric field");
+   var editor=width.Controls.OfType<TextBox>().Single();
+   editor.Text="44";
+   Check(width.ContainsFocus&&summary.Text=="44 × 40 mm","live width while typing before focus leaves");
+   editor.Text="9";
+   Check(!create.Enabled,"incomplete width blocked");
+   editor.Text="38";
+   Check(create.Enabled,"valid width restored");
+   shape.Focus();
+   shape.SelectedIndex=1;width.Value=38;
+   Check(height.Value==38&&!height.Enabled,"circle diameter linked");
+   inset.Value=19;
+   Check(!create.Enabled&&FormatControl<Label>(d,"Warning").Visible,"invalid safe area");
+   inset.Value=2;
+   shape.SelectedIndex=2;height.Value=32;
+   Check(create.Enabled&&!FormatControl<Control>(d,"Radius").Visible,"oval");
+   shape.SelectedIndex=3;
+   FormatControl<NumericUpDown>(d,"Radius").Value=20;
+   Check(!create.Enabled,"bad radius");
+   FormatControl<NumericUpDown>(d,"Radius").Value=4;
+   using var saveTimer=new Timer{Interval=80};
+   saveTimer.Tick+=delegate{
+    var prompt=Application.OpenForms.Cast<Form>().FirstOrDefault(w=>w.Name=="formatNameDialog");
+    if(prompt==null)return;
+    saveTimer.Stop();
+    FormatControl<TextBox>(prompt,"Name").Text="Box";
+    ((Button)prompt.AcceptButton).PerformClick();
+   };
+   saveTimer.Start();
+   Key(d,Keys.Control|Keys.S);
+   Key(d,Keys.Control|Keys.Space);
+   Check(list.Items.Count==8,"named format saved");
+   FormatShot(d,"rounded");
+   list.SelectedIndex=6;
+   var columns=FormatControl<NumericUpDown>(d,"Columns");
+   Check(columns.Visible&&columns.Value==3&&create.Enabled,"A4");
+   columns.Value=4;
+   Check(!create.Enabled&&FormatControl<Label>(d,"Warning").Visible,"sheet overflow");
+   FormatShot(d,"overflow");
+   FormatControl<Button>(d,"Fit").PerformClick();
+   Check(create.Enabled&&columns.Value==3&&FormatControl<NumericUpDown>(d,"Rows").Value==5,"fit A4");
+   d.Size=new Size(1024,720);
+   FormatShot(d,"sheet");
+   create.PerformClick();
+  });
+  var page=(LabelSettings)Call(main,"Read");
+  Check(tabs.Count==initial+1&&page.HideBarcode&&page.Texts.Count==0&&page.Symbols.Count==0,"empty project on a new tab");
+  Check(page.Layout.Enabled&&page.Layout.Count==1&&page.UsePaper&&page.PageWidth==210&&page.PageHeight==297&&
+   OutputPlan.ProjectSheetCells(page).Count==15,"sheet capacity distinct from quantity");
+  page.Texts.Add(new TextItem{Text="Item",X=3,Y=3,Width=25,Height=8});
+  using(var document=new LabelPrintDocument(page,OutputPlan.Create(page))){
+   Check(Math.Abs(document.WidthMm-210)<.01,"A4 print plan");
+   using var image=new Bitmap(840,1188);
+   image.SetResolution(101.6f,101.6f);
+   using(var graphics=Graphics.FromImage(image)){
+    graphics.Clear(Color.White);
+    document.RenderPrinterPage(graphics,0,new RectangleF(0,0,840,1188),0,0,false);
+   }
+   bool ink=false;
+   for(int y=0;y<image.Height;y+=2)for(int x=0;x<image.Width;x+=2)
+    if(image.GetPixel(x,y).R<128){ink=true;Check(x>=40&&x<280&&y>=40&&y<220,"ink only in first cell");}
+   Check(ink,"printed first cell");
+   image.Save(Path.Combine(dir,"format-print.png"));
+  }
+  string pdf=Path.Combine(dir,"format.pdf");
+  Engine.Pdf(pdf,page);
+  Check(Encoding.ASCII.GetString(File.ReadAllBytes(pdf)).Contains("/MediaBox [0 0 595.27559 841.88976]"),"A4 PDF");
+  Key(main,Keys.Control|Keys.W);
+  main.Font=UiFonts.Get(UiFonts.Default.Size*2);
+  FormatDialog(main,d=>{
+   d.Size=d.MinimumSize;
+   var filter=FormatControl<ComboBox>(d,"Filter");
+   var list=FormatControl<ListBox>(d,"Library");
+   filter.SelectedIndex=2;
+   Check(list.Items.Count==1,"recent format recorded on create");
+   list.SelectedIndex=0;
+   FormatShot(d,"small-200");
+   Check(list.Visible&&list.ClientSize.Height>=list.ItemHeight,"one complete format row at minimum window size");
+   var viewport=FormatControl<Panel>(d,"Fields");
+   Check(!viewport.HorizontalScroll.Visible&&FormatControl<Control>(d,"Preview").Height>=60,"compact preview and no horizontal scroll");
+   var last=FormatControl<Button>(d,"Fit");
+   Check(last.Focus(),"focus fit");
+   Application.DoEvents();
+   Check(viewport.RectangleToScreen(viewport.ClientRectangle).Contains(last.RectangleToScreen(last.ClientRectangle)),"keyboard scrolls fields into view");
+   FormatShot(d,"sheet-200");
+   filter.SelectedIndex=1;
+   Check(list.Items.Count==1,"favorite reopened");
+   list.SelectedIndex=0;
+   Check(FormatControl<Label>(d,"Summary").Text=="38 × 32 mm","custom dimensions restored");
+   Check(!last.Visible&&FormatControl<Button>(d,"Create").Visible,"inactive sheet settings hidden");
+   FormatShot(d,"favorite-200");
+   Check(list.Focus(),"keyboard can return to library");
+   Key(d,Keys.Enter);
+  });
+  var roll=(LabelSettings)Call(main,"Read");
+  Check(!roll.UsePaper&&!roll.Layout.Enabled&&roll.Width==38&&roll.Height==32&&roll.CutContour?.SafeInset==2&&
+   roll.CutContour.CornerRadius==4,"custom roll restored with die-cut geometry");
+  roll.Texts.Add(new TextItem{Text="Test",X=4,Y=4,Width=25,Height=8});
+  string zpl=Path.Combine(dir,"format.zpl");
+  Engine.Zpl(zpl,roll);
+  Check(File.ReadAllText(zpl).Contains("^PW449\n^LL378\n"),"roll ZPL geometry");
+  Key(main,Keys.Control|Keys.W);
+  string store=Path.Combine(path+".workspace","label-formats.json");
+  string before=File.ReadAllText(store);
+  var printers=new PrinterProfileStore(Path.Combine(path+".workspace","printers.xml"));
+  printers.Save(new PrinterProfile{Printer="Offline",Name="Roll",Width=200,Height=400,Landscape=true,ZebraZpl=true,ZplDpi=203});
+  foreach(string language in Loc.Codes){
+   Loc.Language=language;
+   FormatDialog(main,d=>{
+    d.Size=d.MinimumSize;
+    var list=FormatControl<ListBox>(d,"Library");
+    var filter=FormatControl<ComboBox>(d,"Filter");
+    filter.SelectedIndex=3;
+    Check(list.Items.Count==1,"media profile available without printer access");
+    var current=(LabelSettings)d.GetType().GetProperty("Document",flags).GetValue(d);
+    Check(current.Width==101.6&&current.Height==50.8&&current.Dpi==203,"landscape profile interpreted in mm");
+    Check(list.Focus()&&(bool)Call(d,"ProcessDialogKey",Keys.Tab)&&FormatControl<Button>(d,"Save").Focused,"Tab from list to save");
+    Check((bool)Call(d,"ProcessDialogKey",Keys.Shift|Keys.Tab)&&list.Focused,"Shift+Tab to library");
+    var mode=FormatControl<ComboBox>(d,"Mode");
+    mode.SelectedIndex=1;
+    Application.DoEvents();
+    if(language=="sk")FormatShot(d,"media-200");
+    Check(TextRenderer.MeasureText(mode.Text,mode.Font).Width<=mode.Width-32,"sheet mode text fits "+language+" "+mode.Width);
+    foreach(ModernButton button in FormatControl<Button>(d,"Create").Parent.Controls){
+     int w=(int)typeof(ModernButton).GetProperty("CaptionWidth",flags).GetValue(button);
+     Check(button.Visible&&button.ClientSize.Width>=w,"complete footer caption "+language+" "+button.Text);
+    }
+    Check((bool)Call(d,"ProcessDialogKey",Keys.Escape)&&d.DialogResult==DialogResult.Cancel,"Escape closes without creating a tab");
+   });
+  }
+  Check(tabs.Count==initial&&File.ReadAllText(store)==before,"cancel preserves current tab and recent formats");
+  Loc.Language="sk";
+  File.WriteAllText(store,"{broken");
+  FormatDialog(main,d=>{
+   Check(FormatControl<Button>(d,"Create").Enabled&&!FormatControl<Button>(d,"Save").Enabled&&
+    FormatControl<Label>(d,"Warning").Visible,"built-in formats available if local file is damaged");
+   Key(d,Keys.Enter);
+  });
+  Check(tabs.Count==initial+1&&File.ReadAllText(store)=="{broken","new document cannot overwrite a damaged library");
+  main.Close();
+ }
+
  static void Navigation(){
   string path=Path.Combine(dir,"quick.xml");
   Loc.Language="sk";
@@ -45,6 +241,7 @@ class Revision304Tests {
    var row=F<FlowLayoutPanel>(owner,"headerCommands");
    var canvas=F<PreviewPanel>(owner,"preview");
    var buttons=row.Controls;
+   Check(owner.Controls.Find("newLabelFormat",true).SingleOrDefault() is Button {Visible:true},"format picker beside new tab");
    var project=(Button)buttons["projectCommand"];
    Check(project.Focus(),"keyboard can enter menus");
    Key(owner,Keys.Right);
@@ -66,10 +263,11 @@ class Revision304Tests {
     using var shot=new Bitmap(d.Width,d.Height);
     d.DrawToBitmap(shot,new Rectangle(Point.Empty,d.Size));shot.Save(Path.Combine(dir,"search.png"));
     Check(titles.All(name=>list.Items.Cast<ListViewItem>().Any(item=>item.Text==name)),"every menu command searchable");
-    foreach(var pair in new[]{("excel","batch"),("logo","add-image"),("qr","add-code"),("pravitka","rulers")}){
+    foreach(var pair in new[]{("excel","batch"),("logo","add-image"),("qr","add-code"),("pravitka","rulers"),("rolka","new-format")}){
      q.Text=pair.Item1;
      Check(list.SelectedItems.Count==1&&list.SelectedItems[0].Name==pair.Item2,"query "+pair.Item1);
     }
+    q.Text="pravitka";
     Key(d,Keys.Control|Keys.Space);
     Check(buttons.ContainsKey("quick-rulers"),"pin from search");
     Key(d,Keys.Control|Keys.Up);
@@ -141,12 +339,12 @@ class Revision304Tests {
    reopened.Close();
   }
  }
- [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
+ [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Formats();Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
  foreach(var id in new[]{"projectCommand","insertCommand","templateCommand","dataCommand","viewCommand","moreCommand","exportCommand","printCommand","quickMore","searchCommand"})
   Check(commands.Controls.ContainsKey(id)&&commands.Controls[id].Visible,"header command "+id);
  Call(f,"BuildProjectMenu");
  Check(F<ContextMenuStrip>(f,"projectMenu").Items.Count<=9,"short project menu");
  Check(commands.Controls.ContainsKey("quick-save")&&commands.Controls.ContainsKey("quick-add-code"),"default quick tools");
  foreach(var width in new[]{1440,1024,1440,1100}){f.Size=new Size(width,850);Call(f,"UpdateToolbarLayout");Check(studio.RowStyles[0].Height<=90,"compact toolbar height");Check(studio.RowStyles[1].Height>0&&studio.RowStyles[1].Height<110,"project tab row stays compact");foreach(Control c in commands.Controls)if(c.Visible)Check(c.Right<=commands.ClientSize.Width+1&&c.Bottom<=commands.ClientSize.Height+1,"no clipped control: "+c.AccessibleName);}
- f.Size=new Size(1440,900);Snap(f,"dark");Call(f,"ToggleTheme");Snap(f,"light");Call(f,"ToggleTheme");f.Size=f.MinimumSize;Snap(f,"minimum");f.WindowState=FormWindowState.Minimized;Application.DoEvents();f.WindowState=FormWindowState.Normal;Application.DoEvents();Check(studio.RowStyles[0].Height<=90&&projects.Visible&&studio.RowStyles[1].Height<110,"restore compact toolbar and project tabs");foreach(string language in Loc.Codes){F<ComboBox>(f,"language").SelectedIndex=Array.IndexOf(Loc.Codes,language);foreach(Control c in commands.Controls)if(c is HeaderActionButton)Check(c.AccessibleName==Loc.T(c.AccessibleName),"localized action");}F<ComboBox>(f,"language").SelectedIndex=0;Call(f,"Apply",LabelSettings.Default());f.Close();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" assertions: one toolbar, menu coverage, favorites, search, 200% keyboard navigation and accessible history tooltips, no clipping at 1024/1100/1440, minimize/restore, both themes, four languages, Source Sans 3 managed and native GDI font audit. Real monitor DPI and Windows caption rendering remain manual checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
+ f.Size=new Size(1440,900);Snap(f,"dark");Call(f,"ToggleTheme");Snap(f,"light");Call(f,"ToggleTheme");f.Size=f.MinimumSize;Snap(f,"minimum");f.WindowState=FormWindowState.Minimized;Application.DoEvents();f.WindowState=FormWindowState.Normal;Application.DoEvents();Check(studio.RowStyles[0].Height<=90&&projects.Visible&&studio.RowStyles[1].Height<110,"restore compact toolbar and project tabs");foreach(string language in Loc.Codes){F<ComboBox>(f,"language").SelectedIndex=Array.IndexOf(Loc.Codes,language);foreach(Control c in commands.Controls)if(c is HeaderActionButton)Check(c.AccessibleName==Loc.T(c.AccessibleName),"localized action");}F<ComboBox>(f,"language").SelectedIndex=0;Call(f,"Apply",LabelSettings.Default());f.Close();}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" assertions: new format dialog, library, live dimensions, sheets, A4 print rendering and PDF, ZPL, one toolbar, menu coverage, favorites, search, 200% keyboard navigation and accessible history tooltips, no clipping at 1024/1100/1440, minimize/restore, both themes, four languages, Source Sans 3 managed and native GDI font audit. Real monitor DPI and Windows caption rendering remain manual checks.");}catch(Exception e){File.WriteAllText(Path.Combine(dir,"failed.txt"),e.ToString());Environment.ExitCode=1;}}
 }

@@ -21,6 +21,13 @@ plátne a priblíženie sa uchovávajú pre každú kartu. Rozpracované karty
 majú vlastné lokálne obnovovacie kópie. Tlač a export používajú aktívnu
 etiketu.
 
+**Nová etiketa podľa formátu.** Šípka vedľa +, ponuka Projekt aj Ctrl+K
+otvoria knižnicu rozmerov. Zahŕňa rolky, hárky A4, vlastné formáty,
+obľúbené a nedávne rozmery aj lokálne profily médií. Náhľad zobrazuje
+tvar výseku, bezpečný odstup a rozloženie hárka. Kontrola používa
+rovnaké limity ako tlač. Potvrdením sa otvorí prázdna etiketa na novej
+karte. Ctrl+N a + naďalej ihneď otvárajú štartovaciu etiketu.
+
 **Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
 Hľadať možno podľa názvu, ponuky, skratky aj výrazov ako Excel, QR a logo.
 Pripnutie cez Ctrl+medzerník a poradie cez Ctrl+šípku hore alebo dole

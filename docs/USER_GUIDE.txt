@@ -67,6 +67,34 @@ kroky Späť a Znova a pri zapnutom automatickom ukladaní vlastnú
 obnovovaciu kópiu. Po neočakávanom ukončení možno obnoviť každú
 rozpracovanú etiketu do samostatnej karty.
 
+NOVÁ ETIKETA PODĽA FORMÁTU
+
+Ctrl+N alebo + okamžite vytvorí kartu so štartovacou etiketou.
+Ak chcete prázdnu etiketu, kliknite na šípku pri +, v ponuke Projekt
+vyberte Nová etiketa podľa formátu… alebo cez Ctrl+K vyhľadajte „rolka“.
+Voľba Šablóny otvorí existujúcu knižnicu šablón.
+
+Vľavo vyberte rozmer šípkami. Zoznam možno prepnúť na obľúbené,
+osem naposledy použitých formátov alebo miestne profily médií.
+Z profilu sa použijú rozmery podľa orientácie a podporované DPI Zebra.
+Výber formátu nemení tlačiareň ani jej kalibráciu.
+
+V strede zadajte rozmery v mm. Tlačidlom so šípkami alebo Ctrl+R
+zameníte šírku a výšku. Pri kruhu určuje šírka priemer. Nastavte
+bezpečný odstup, prípadne polomer rohov. Prerušovaná čiara označuje
+bezpečnú oblasť. Náhľad sa prispôsobuje oknu a ukazuje pomer strán.
+
+Pre hárok zadajte aj rozmery papiera, stĺpce, riadky a medzery.
+Okraj X platí vľavo aj vpravo, okraj Y hore aj dole. Voľba Prispôsobiť
+mriežku vypočíta najviac celých políčok pri zadaných rozmeroch.
+Napríklad 3 × 5 znamená kapacitu 15 etikiet. Počiatočný počet kópií je
+jedna. Pri presahu zmenšite mriežku alebo upravte rozmery.
+
+Ctrl+S v tomto okne uloží formát pod vlastným názvom. Hviezdička
+alebo Ctrl+medzerník prepína obľúbené. Kôš po potvrdení odstráni
+vlastný formát. Zmeny knižnice sa ukladajú hneď na tomto počítači.
+Enter v zozname vytvorí kartu. Esc zatvorí okno bez vytvorenia karty.
+
 SPOLOČNÝ TLAČOVÝ HÁROK
 
 V ponuke Projekt vyberte Spoločný tlačový hárok…. Zahrňte otvorené

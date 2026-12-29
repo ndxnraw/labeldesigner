@@ -30,6 +30,8 @@ namespace EanEtikety {
     new("save","Uložiť",project,HeaderIcon.Save,Save,Default:Keys.Control|Keys.S),
     new("save-as","Uložiť ako",project,HeaderIcon.SaveAs,SaveAs,Default:Keys.Control|Keys.Shift|Keys.S),
     new("new-project",NewProjectTitle,project,HeaderIcon.NewProject,NewProjectTab,CanSwitchProjects,NewProjectKey),
+    new("new-format",NewFormatTitle,project,HeaderIcon.Label,ShowNewLabelFormat,CanSwitchProjects,
+     Keywords:"rozmery rolka hárok etiketa A4 size roll sheet dimensions"),
     new("close-project",CloseProjectTitle,project,HeaderIcon.Delete,CloseProjectTab,CanSwitchProjects,CloseProjectKey),
     new("project-sheet",ProjectSheetCommandTitle,project,HeaderIcon.Table,ShowProjectSheet,CanSwitchProjects),
     new("templates","Šablóny a nedávne projekty",project,HeaderIcon.Library,ShowLibrary,WorkspaceReady),
@@ -123,7 +125,7 @@ namespace EanEtikety {
 
   string UnavailableReason(EditorCommand command)=>Loc.T(command.Id switch{
    "pdf" or "docx" or "svg" or "zpl" or "print"=>"Skontrolujte chyby etikety pomocou F8.",
-   "new-project" or "close-project" or "project-sheet"=>"Najprv dokončite úpravu na plátne.",
+   "new-project" or "new-format" or "close-project" or "project-sheet"=>"Najprv dokončite úpravu na plátne.",
    "undo" or "redo"=>"Nie je k dispozícii ďalší krok.",
    "reference-visible"=>"Najprv vložte referenčný podklad.",
    "restore-code"=>"Hlavný kód je už zobrazený.",

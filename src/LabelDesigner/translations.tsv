@@ -1759,3 +1759,32 @@ Vyberte aspoň dva prvky alebo zvislú skupinu.	Select at least two elements or 
 Vyberte prvok alebo skupinu.	Select an element or group.	Vyberte prvek nebo skupinu.	Válasszon egy elemet vagy csoportot.
 Najviac 50 textových polí.	Maximum 50 text fields.	Nejvýše 50 textových polí.	Legfeljebb 50 szövegmező.
 Lišta sa zmenila v inom okne. Otvorte nastavenia lišty znova.	The toolbar changed in another window. Reopen toolbar settings.	Lišta se změnila v jiném okně. Otevřete nastavení lišty znovu.	Az eszköztár egy másik ablakban megváltozott. Nyissa meg újra a beállításait.
+Nová etiketa podľa formátu…	New label by size…	Nová etiketa podle formátu…	Új címke méret alapján…
+Knižnica rozmerov	Size library	Knihovna rozměrů	Méretkönyvtár
+Názov formátu	Format name	Název formátu	Formátum neve
+Formát	Format	Formát	Formátum
+Formáty	Formats	Formáty	Formátumok
+Médiá	Media	Média	Média
+Rolka	Roll	Role	Tekercs
+Hárok	Sheet	Arch	Ív
+Zaoblený	Rounded	Zaoblený	Lekerekített
+Zameniť šírku a výšku	Swap width and height	Prohodit šířku a výšku	Szélesség és magasság felcserélése
+Prispôsobiť mriežku	Fit grid	Přizpůsobit mřížku	Rács igazítása
+Uložiť formát	Save format	Uložit formát	Formátum mentése
+Vytvoriť	Create	Vytvořit	Létrehozás
+Knižnicu rozmerov sa nepodarilo načítať.	Could not load the size library.	Knihovnu rozměrů se nepodařilo načíst.	A méretkönyvtár nem tölthető be.
+Šírka hárka (mm)	Sheet width (mm)	Šířka archu (mm)	Ív szélessége (mm)
+Výška hárka (mm)	Sheet height (mm)	Výška archu (mm)	Ív magassága (mm)
+Okraj X (mm)	Margin X (mm)	Okraj X (mm)	X margó (mm)
+Okraj Y (mm)	Margin Y (mm)	Okraj Y (mm)	Y margó (mm)
+Medzera X (mm)	Gap X (mm)	Mezera X (mm)	X térköz (mm)
+Medzera Y (mm)	Gap Y (mm)	Mezera Y (mm)	Y térköz (mm)
+Štvorec	Square	Čtverec	Négyzet
+Na výšku	Portrait	Na výšku	Álló
+Odstrániť formát „{0}“?	Delete format “{0}”?	Odstranit formát „{0}“?	Törli a(z) „{0}” formátumot?
+Neplatný formát etikety.	Invalid label format.	Neplatný formát etikety.	Érvénytelen címkeformátum.
+Upravte polomer rohov podľa kratšej strany etikety.	Adjust the corner radius to fit the shorter side of the label.	Upravte poloměr rohů podle kratší strany etikety.	Igazítsa a saroksugarat a címke rövidebb oldalához.
+Tento názov už existuje. Vyberte iný názov.	This name already exists. Choose a different name.	Tento název již existuje. Vyberte jiný název.	Ez a név már létezik. Válasszon másik nevet.
+Knižnica rozmerov je plná.	The size library is full.	Knihovna rozměrů je plná.	A méretkönyvtár megtelt.
+Žiadne formáty	No formats	Žádné formáty	Nincs formátum
+Kapacita hárka je {0}.	Sheet capacity is {0}.	Kapacita archu je {0}.	Az ív kapacitása {0}.

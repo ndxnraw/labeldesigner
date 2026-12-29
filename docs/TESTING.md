@@ -290,6 +290,15 @@ uses canvas mouse gestures on a rotated image and verifies the live preview,
 frame-preserving reset and replacement, Windows print rendering and the crop
 in the exported PDF and ZPL.
 
+`Revision304Tests` opens the format picker from the tab strip and checks
+Ctrl+N, preset selection, live numeric edits, safety and DPI limits, sheet
+overflow, grid fitting, saved sizes, favorites, recent sizes, media profiles
+and recovery with an unreadable local library. At the minimum 780 × 470
+window size and simulated 200% font it checks keyboard focus, Tab, Shift+Tab,
+Enter, Escape and localized actions. It saves `format-*.png` screenshots,
+renders an A4 print page in memory and checks PDF and ZPL dimensions.
+These checks do not require a printer or network connection.
+
 `Revision304Tests` checks that menu actions have icons and are searchable,
 navigates the header by keyboard, and exercises aliases, pinning, order,
 cancel, reset and restart. It tests a 1024 × 640 window with 100%, 150% and

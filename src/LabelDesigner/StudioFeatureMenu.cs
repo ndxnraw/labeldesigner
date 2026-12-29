@@ -34,7 +34,7 @@ public partial class MainForm {
   }
  }
 
- void BuildProjectMenu()=>PopulateMenu(projectMenu,"open","save","save-as","new-project","close-project",
+ void BuildProjectMenu()=>PopulateMenu(projectMenu,"open","save","save-as","new-project","new-format","close-project",
   null,"templates","project-sheet");
 
  void BuildInsertMenu()=>PopulateMenu(insertMenu,"add-text","blocks","add-image","mapped-image","add-code",

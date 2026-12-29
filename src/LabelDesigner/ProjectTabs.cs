@@ -40,6 +40,7 @@ namespace EanEtikety {
    projectTabs.FontChanged+=delegate{UpdateToolbarLayout();};
    projectTabs.TabRequested+=index=>RunProjectAction(()=>ActivateProject(openProjects[index]));
    projectTabs.AddRequested+=NewProjectTab;
+   projectTabs.FormatRequested+=()=>RunEditorCommand(FindEditorCommand("new-format"));
    projectTabs.CloseRequested+=CloseProjectTab;
   }
 

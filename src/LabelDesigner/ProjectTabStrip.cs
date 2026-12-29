@@ -17,7 +17,8 @@ internal sealed class ProjectTabStrip : Panel
     private readonly List<TabButton> buttons = new();
     private readonly ModernButton overflow = CreateAction("projectTabOverflow", '…', 1);
     private readonly ModernButton add = CreateAction("newProjectTab", '+', 2);
-    private readonly ModernButton close = CreateAction("closeProjectTab", '×', 3);
+    private readonly ModernButton format = CreateAction("newLabelFormat", '⌄', 3);
+    private readonly ModernButton close = CreateAction("closeProjectTab", '×', 4);
     private readonly UiContextMenuStrip menu = new() { ShowItemToolTips = true };
     private readonly UiToolTip toolTip = new() { AutoPopDelay = 10000 };
     private int selected = -1;
@@ -26,6 +27,7 @@ internal sealed class ProjectTabStrip : Panel
 
     internal event Action<int> TabRequested;
     internal event Action AddRequested;
+    internal event Action FormatRequested;
     internal event Action CloseRequested;
 
     internal ProjectTabStrip()
@@ -33,9 +35,10 @@ internal sealed class ProjectTabStrip : Panel
         Name = "projectTabs";
         Dock = DockStyle.Fill;
         Margin = Padding.Empty;
-        Controls.AddRange(new Control[] { tabList, overflow, add, close });
+        Controls.AddRange(new Control[] { tabList, overflow, add, format, close });
         overflow.Click += (_, _) => ShowOverflow();
         add.Click += (_, _) => AddRequested?.Invoke();
+        format.Click += (_, _) => FormatRequested?.Invoke();
         close.Click += (_, _) => CloseRequested?.Invoke();
         RefreshTabs(Array.Empty<ProjectTabCaption>(), -1, false);
     }
@@ -89,6 +92,7 @@ internal sealed class ProjectTabStrip : Panel
             tabList.AccessibleName = Loc.T(OpenProjects);
             NameAction(overflow, OpenProjects);
             NameAction(add, "Nový projekt");
+            NameAction(format, MainForm.NewFormatTitle);
             NameAction(close, "Zatvoriť aktívny projekt");
             close.Enabled = this.selected >= 0;
             ApplyPalette();
@@ -151,6 +155,11 @@ internal sealed class ProjectTabStrip : Panel
                 e.Graphics.DrawLine(pen, x - radius, y, x + radius, y);
                 e.Graphics.DrawLine(pen, x, y - radius, x, y + radius);
             }
+            else if (mark == '⌄')
+            {
+                e.Graphics.DrawLines(pen, new[] { new Point(x - radius, y - radius / 2),
+                    new Point(x, y + radius / 2), new Point(x + radius, y - radius / 2) });
+            }
             else if (mark == '×')
             {
                 e.Graphics.DrawLine(pen, x - radius, y - radius, x + radius, y + radius);
@@ -172,6 +181,7 @@ internal sealed class ProjectTabStrip : Panel
         ForeColor = tabList.ForeColor = StudioTheme.Text(dark);
         StyleButton(overflow, false);
         StyleButton(add, false);
+        StyleButton(format, false);
         StyleButton(close, false);
         for (int index = 0; index < buttons.Count; index++)
             StyleButton(buttons[index], index == selected);
@@ -203,7 +213,7 @@ internal sealed class ProjectTabStrip : Panel
             int verticalGap = Math.Min(gap, Math.Max(1, (ClientSize.Height - Font.Height) / 2));
             int buttonHeight = Math.Max(0, ClientSize.Height - verticalGap * 2);
             int actionSize = Math.Min(buttonHeight, LogicalToDeviceUnits(31));
-            int available = Math.Max(0, ClientSize.Width - gap - 2 * (actionSize + gap));
+            int available = Math.Max(0, ClientSize.Width - gap - 3 * (actionSize + gap));
             int total = 0;
             int beforeSelection = 0;
             int[] widths = new int[buttons.Count];
@@ -253,7 +263,8 @@ internal sealed class ProjectTabStrip : Panel
                 actionX += actionSize + gap;
             }
             add.SetBounds(actionX, actionY, actionSize, actionSize);
-            close.SetBounds(actionX + actionSize + gap, actionY, actionSize, actionSize);
+            format.SetBounds(actionX + actionSize + gap, actionY, actionSize, actionSize);
+            close.SetBounds(actionX + 2 * (actionSize + gap), actionY, actionSize, actionSize);
         }
         finally
         {
