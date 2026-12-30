@@ -12,6 +12,10 @@ miestnu knižnicu. Nedávny projekt otvoríte kliknutím alebo ho vyberte
 šípkami a stlačte Enter. Ak je disk odpojený, projekt zostane v zozname.
 Po zrušení výberu zostanete na úvodnej obrazovke. V editore Ctrl+N
 naďalej otvorí novú kartu s predvolenou etiketou.
+Na úvodnej obrazovke otvorte Nastavenia, ak chcete zmeniť jazyk alebo tému.
+Uložiť nastavenia spustenia zachová predvolené rozmery a jednotky etikety.
+Tlačidlo Skontrolovať aktualizácie ihneď vyhľadá novú zostavu. Stiahnutie
+a spustenie potvrdíte samostatne. Pri štarte sa program nepripája na internet.
 Tlačidlom × zatvoríte príslušnú kartu. Ctrl+W zatvorí aktívnu etiketu.
 Ak máte neuložené zmeny, môžete ich uložiť, zahodiť alebo zatvorenie zrušiť.
 Po zatvorení poslednej karty sa vrátite na úvodnú obrazovku.

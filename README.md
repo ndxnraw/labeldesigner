@@ -1,32 +1,23 @@
 # ND LabelDesigner
 
-**Pre-release**
+Slovensky · [English](README.en.md)
 
-Program pre Windows na návrh a tlač produktových etikiet. V grafickom editore môžete pridávať texty, obrázky, čiarové a QR kódy, upravovať rozmery a rozloženie etikety. Podporuje údaje z CSV/XLSX, dávkovú tlač a export do PDF, SVG, DOCX a ZPL. Pracuje lokálne.
+Program na návrh a tlač etikiet pre Windows. Svoje projekty a šablóny máte uložené v počítači a môžete s nimi pracovať aj bez internetu.
 
-[Stiahnuť Pre-release](https://github.com/ndxnraw/LabelDesigner/releases/tag/Pre-release) · [Návod](docs/USER_GUIDE.txt)
+Do etikety vložíte text, logo alebo jeden z [21 typov kódov](docs/BARCODE_CATALOG.md) vrátane EAN, QR a GS1. Údaje z CSV alebo XLSX môžete použiť na dávkovú tlač. Hotové etikety môžete exportovať do PDF, SVG, DOCX a ZPL.
 
-Riadené aktualizácie sa kontrolujú na požiadanie a spúšťajú až po potvrdení.
-Podporujú návrat k predchádzajúcej verzii aj ručný import bez internetu;
-podrobnosti sú v [návode na aktualizácie](docs/UPDATES.md).
+## Stiahnutie a spustenie
 
-Klávesnicové ovládanie, čitateľnosť dialógov a rozsah overenia opisuje
-[prístupnosť rozhrania](docs/ACCESSIBILITY.md).
+**[Stiahnuť pre Windows 64-bit](https://github.com/ndxnraw/LabelDesigner/releases/download/Pre-release/ND-LabelDesigner-Pre-release-Windows-NET10-x64.zip)** · [Pre-release](https://github.com/ndxnraw/LabelDesigner/releases/tag/Pre-release) · [SHA-256](https://github.com/ndxnraw/LabelDesigner/releases/download/Pre-release/SHA256SUMS-NET10.txt)
 
-Rozbaľte ZIP pre Windows x64 do samostatného priečinka a spustite
-`ND-LabelDesigner.exe`. Balík obsahuje .NET 10 a aplikácia pracuje offline.
+Rozbaľte celý ZIP do samostatného priečinka a spustite **ND-LabelDesigner.exe**. Balík obsahuje .NET 10, takže ho nemusíte inštalovať osobitne.
 
-Zdrojový kód je v C# / Windows Forms. Zostavenie: `scripts\build.cmd`, testy: `scripts\test.cmd`. Podrobnosti sú v [dokumentácii](docs/BUILD.md).
+Na úvodnej obrazovke otvorte **Nastavenia** a vyberte si jazyk a tému. Tlačidlom **Skontrolovať aktualizácie** overíte dostupnosť novej verzie. Stiahnutie aj spustenie potvrdíte samostatne.
 
-Pri prechode zo staršieho Pre-release stiahnite prvý balík s jediným
-variantom ručne. Existujúce projekty, šablóny a profily tlače sa naďalej
-používajú v pôvodných formátoch a umiestneniach.
+## Použité projekty
 
-Čitateľnejší popis EAN, samostatný GTIN-14 / GS1-128 a nastavenie tmavosti Zebra
-opisuje [návod EAN a Zebra](docs/BARCODES_ZEBRA.md).
+- Rozhranie a grafika · [.NET 10](https://github.com/dotnet/runtime), [Windows Forms](https://github.com/dotnet/winforms), [WPF](https://github.com/dotnet/wpf)
+- Čiarové a 2D kódy · [ZXing.Net](https://github.com/micjahn/ZXing.Net)
+- Písmo · [Source Sans 3](https://github.com/adobe-fonts/source-sans)
 
-Výber 21 možností 1D, 2D a GS1 vrátane vyhľadávania, príkladov a pravidiel
-údajov opisuje [katalóg kódov](docs/BARCODE_CATALOG.md).
-
-Priame písanie dvojklikom, automatickú šírku textu, väčšie číslice a usporiadanie
-tlačového okna opisuje [návod úprav editora](docs/EDITOR_REFINEMENT.md).
+[Návod](docs/USER_GUIDE.txt) · [Aktualizácie](docs/UPDATES.md) · [Prístupnosť](docs/ACCESSIBILITY.md) · [Vývoj](docs/DEVELOPMENT.md)
