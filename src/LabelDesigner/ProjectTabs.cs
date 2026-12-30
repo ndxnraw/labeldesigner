@@ -41,7 +41,11 @@ namespace EanEtikety {
    projectTabs.TabRequested+=index=>RunProjectAction(()=>ActivateProject(openProjects[index]));
    projectTabs.AddRequested+=NewProjectTab;
    projectTabs.FormatRequested+=()=>RunEditorCommand(FindEditorCommand("new-format"));
-   projectTabs.CloseRequested+=CloseProjectTab;
+   projectTabs.HomeRequested+=()=>RunProjectAction(VisitHome);
+   projectTabs.CloseRequested+=index=>RunProjectAction(()=>CloseTabs([openProjects[index]]));
+   projectTabs.MoveRequested+=MoveProject;
+   projectTabs.MenuRequested+=ShowProjectTabMenu;
+   Disposed+=delegate{tabMenu.Dispose();saveNotice.Dispose();};
   }
 
   void InitializeProjectTabs(LabelSettings starter) {
@@ -78,9 +82,10 @@ namespace EanEtikety {
   void RefreshProjectTabs() {
    if(projectTabs==null||switchingProject)return;
    var captions=openProjects.Select(tab=>{
-    bool active=tab==activeProject;
-    string path=active?settingsPath:tab.Path;
-    return new ProjectTabCaption(DocumentCaption(path,tab.Title),path??tab.SourcePath,active?dirty:tab.Dirty);
+    string path=TabPath(tab);
+    string title=TabTitle(tab);
+    if(path!=null&&title.Length>8&&title.EndsWith(".ean.xml",StringComparison.OrdinalIgnoreCase))title=title[..^8];
+    return new ProjectTabCaption(title,path??tab.SourcePath,HasEdits(tab));
    }).ToArray();
    projectTabs.RefreshTabs(captions,openProjects.IndexOf(activeProject),dark);
   }
@@ -163,11 +168,15 @@ namespace EanEtikety {
    return true;
   }
 
-  bool OpenProjectDocument(LabelSettings document,string path,string title,bool changed,string source=null,bool useStarter=true) {
+  bool OpenProjectDocument(LabelSettings document,string path,string title,bool changed,string source=null,bool useStarter=true,OpenProjectTab copyOf=null) {
    if(!CanSwitchProjects())return false;
    var previous=activeProject;
    bool replace=useStarter&&previous?.Scratch==true;
    var tab=new OpenProjectTab(document,path,title,false){Dirty=changed,SourcePath=source};
+   if(copyOf!=null){
+    tab.Scenario=copyOf.Scenario;
+    tab.Variant=copyOf.Variant;
+   }
    openProjects.Add(tab);
    try{
     if(!ActivateProject(tab)){openProjects.Remove(tab);return false;}
@@ -213,44 +222,8 @@ namespace EanEtikety {
   });
 
   void CloseProjectTab()=>RunProjectAction(()=>{
-   if(openProjects.Count==1){ShowWelcome();return;}
-   if(activeProject==null||!CanSwitchProjects()||!CanDiscard())return;
-   var closed=activeProject;
-   int index=openProjects.IndexOf(closed);
-   DisplayProject(openProjects[index==openProjects.Count-1?index-1:index+1]);
-   openProjects.Remove(closed);
-   ReleaseRecovery(closed,true);
-   RefreshProjectTabs();
-   preview.Focus();
+   if(activeProject!=null)CloseTabs([activeProject]);
   });
-
-  bool ConfirmCloseProjects() {
-   if(openProjects.Count==0)return true;
-   if(openProjects.Count==1)return CanDiscard();
-   if(!CanSwitchProjects())return false;
-   try{
-    if(!CanDiscard())return false;
-    foreach(var tab in openProjects){
-     if(tab==activeProject||!tab.Dirty)continue;
-     string caption=DocumentCaption(tab.Path,tab.Title);
-     var answer=AskSaveProject(this,caption);
-     if(answer==DialogResult.Cancel)return false;
-     if(answer!=DialogResult.Yes)continue;
-     string path=tab.Path??ChooseProjectSavePath(this,ProjectFileStem(caption,tab.Path));
-     if(path==null)return false;
-     path=Path.GetFullPath(path);
-     CheckProjectSavePath(path,tab);
-     Engine.Save(path,tab.Document);
-     tab.Path=path;
-     tab.Saved=ProjectXml.Encode(tab.Document);
-     tab.Dirty=false;
-     ReleaseRecovery(tab,true);
-     workspace?.Remember(path);
-    }
-    return true;
-   }catch(Exception ex){Error(ex);return false;}
-   finally{RefreshProjectTabs();}
-  }
 
   bool ProcessProjectKey(Keys key) {
    if(key==NextProjectKey||key==PreviousProjectKey){CycleProjectTab(key==NextProjectKey?1:-1);return true;}

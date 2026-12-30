@@ -27,8 +27,14 @@ jedného okna. Ctrl+Tab a Ctrl+Shift+Tab prepínajú medzi kartami. Otvorenie
 už načítaného súboru vyberie jeho kartu. Kroky Späť a Znova, výber na
 plátne a priblíženie sa uchovávajú pre každú kartu. Rozpracované karty
 majú vlastné lokálne obnovovacie kópie. Tlač a export používajú aktívnu
-etiketu. Tlačidlo × alebo Ctrl+W zatvorí aktívnu kartu. Po zatvorení
-poslednej karty sa zobrazí úvodná obrazovka s nedávnymi projektmi.
+etiketu. Tlačidlo × a stredné tlačidlo myši zatvoria konkrétnu kartu,
+Ctrl+W zatvorí aktívnu kartu. Karty možno presúvať myšou aj klávesnicou.
+Pravé tlačidlo alebo Shift+F10 ponúkne uloženie, duplikovanie, prácu
+s cestou súboru a zatváranie viacerých kariet. Projekt → Uložiť všetky
+uloží rozpracované zmeny. Pri zatváraní viacerých zmenených kariet sa
+výber na uloženie zobrazí v jednom okne. Domček otvorí úvodnú obrazovku
+bez zatvorenia kariet. Esc vráti používateľa do editora. Po zatvorení
+poslednej karty zostane úvodná obrazovka s nedávnymi projektmi.
 
 **Nová etiketa podľa formátu.** Šípka vedľa +, ponuka Projekt aj Ctrl+K
 otvoria knižnicu rozmerov. Zahŕňa päť štandardných rozmerov etikiet,

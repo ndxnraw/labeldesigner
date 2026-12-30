@@ -14,7 +14,11 @@ namespace EanEtikety {
    bool pdf=extension==".pdf";
    if(!pdf&&extension!=".xml"&&extension!=".zpl"&&extension!=".prn")
     throw new NotSupportedException(Loc.T("Nepodporovaný typ súboru. Otvorte projekt XML, ZPL/PRN alebo PDF."));
-   if(!pdf&&FindOpenProject(path,includeSource:true) is { } existing)return ActivateProject(existing);
+   if(!pdf&&FindOpenProject(path,includeSource:true) is { } existing){
+    if(!ActivateProject(existing))return false;
+    FinishWelcome();
+    return true;
+   }
    if(extension==".xml"){
     var settings=Engine.Load(path);
     if(Array.IndexOf(Dpis,settings.Dpi)<0)throw new NotSupportedException(Loc.T("Nepodporované DPI v súbore."));

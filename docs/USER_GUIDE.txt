@@ -12,7 +12,7 @@ miestnu knižnicu. Nedávny projekt otvoríte kliknutím alebo ho vyberte
 šípkami a stlačte Enter. Ak je disk odpojený, projekt zostane v zozname.
 Po zrušení výberu zostanete na úvodnej obrazovke. V editore Ctrl+N
 naďalej otvorí novú kartu s predvolenou etiketou.
-Tlačidlom × pri kartách alebo skratkou Ctrl+W zatvoríte aktívnu etiketu.
+Tlačidlom × zatvoríte príslušnú kartu. Ctrl+W zatvorí aktívnu etiketu.
 Ak máte neuložené zmeny, môžete ich uložiť, zahodiť alebo zatvorenie zrušiť.
 Po zatvorení poslednej karty sa vrátite na úvodnú obrazovku.
 Stav „Prázdna etiketa“ je v editore v poriadku. Tlač a export budú
@@ -78,9 +78,24 @@ Ctrl+N vytvorí nový projekt, Ctrl+W zatvorí aktívnu kartu.
 Tlač aj export používajú aktívny projekt a zobrazia jeho názov.
 Prvky kopírujte cez Ctrl+C a po prepnutí vložte cez Ctrl+V.
 
-Značka pri názve označuje neuložené úpravy. Každá karta má vlastné
-kroky Späť a Znova a pri zapnutom automatickom ukladaní vlastnú
-obnovovaciu kópiu. Po neočakávanom ukončení možno obnoviť každú
+Domček pred kartami otvorí úvodnú obrazovku a ponechá všetky etikety
+otvorené. Tlačidlom Späť do editora alebo Esc sa vrátite na plátno.
+Kartu presuniete ťahaním za názov. Keď je názov zameraný, šípkami
+vyberiete susednú kartu a Ctrl+Shift+šípka vľavo alebo vpravo ju presunie.
+Ponuka … zobrazí všetky karty, keď sa nezmestia na lištu.
+
+Stredným tlačidlom myši zatvoríte kartu pod kurzorom. Pravým tlačidlom
+alebo Shift+F10 otvoríte jej ponuku. Môžete uložiť zmeny, uložiť súbor
+pod iným názvom, otvoriť priečinok, kopírovať cestu alebo zatvoriť
+ostatné či všetky karty. Duplikovať etiketu vytvorí samostatnú kópiu
+vrátane rozpracovaných zmien. Pri prvom uložení jej vyberte nový názov.
+
+Bodka pri názve označuje neuložené úpravy. Projekt → Uložiť všetky
+uloží zmenené etikety. Pri zatváraní viacerých zmenených etikiet
+v jednom okne vyberte, ktoré uložiť. Neoznačené etikety sa zatvoria
+bez uloženia. Ak chcete pokračovať v úpravách, vyberte Zrušiť.
+Každá karta má vlastné kroky Späť a Znova a pri zapnutom automatickom
+ukladaní vlastnú obnovovaciu kópiu. Po neočakávanom ukončení možno obnoviť každú
 rozpracovanú etiketu do samostatnej karty.
 
 NOVÁ ETIKETA PODĽA FORMÁTU

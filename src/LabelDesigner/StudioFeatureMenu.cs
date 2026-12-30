@@ -34,8 +34,15 @@ public partial class MainForm {
   }
  }
 
- void BuildProjectMenu()=>PopulateMenu(projectMenu,"open","save","save-as","new-project","new-format","close-project",
-  null,"templates","project-sheet");
+ void BuildProjectMenu(){
+  PopulateMenu(projectMenu,"open","save","save-as","save-all","new-project","new-format","templates","project-sheet");
+  var tabs=FeatureItem("Otvorené projekty",HeaderIcon.Layers,null);
+  tabs.DropDown.Renderer=projectMenu.Renderer;
+  tabs.DropDown.ForeColor=projectMenu.ForeColor;
+  foreach(string id in new[]{"home","duplicate-project","close-project","close-all"})
+   tabs.DropDownItems.Add(EditorMenuItem(id));
+  projectMenu.Items.Insert(6,tabs);
+ }
 
  void BuildInsertMenu()=>PopulateMenu(insertMenu,"add-text","blocks","add-image","mapped-image","add-code",
   "restore-code","add-line","add-rectangle","add-label-table","deposit","paste-image");

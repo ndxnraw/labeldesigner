@@ -31,15 +31,28 @@ public partial class MainForm
 
     internal void ShowWelcome()
     {
-        // Both startup and closing the last tab lead to an empty workspace.
-        if (welcome != null || openProjects.Count != 1 || !CanSwitchProjects() || !CanDiscard()) return;
-        if (Visible) SaveStudioLayout();
+        // Only the untouched startup document is a placeholder.
+        if (welcome != null || !CanSwitchProjects()) return;
+        if (openProjects.Count == 1 && activeProject.Scratch && !dirty && settingsPath == null &&
+            !history.CanUndo && !history.CanRedo)
+        {
+            openProjects.Clear();
+            ResetClosedProject();
+        }
+        VisitHome();
+    }
+
+    void VisitHome()
+    {
+        if (welcome != null || !CanSwitchProjects()) return;
+        if (activeProject != null)
+        {
+            CaptureActiveProject();
+            SaveStudioLayout();
+        }
         welcome = new WelcomePage(dark, workspace?.Options.Recent, ShowNewLabelFormat, Open,
-            ShowLibrary, OpenWelcomeRecent);
+            ShowLibrary, OpenWelcomeRecent, activeProject == null ? null : FinishWelcome);
         studio.Visible = false;
-        openProjects.Remove(activeProject);
-        ReleaseRecovery(activeProject, true);
-        ResetClosedProject();
         Controls.Add(welcome);
         welcome.BringToFront();
         UpdateWindowTitle();
@@ -67,7 +80,7 @@ public partial class MainForm
         catch (Exception error) { Error(error); }
     }
 
-    // Only a successful open (including recovery) replaces the start page.
+    // Return to the live editor without applying a saved snapshot over uncommitted changes.
     void FinishWelcome()
     {
         if (welcome == null) return;

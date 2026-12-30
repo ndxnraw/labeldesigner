@@ -1790,3 +1790,19 @@ Knižnica rozmerov je plná.	The size library is full.	Knihovna rozměrů je pln
 Kapacita hárka je {0}.	Sheet capacity is {0}.	Kapacita archu je {0}.	Az ív kapacitása {0}.
 Začať	Get started	Začít	Kezdés
 Prázdna etiketa	Empty label	Prázdná etiketa	Üres címke
+Úvodná obrazovka	Home	Úvodní obrazovka	Kezdőlap
+Duplikovať etiketu	Duplicate label	Duplikovat etiketu	Címke másolása
+Kópia	Copy	Kopie	Másolat
+Zatvoriť	Close	Zavřít	Bezárás
+Zatvoriť ostatné karty	Close other tabs	Zavřít ostatní karty	Többi lap bezárása
+Zatvoriť všetky karty	Close all tabs	Zavřít všechny karty	Összes lap bezárása
+Otvoriť umiestnenie súboru	Open file location	Otevřít umístění souboru	Fájl helyének megnyitása
+Kopírovať cestu	Copy path	Kopírovat cestu	Elérési út másolása
+Uložiť všetky	Save all	Uložit vše	Összes mentése
+Uložené	Saved	Uloženo	Mentve
+Uložené etikety	Labels saved	Uložené etikety	Mentett címkék
+Označte etikety, ktoré chcete uložiť. Ostatné sa zatvoria bez uloženia.	Select the labels to save. Unchecked labels will close without saving.	Označte etikety, které chcete uložit. Ostatní se zavřou bez uložení.	Jelölje ki a mentendő címkéket. A többi mentés nélkül bezárul.
+Priečinok	Folder	Složka	Mappa
+Nový súbor	New file	Nový soubor	Új fájl
+Uložiť vybrané	Save selected	Uložit vybrané	Kijelöltek mentése
+Zahodiť všetky zmeny	Discard all changes	Zahodit všechny změny	Összes módosítás elvetése

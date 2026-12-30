@@ -509,6 +509,165 @@ class WorkspaceUiTests {
   CheckActive(main,first,"Unsaved first",true);
   WithDialogs(main,main.Close,_=>DialogResult.No);
  }
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+ static extern IntPtr TabMouse(IntPtr window,int message,IntPtr keys,IntPtr position);
+ static void ManageProjectTabs(){
+  using var main=CreateEditor(Path.Combine(dir,"tab-tools.xml"));
+  main.Size=new Size(1024,640);
+  main.Show();main.Hide();main.Show();Application.DoEvents();
+  var strip=Field<Control>(main,"projectTabs");
+  var tabs=Field<System.Collections.IList>(main,"openProjects");
+  Button Action(string name)=>(Button)strip.Controls.Find(name,true).Single();
+  Button Selected()=>(Button)Action("closeProjectTab").Parent;
+  Button[] VisibleTabs()=>Selected().Parent.Controls.OfType<Button>().Where(b=>b.Visible).OrderBy(b=>b.Left).ToArray();
+  void Capture(Control view,string name){
+   using var image=new Bitmap(view.Width,view.Height);
+   view.DrawToBitmap(image,new Rectangle(Point.Empty,view.Size));
+   image.Save(Path.Combine(dir,name+".png"));
+  }
+  void TabKey(Button button,Keys key){
+   button.Focus();
+   Check((bool)Call(button,"ProcessCmdKey",new Message(),key),"tab shortcut "+key);
+   Application.DoEvents();
+  }
+  void Mouse(Button tab,int msg,int key,int x=8){
+   TabMouse(tab.Handle,msg,(IntPtr)key,(IntPtr)((tab.Height/2<<16)|x));
+  }
+  var files=Enumerable.Range(1,20).Select(n=>WriteProject("Fruit "+n,"Label "+n,50,30,4)).ToArray();
+  foreach(string file in files)OpenProject(main,file);
+  Check(tabs.Count==20,"20 open projects without starter");
+  var overflow=Action("projectTabOverflow");
+  Check(overflow.Visible&&Selected().Visible,"overflow keeps the active tab visible");
+  overflow.PerformClick();
+  var overflowList=Field<ContextMenuStrip>(strip,"menu");
+  Check(overflowList.Items.Count==20&&((ToolStripMenuItem)overflowList.Items[19]).Checked,"overflow menu lists 20 tabs");
+  overflowList.Close();
+  Capture(strip,"twenty-tabs");
+  TabKey(Selected(),Keys.Home);
+  CheckActive(main,files[0],"Label 1",false);
+  EditText(main,"First draft");
+  var preview=Field<PreviewPanel>(main,"preview");
+  preview.ViewZoom=1.5;
+  var home=Action("projectHome");
+  home.PerformClick();Application.DoEvents();
+  var welcome=Field<Control>(main,"welcome");
+  Check(welcome.Visible&&tabs.Count==20&&welcome.Controls["welcomeReturn"].Focused,"visit home without losing projects");
+  Check((bool)Call(main,"ProcessCmdKey",new Message(),Keys.Escape),"Escape back to editor");
+  CheckActive(main,files[0],"First draft",true);
+  Check(preview.ViewZoom==1.5,"home preserves zoom");
+  Key(main,Keys.Control|Keys.Z);CheckActive(main,files[0],"Label 1",false);
+  Key(main,Keys.Control|Keys.Y);CheckActive(main,files[0],"First draft",true);
+  home.PerformClick();
+  OpenProject(main,files[0]);
+  Check(Field<Control>(main,"welcome")==null&&tabs.Count==20,"reopening active file from home returns to live editor");
+  CheckActive(main,files[0],"First draft",true);
+  var first=Selected();
+  int drop=VisibleTabs()[1].Left+8;
+  Mouse(first,0x201,1);
+  Mouse(first,0x200,1,drop);
+  Mouse(first,0x202,0,drop);
+  Application.DoEvents();
+  Check(Selected().TabIndex==1,"mouse drag changes project order");
+  CheckActive(main,files[0],"First draft",true);
+  TabKey(Selected(),Keys.Control|Keys.Shift|Keys.Left);
+  Check(Selected().TabIndex==0,"keyboard changes project order");
+  TabKey(Selected(),Keys.End);
+  CheckActive(main,files[19],"Label 20",false);
+  EditText(main,"Last draft");
+  main.Font=UiFonts.Get(20);
+  Call(main,"UpdateToolbarLayout");Application.DoEvents();
+  Check(main.Width<=1024&&strip.Height>=main.Font.Height&&VisibleTabs().Length>=2,"small window with 200% font");
+  foreach(var button in VisibleTabs()){
+   var close=(Button)button.Controls[0];
+   Check(button.ClientRectangle.Contains(close.Bounds)&&close.Visible&&close.Width>=24,"inline close fits at 200%");
+  }
+  Capture(main,"twenty-200");
+  var zoom=(Button)main.Controls.Find("canvasZoomMode",true).Single();
+  Check(zoom.Parent.ClientRectangle.Contains(zoom.Bounds),
+   $"bottom toolbar remains visible {zoom.Bounds} in {zoom.Parent.ClientRectangle}, parent {zoom.Parent.Bounds} in {zoom.Parent.Parent.ClientRectangle}");
+  home.PerformClick();Application.DoEvents();
+  welcome=Field<Control>(main,"welcome");
+  Check(welcome.ClientRectangle.Contains(welcome.Controls["welcomeReturn"].Bounds),"return action fits at 200%");
+  Capture(welcome,"home-with-tabs-200");
+  ((Button)welcome.Controls["welcomeReturn"]).PerformClick();
+  CheckActive(main,files[19],"Last draft",true);
+  var menu=Field<ContextMenuStrip>(main,"tabMenu");
+  TabKey(Selected(),Keys.Shift|Keys.F10);
+  Check(menu.Visible&&menu.Items["copy-path"].Enabled&&menu.Items["location"].Enabled,"keyboard project context menu");
+  menu.Close();
+  var other=VisibleTabs()[^2];
+  Mouse(other,0x204,2);Mouse(other,0x205,0);
+  Check(menu.Visible&&menu.Items["save-as"].Enabled,"right-click another project");
+  menu.Items["duplicate"].PerformClick();menu.Close();
+  Check(tabs.Count==21,"duplicate as separate project");
+  CheckActive(main,null,"Label 19",true);
+  EditText(main,"Independent");
+  TabKey(Selected(),Keys.Shift|Keys.F10);
+  Check(!menu.Items["location"].Enabled&&!menu.Items["copy-path"].Enabled,"new project does not point to source");
+  menu.Close();
+  Key(main,Keys.Control|Keys.W,d=>DialogResult.No);
+  CheckActive(main,files[19],"Last draft",true);
+  other=VisibleTabs()[^2];
+  Mouse(other,0x207,16);Mouse(other,0x208,0);
+  Check(tabs.Count==19,"middle click closes inactive project");
+  CheckActive(main,files[19],"Last draft",true);
+  ((Button)VisibleTabs()[^2].Controls[0]).PerformClick();
+  Check(tabs.Count==18,"close inactive project by its own button");
+  CheckActive(main,files[19],"Last draft",true);
+  var cancelPrompts=0;
+  WithDialogs(main,main.Close,dialog=>{
+   Check(dialog.Name=="projectSaveDialog","one common close prompt");
+   var list=(DataGridView)dialog.Controls.Find("saveProjects",true).Single();
+   Check(list.Rows.Count==2&&list.Rows.Cast<DataGridViewRow>().All(row=>row.Cells[0].Value is true),"select changed files only, safe defaults");
+   var confirm=dialog.Controls.Find("confirmSaves",true).Single();
+   Check(dialog.ClientRectangle.Contains(dialog.RectangleToClient(confirm.RectangleToScreen(confirm.ClientRectangle))),
+    "save selection fits at 200%");
+   Capture(dialog,"close-200");
+   list.Rows[0].Cells[0].Value=false;
+   list.Rows[1].Cells[0].Value=false;
+   Check(dialog.AcceptButton==null&&confirm.Text==Loc.T("Zahodiť všetky zmeny"),"no accidental discard via Enter");
+   cancelPrompts++;
+   return DialogResult.Cancel;
+  });
+  Check(cancelPrompts==1&&tabs.Count==18&&Engine.Load(files[0]).Texts[0].Text=="Label 1","cancel preserves all tabs and files");
+  WithDialogs(main,()=>Call(main,"SaveAllProjects"));
+  Check(Engine.Load(files[0]).Texts[0].Text=="First draft"&&Engine.Load(files[19]).Texts[0].Text=="Last draft","Save all writes active and inactive edits");
+  CheckActive(main,files[19],"Last draft",false);
+  Check(Field<Label>(main,"status").Text.Contains(Loc.T("Uložené etikety")),"short save confirmation");
+  EditText(main,"Discard this");
+  TabKey(Selected(),Keys.Home);EditText(main,"Keep this");
+  Call(main,"AutoSave");
+  using(var locked=new FileStream(files[0],FileMode.Open,FileAccess.Read,FileShare.None)){
+   int failed=0;
+   WithDialogs(main,()=>Call(main,"SaveAllProjects"),d=>{failed++;return DialogResult.OK;});
+   Check(failed==1&&tabs.Count==18,"save error keeps drafts open");
+   CheckActive(main,files[0],"Keep this",true);
+  }
+  int prompts=0;
+  WithDialogs(main,()=>Call(main,"CloseAllTabs"),dialog=>{
+   prompts++;
+   var list=(DataGridView)dialog.Controls.Find("saveProjects",true).Single();
+   Check(list.Rows.Count==2,"failed save retained changed tabs");
+   list.Rows[1].Cells[0].Value=false;
+   return DialogResult.OK;
+  });
+  Check(prompts==1&&tabs.Count==0&&Field<Control>(main,"welcome").Visible,"one selective save prompt returns home");
+  Check(Engine.Load(files[0]).Texts[0].Text=="Keep this"&&Engine.Load(files[19]).Texts[0].Text=="Last draft","only selected project saved");
+  OpenProject(main,files[0]);OpenProject(main,files[1]);OpenProject(main,files[2]);
+  EditText(main,"Pending");
+  var keep=VisibleTabs()[0];
+  Mouse(keep,0x204,2);Mouse(keep,0x205,0);
+  WithDialogs(main,()=>menu.Items["close-others"].PerformClick(),d=>DialogResult.Cancel);
+  menu.Close();
+  Check(tabs.Count==3,"cancel close others retains every tab");
+  CheckActive(main,files[2],"Pending",true);
+  Mouse(keep,0x204,2);Mouse(keep,0x205,0);
+  WithDialogs(main,()=>menu.Items["close-others"].PerformClick(),d=>DialogResult.No);
+  menu.Close();
+  Check(tabs.Count==1,"close others keeps exact context target");
+  CheckActive(main,files[0],"Keep this",false);
+  main.Close();
+ }
  static void ProjectTabs(){
   string first=WriteProject("first","First",50,30,5);
   string second=WriteProject("second","Second",80,40,50);
@@ -1175,7 +1334,7 @@ class WorkspaceUiTests {
    "font chooser reports unavailable Unicode characters");
   main.Hide();
  }
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CanvasTypography();LibraryOpenTime();LibraryWorkspace();CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);CanvasTypography();ManageProjectTabs();LibraryOpenTime();LibraryWorkspace();CompactSheetSettings();FontPortabilityEditor();TwoColumnTable();ArtworkColors();PrintStation();CutContourEditor();ProjectTabs();ProjectTabRecovery();SharedProjectSheet();using(var main=new MainForm(Path.Combine(dir,"prefs.xml"))){main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();foreach(string lang in Loc.Codes){Loc.Language=lang;Call(main,"ApplyTheme");foreach(string method in new[]{"ShowBatch","EditVariables","EditSheet","ShowLibrary","RecoveryPreferences","ShowArrange","ShowApplicationManagement"})Dialog(main,method,lang+"-"+method);}
  Loc.Language="sk";Call(main,"ToggleTheme");Dialog(main,"ShowBatch","light-batch");Dialog(main,"EditSheet","light-sheet");var bad=LabelSettings.Default();bad.Ean="invalid";Call(main,"Apply",bad);var preview=Field<PreviewPanel>(main,"preview");Check(preview.Settings!=null,"invalid barcode still editable");Check(preview.Scene.Shapes.Count>0,"valid text still visible");Check(preview.ProblemElements.Contains(-1),"invalid barcode highlighted");preview.SelectElement(-1);Check(preview.Element(-1)!=null,"invalid code has editable geometry");Check(!Field<Button>(main,"pdf").Enabled,"invalid barcode blocks export");Call(main,"Apply",LabelSettings.Default());main.Close();}
  File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+count+" project tab, recovery, output and dialog continuity checks. Real monitor DPI remains manual.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

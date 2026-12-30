@@ -506,7 +506,11 @@ and checks opening in the editor and saving both a project and a template.
 `WorkspaceUiTests` checks keyboard switching across open projects, undo
 and redo scoped to the current tab, element transfer, the active print
 rendering and PDF/ZPL exports, tab closing, and recovery of multiple
-unsaved projects. It also opens the shared print sheet from two tabs, changes
+unsaved projects. It opens 20 projects at 1024 × 640, checks the active tab
+and toolbar at 200% font size, and exercises drag reordering, middle click,
+per-tab closing, keyboard commands and return from Home. It verifies
+independent duplication, bulk saves, a locked file, cancellation and selective
+saving on close. It also opens the shared print sheet from two tabs, changes
 quantities and available slots, verifies the PDF page dimensions and tests the
 Windows print renderer against a bitmap for the same partially used sheet.
 It also checks the cut contour dialog, editor guides, issue navigation and

@@ -157,7 +157,11 @@ namespace EanEtikety {
    canvasTools.Controls.AddRange(new Control[]{zoomOut,canvasZoomMode,zoomIn});
    AddLayoutVariantControls(canvasTools);
    AddScenarioControls(canvasTools);
-   foreach(var button in canvasTools.Controls.OfType<ModernButton>())PrepareEditorTool(button,UpdateCanvasTools);
+   foreach(var button in canvasTools.Controls.OfType<ModernButton>()){
+    PrepareEditorTool(button,UpdateCanvasTools);
+    // Inherited font changes can resize the buttons after the FontChanged event.
+    button.SizeChanged+=delegate{UpdateCanvasTools();};
+   }
    area.Controls.Add(canvasTools,0,1);
    canvasTools.SizeChanged+=delegate{UpdateCanvasTools();};
    canvasTools.VisibleChanged+=delegate{UpdateCanvasTools();};

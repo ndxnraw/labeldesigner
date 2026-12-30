@@ -75,19 +75,8 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&
  void Apply(LabelSettings s){FinishTextEditing(true);if(s.Texts.Exists(t=>t.AutoWidth)){var underlay=s.EditorReference;var catalog=s.Catalog;s=ProjectXml.Clone(s.WithoutEditorReference().WithoutCatalog(keepLink:true));s.EditorReference=underlay;s.Catalog=catalog;TextAutoLayout.Apply(s);}loading=true;try{editorReference=s.EditorReference is { } reference?reference with { }:null;preview.SetEditorReference(editorReference);labelSafety=s.Safety?.Copy();labelCutContour=s.CutContour?.Copy();verticalStacks=s.VerticalStacks.ConvertAll(stack=>stack.Copy());labelScenarios=s.Scenarios.ConvertAll(item=>item.Copy());labelLayoutVariants=s.LayoutVariants.ConvertAll(item=>item.Copy());RefreshCanvasLayout();namedTextStyles=s.NamedTextStyles.ConvertAll(style=>style.Copy());artworkPalette=new List<string>(s.Palette);templateInputs=s.Inputs.ConvertAll(input=>input.Copy());productCatalog=s.Catalog;catalogLink=s.CatalogLink?.Copy();RefreshScenarioPicker();preview.HighlightedSafetyZone=null;labelLanguages=s.Languages?.Copy();quickPrintFields=QuickPrint.Available(s).FindAll(index=>s.QuickPrintFields?.Contains(index)==true);batchSetup=(s.Batch??new BatchSetup()).Copy();elementMetadata=ProjectXml.Decode<List<ElementMeta>>(ProjectXml.Encode(s.Metadata??new List<ElementMeta>()));sheetLayout=ProjectXml.Decode<SheetLayout>(ProjectXml.Encode(s.Layout??new SheetLayout()));variables=ProjectXml.Decode<List<VariableField>>(ProjectXml.Encode(s.Variables??new List<VariableField>()));hideBarcode=s.HideBarcode;barRotation=s.BarRotation;symbols=CopySymbols(s.Symbols);aiValues=CopyAi(s.ApplicationIdentifiers);gs1Mode.Checked=s.Gs1Mode;SetUnit(s.Unit);dark=s.DarkMode;ean.Text=s.Ean;kind.SelectedIndex=Array.IndexOf(MoreBarcodes.Kinds,s.Kind);digits.Checked=s.Digits;sheet.Checked=s.Sheet;int di=Array.IndexOf(Dpis,s.Dpi);if(di<0)throw new Exception(Loc.T("Súbor obsahuje nepodporované DPI."));dpi.SelectedIndex=di;foreach(var pair in nums)pair.Value.Value=Convert.ToDecimal(typeof(LabelSettings).GetField(pair.Key).GetValue(s))/(decimal)(Dimension(pair.Key)?unitFactor:1);grid.Rows.Clear();for(int index=0;index<s.Texts.Count;index++){var t=NamedTextStyle.EffectiveText(s,index);EnsureFont(t.FontName);int row=grid.Rows.Add(t.Text,Display(t.X),Display(t.Y),Display(t.Width),Display(t.Height),t.Size,t.Bold,t.Center,t.FontName,t.AutoWidth&&(t.MinimumFitSize<=0||TextStyleId(index)!=null),t.MinimumFitSize,t.Styles,t.ColorHex);grid.Rows[row].Tag=t.Rotation;}LoadPaper(s);Gs1State();ApplyTheme();}finally{loading=false;}dirty=false;Text="ND LabelDesigner — Pre-release";preview.SelectMany(new int[0],false);UpdatePreview();preview.SelectElement(s.HideBarcode?-2:-1);}
  void AddText(){if(grid.Rows.Count>=50)return;grid.Rows.Add(Loc.T("Nový text"),Display(3),Display(3),Display(Math.Max(1,N("Width")-6)),Display(6),10,false,false,"Arial",true);Changed(this,EventArgs.Empty);timer.Stop();UpdatePreview();preview.SelectElement(grid.Rows.Count-1);}
  void RemoveText(){if(history!=null){RemoveSelected();return;}if(preview.SelectedIndex<=-3){int i=-3-preview.SelectedIndex;if(i<symbols.Count)symbols.RemoveAt(i);preview.SelectElement(-1);Changed(this,EventArgs.Empty);timer.Stop();UpdatePreview();return;}if(grid.CurrentCell!=null){grid.Rows.RemoveAt(grid.CurrentCell.RowIndex);preview.SelectElement(-1);Changed(this,EventArgs.Empty);}}
- bool CanDiscard()=>ConfirmDocumentReplacement(this);
  static DialogResult AskSaveProject(IWin32Window owner,string title)=>
   UiMessageBox.Show(owner,Loc.T("Chcete uložiť aktuálne nastavenie etikety?")+"\r\n"+title,Loc.T("Neuložené nastavenie"),MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
- bool ConfirmDocumentReplacement(IWin32Window owner){
-  CommitProjectNumber();
-  grid.EndEdit();
-  if(!dirty)return true;
-  var answer=AskSaveProject(owner,ActiveProjectTitle());
-  if(answer==DialogResult.Cancel)return false;
-  if(answer!=DialogResult.Yes)return true;
-  if(settingsPath==null)SaveDocumentAs(owner);else Save();
-  return !dirty;
- }
  void Open(){using(var d=new OpenFileDialog{Filter=Loc.T("Podporované súbory (*.ean.xml;*.xml;*.zpl;*.prn;*.pdf)|*.ean.xml;*.xml;*.zpl;*.prn;*.pdf|Nastavenie etikety (*.ean.xml)|*.ean.xml|ZPL / PRN (*.zpl;*.prn)|*.zpl;*.prn|PDF (*.pdf)|*.pdf|XML (*.xml)|*.xml")})if(d.ShowDialog(this)==DialogResult.OK)try{OpenImportedFile(d.FileName);}catch(Exception ex){Error(ex);}}
  void SaveDocument(string path){
   path=Path.GetFullPath(path);
@@ -98,7 +87,7 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&
   Engine.Save(path,settings);
   settingsPath=path;dirty=false;
   UpdatePreview();DocumentSaved();UpdateWindowTitle();
-  status.Text=(labelIssues.Exists(i=>i.Blocking)?Loc.T("Koncept uložený")+": ":Loc.T("Nastavenie uložené: "))+settingsPath;
+  ShowSaved(Loc.T(labelIssues.Exists(i=>i.Blocking)?"Koncept uložený":"Uložené")+" · "+Path.GetFileName(settingsPath));
  }
  void Save(){if(settingsPath==null){SaveAs();return;}try{SaveDocument(settingsPath);}catch(Exception ex){Error(ex);}}
  void SaveAs()=>SaveDocumentAs(this);

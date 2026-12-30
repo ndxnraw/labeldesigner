@@ -314,10 +314,11 @@ class Revision304Tests {
    Check(!status.Text.Contains(Loc.T("Prázdna etiketa"))&&F<Button>(owner,"pdf").Enabled,"added text enables output");
    Key(owner,Keys.Control|Keys.Z);
    Check(F<List<LabelIssue>>(owner,"labelIssues").Count==0&&status.Text.Contains(Loc.T("Prázdna etiketa")),"undo back to empty");
+   close=(Button)studio.Controls.Find("closeProjectTab",true).Single();
    close.PerformClick();Application.DoEvents();
    var start=F<Control>(owner,"welcome");
    Check(tabs.Count==0&&start!=null&&start.Visible&&!studio.Visible&&start.Controls["welcomeNew"].Focused,"X on last tab returns home");
-   Check(!close.Enabled&&!owner.Text.Contains("Nová etiketa"),"no phantom tab or title");
+   Check(close.IsDisposed&&!owner.Text.Contains("Nová etiketa"),"no phantom tab or title");
    FormatDialog(owner,d=>{},()=>Key(owner,Keys.Control|Keys.N));
    Check(start.Visible&&tabs.Count==0,"cancel does not reopen a closed tab");
    FormatDialog(owner,d=>FormatControl<Button>(d,"Create").PerformClick(),()=>Key(owner,Keys.Control|Keys.N));

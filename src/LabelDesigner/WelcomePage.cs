@@ -8,13 +8,13 @@ namespace EanEtikety;
 
 internal sealed class WelcomePage : Panel
 {
-    readonly Button create, open, templates;
+    readonly Button create, open, templates, resume;
     readonly Label startTitle, recentTitle, empty;
     readonly RecentProjectsList recent;
     Rectangle banner;
 
     internal WelcomePage(bool dark, List<string> files, Action newLabel, Action openFile,
-        Action library, Action<string> openRecent)
+        Action library, Action<string> openRecent, Action returnToEditor)
     {
         Name = "welcomePage";
         Dock = DockStyle.Fill;
@@ -27,10 +27,15 @@ internal sealed class WelcomePage : Panel
         open = ActionButton("welcomeOpen", "Otvoriť", HeaderIcon.Open, "Ctrl+O", openFile, 1);
         templates = ActionButton("welcomeTemplates", "Šablóny", HeaderIcon.Library, "", library, 2);
         templates.Enabled = files != null;
+        if (returnToEditor != null)
+        {
+            resume = ActionButton("welcomeReturn", "Späť do editora", HeaderIcon.Previous, "Esc", returnToEditor, 3);
+            Controls.Add(resume);
+        }
         recent = new RecentProjectsList(files ?? [], welcome: true)
         {
             Dock = DockStyle.None, BackColor = BackColor, ForeColor = ForeColor,
-            TabIndex = 3, Visible = files?.Count > 0
+            TabIndex = 4, Visible = files?.Count > 0
         };
         empty = new Label
         {
@@ -73,14 +78,15 @@ internal sealed class WelcomePage : Panel
 
     internal void FocusStart()
     {
-        FindForm().ActiveControl = create;
-        create.Focus();
+        FindForm().ActiveControl = resume ?? create;
+        (resume ?? create).Focus();
     }
 
     internal bool Command(Keys keys)
     {
         if (keys == (Keys.Control | Keys.N)) create.PerformClick();
         else if (keys == (Keys.Control | Keys.O)) open.PerformClick();
+        else if (keys == Keys.Escape && resume != null) resume.PerformClick();
         else return false;
         return true;
     }
@@ -99,7 +105,8 @@ internal sealed class WelcomePage : Panel
         startTitle.Font = recentTitle.Font = title;
         int heading = title.Height + Px(12);
         int row = Math.Max(Px(60), Font.Height + Px(20)), spacing = Px(10);
-        int room = height - heading - 3 * row - 2 * spacing - Px(20);
+        int count = resume == null ? 3 : 4;
+        int room = height - heading - count * row - (count - 1) * spacing - Px(20);
         int art = Math.Min(Math.Max(0, room), Math.Min(width / 4, height / 3));
         if (art < Px(86)) art = 0;
         var newBanner = new Rectangle(left, top, width, art);
@@ -108,10 +115,11 @@ internal sealed class WelcomePage : Panel
         startTitle.SetBounds(left, y, column, heading);
         recentTitle.SetBounds(right, y, remaining, heading);
         y += heading;
-        row = Math.Min(row, (top + height - y - 2 * spacing) / 3);
+        row = Math.Min(row, (top + height - y - (count - 1) * spacing) / count);
         create.SetBounds(left, y, column, row);
         open.SetBounds(left, y + row + spacing, column, row);
         templates.SetBounds(left, y + 2 * (row + spacing), column, row);
+        resume?.SetBounds(left, y + 3 * (row + spacing), column, row);
         recent.Font = UiFonts.Get(Math.Max(11, Font.Size));
         int item = Math.Min(255, Math.Max(Px(70), recent.Font.Height * 2 + Px(20)));
         if (recent.ItemHeight != item) recent.ItemHeight = item;
