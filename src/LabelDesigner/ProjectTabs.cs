@@ -76,7 +76,7 @@ namespace EanEtikety {
   }
 
   void RefreshProjectTabs() {
-   if(projectTabs==null||activeProject==null||switchingProject)return;
+   if(projectTabs==null||switchingProject)return;
    var captions=openProjects.Select(tab=>{
     bool active=tab==activeProject;
     string path=active?settingsPath:tab.Path;
@@ -155,14 +155,18 @@ namespace EanEtikety {
    var previous=activeProject;
    CaptureActiveProject();
    try{DisplayProject(tab);}
-   catch{DisplayProject(previous);throw;}
+   catch{
+    if(previous!=null)DisplayProject(previous);
+    else ResetClosedProject();
+    throw;
+   }
    return true;
   }
 
   bool OpenProjectDocument(LabelSettings document,string path,string title,bool changed,string source=null,bool useStarter=true) {
    if(!CanSwitchProjects())return false;
    var previous=activeProject;
-   bool replace=useStarter&&previous.Scratch;
+   bool replace=useStarter&&previous?.Scratch==true;
    var tab=new OpenProjectTab(document,path,title,false){Dirty=changed,SourcePath=source};
    openProjects.Add(tab);
    try{
@@ -209,17 +213,11 @@ namespace EanEtikety {
   });
 
   void CloseProjectTab()=>RunProjectAction(()=>{
-   if(!CanSwitchProjects())return;
-   if(!CanDiscard())return;
+   if(openProjects.Count==1){ShowWelcome();return;}
+   if(activeProject==null||!CanSwitchProjects()||!CanDiscard())return;
    var closed=activeProject;
    int index=openProjects.IndexOf(closed);
-   if(openProjects.Count==1){
-    var document=ProjectXml.Clone(newProjectDefaults);
-    document.DarkMode=dark;
-    var blank=new OpenProjectTab(document,null,NewProjectCaption(),true);
-    openProjects.Add(blank);
-    DisplayProject(blank);
-   }else DisplayProject(openProjects[index==openProjects.Count-1?index-1:index+1]);
+   DisplayProject(openProjects[index==openProjects.Count-1?index-1:index+1]);
    openProjects.Remove(closed);
    ReleaseRecovery(closed,true);
    RefreshProjectTabs();
@@ -227,7 +225,8 @@ namespace EanEtikety {
   });
 
   bool ConfirmCloseProjects() {
-   if(openProjects.Count<=1)return CanDiscard();
+   if(openProjects.Count==0)return true;
+   if(openProjects.Count==1)return CanDiscard();
    if(!CanSwitchProjects())return false;
    try{
     if(!CanDiscard())return false;

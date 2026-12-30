@@ -6,6 +6,7 @@ public static class PreviewValidation {
 }
 public partial class MainForm {
  TextItem preparedInlineText;
+ bool emptyDraft;
  void UsePreparedGeometry(LabelSettings source,LabelSettings placed){
   if(inlineText!=null)
    for(int i=0;i<placed.Texts.Count;i++)
@@ -62,17 +63,26 @@ public partial class MainForm {
   }
   if(preview.Image!=null)preview.Image.Dispose();preview.Image=new Bitmap(1,1);
   preview.Scene?.Dispose();preview.Scene=scene;preview.Settings=s;
+  // Only an unpopulated canvas is a normal draft. If rules or input data
+  // remove all artwork, keep the resulting output issue visible.
+  emptyDraft=raw.HideBarcode&&raw.Texts.Count==0&&raw.Symbols.Count==0;
+  if(emptyDraft){
+   labelIssues.RemoveAll(issue=>issue.EmptyOutput);
+   scenarioPreviewIssues?.RemoveAll(issue=>issue.EmptyOutput);
+  }
   var visibleIssues=scenarioPreviewIssues??labelIssues;
   preview.ProblemElements.Clear();
   foreach(var issue in visibleIssues)if(issue.Element!=-2&&!preview.ProblemElements.Contains(issue.Element))preview.ProblemElements.Add(issue.Element);
   bool blocked=visibleIssues.Exists(i=>i.Blocking);
   preview.Caption=Display(s.Width)+" × "+Display(s.Height)+" "+s.Unit+" | "+s.Dpi+" DPI";
-  status.Text=preview.Caption+(scenario==null?"":" • "+scenario.Name)+" • "+Loc.T(blocked?"Chyba":visibleIssues.Count>0?"Skontrolujte upozornenia":"Pripravené")+
+  status.Text=preview.Caption+(scenario==null?"":" • "+scenario.Name)+" • "+Loc.T(blocked?"Chyba":visibleIssues.Count>0?"Skontrolujte upozornenia":emptyDraft?"Prázdna etiketa":"Pripravené")+
    (LayoutVariantPreviewActive?" • "+Loc.T(VariantGeometryHint):"");
-  status.ForeColor=blocked?Color.Firebrick:visibleIssues.Count>0?(dark?Color.FromArgb(255,199,111):Color.FromArgb(148,86,0)):(dark?Color.FromArgb(141,218,183):Color.FromArgb(32,84,58));
+  status.ForeColor=blocked?Color.Firebrick:
+   visibleIssues.Count>0?(dark?Color.FromArgb(255,199,111):Color.FromArgb(148,86,0)):
+   emptyDraft?StudioTheme.Text(dark):(dark?Color.FromArgb(141,218,183):Color.FromArgb(32,84,58));
   studioStatusDetails=string.Join("\r\n",visibleIssues.ConvertAll(i=>i.ToString()));
-  pdf.Enabled=docx.Enabled=zpl.Enabled=svg.Enabled=!labelIssues.Exists(i=>i.Blocking);}
-  catch(Exception ex){labelIssues=new List<LabelIssue>{new LabelIssue{Blocking=true,Message=ex.Message}};status.Text=ex.Message;status.ForeColor=Color.Firebrick;pdf.Enabled=docx.Enabled=zpl.Enabled=svg.Enabled=false;}SyncIssueViews();preview.Invalidate();SyncStudio();
+  pdf.Enabled=docx.Enabled=zpl.Enabled=svg.Enabled=!emptyDraft&&!labelIssues.Exists(i=>i.Blocking);}
+  catch(Exception ex){emptyDraft=false;labelIssues=new List<LabelIssue>{new LabelIssue{Blocking=true,Message=ex.Message}};status.Text=ex.Message;status.ForeColor=Color.Firebrick;pdf.Enabled=docx.Enabled=zpl.Enabled=svg.Enabled=false;}SyncIssueViews();preview.Invalidate();SyncStudio();
  }
  static VectorScene BuildEditorScene(QuickPrintDraft draft){
   var scene=PreviewValidation.Build(draft.Label,draft.Issues);

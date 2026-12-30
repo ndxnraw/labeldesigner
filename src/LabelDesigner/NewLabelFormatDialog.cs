@@ -19,8 +19,7 @@ public partial class MainForm
         using var dialog = new NewLabelFormatDialog(this);
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (dialog.OpenTemplates) { ShowLibrary(); return; }
-        string caption = welcome != null ? activeProject.Title : NewProjectCaption();
-        if (OpenProjectDocument(dialog.Document, null, caption, false, useStarter: welcome != null))
+        if (OpenProjectDocument(dialog.Document, null, NewProjectCaption(), false, useStarter: false))
         {
             preview.Focus();
             dialog.Remember();

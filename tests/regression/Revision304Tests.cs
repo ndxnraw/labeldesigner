@@ -290,12 +290,43 @@ class Revision304Tests {
    });
    Check(page.Visible&&!studio.Visible,"template cancellation");
    FormatDialog(owner,d=>{},()=>Key(owner,Keys.Control|Keys.N));
-   Check(page.Visible&&tabs.Count==1&&!studio.Visible,"cancel leaves start intact");
+   Check(page.Visible&&tabs.Count==0&&!studio.Visible,"cancel leaves start intact");
    FormatDialog(owner,d=>FormatControl<Button>(d,"Create").PerformClick(),create.PerformClick);
-   Check(page.IsDisposed&&studio.Visible&&tabs.Count==1&&owner.Text.EndsWith("Nová etiketa"),"create replaces initial scratch");
+   Check(page.IsDisposed&&studio.Visible&&tabs.Count==1&&owner.Text.EndsWith("Nová etiketa"),"create opens the only tab");
    Check(!F<bool>(owner,"dirty")&&!F<Button>(owner,"undoButton").Enabled,"clean history");
    Key(owner,Keys.Control|Keys.N);
    Check(tabs.Count==2,"editor keeps original Ctrl+N");
+   var close=(Button)studio.Controls.Find("closeProjectTab",true).Single();
+   close.PerformClick();Application.DoEvents();
+   Check(tabs.Count==1&&studio.Visible&&owner.Text.EndsWith("Nová etiketa"),"X activates remaining label");
+   var problems=F<List<LabelIssue>>(owner,"labelIssues");
+   var status=F<Label>(owner,"status");
+   Check(problems.Count==0&&status.Text.Contains(Loc.T("Prázdna etiketa"))&&status.ForeColor!=Color.Firebrick,
+    "blank editor is neutral: "+status.Text+" "+string.Join(", ",problems));
+   Check(LabelChecks.Inspect((LabelSettings)Call(owner,"Read")).Any(i=>i.Blocking),"output still rejects empty document");
+   Key(owner,Keys.F8);
+   Capture(owner,"blank-editor");
+   Key(owner,Keys.Control|Keys.P);
+   Check(status.Text.Contains(Loc.T("Dokument neobsahuje nič na tlač."))&&problems.Count==0,"Ctrl+P gives a hint without changing the draft");
+   Call(owner,"Export","pdf");
+   Check(status.Text.Contains(Loc.T("Dokument neobsahuje nič na tlač.")),"empty export stays in editor");
+   Call(owner,"AddText");Call(owner,"UpdatePreview");
+   Check(!status.Text.Contains(Loc.T("Prázdna etiketa"))&&F<Button>(owner,"pdf").Enabled,"added text enables output");
+   Key(owner,Keys.Control|Keys.Z);
+   Check(F<List<LabelIssue>>(owner,"labelIssues").Count==0&&status.Text.Contains(Loc.T("Prázdna etiketa")),"undo back to empty");
+   close.PerformClick();Application.DoEvents();
+   var start=F<Control>(owner,"welcome");
+   Check(tabs.Count==0&&start!=null&&start.Visible&&!studio.Visible&&start.Controls["welcomeNew"].Focused,"X on last tab returns home");
+   Check(!close.Enabled&&!owner.Text.Contains("Nová etiketa"),"no phantom tab or title");
+   FormatDialog(owner,d=>{},()=>Key(owner,Keys.Control|Keys.N));
+   Check(start.Visible&&tabs.Count==0,"cancel does not reopen a closed tab");
+   FormatDialog(owner,d=>FormatControl<Button>(d,"Create").PerformClick(),()=>Key(owner,Keys.Control|Keys.N));
+   Check(start.IsDisposed&&tabs.Count==1&&owner.Text.EndsWith("Nová etiketa")&&!F<Button>(owner,"redoButton").Enabled,"fresh tab after return home");
+   Call(owner,"AddText");Call(owner,"UpdatePreview");
+   Respond(owner,()=>Key(owner,Keys.Control|Keys.W),d=>d.DialogResult=DialogResult.Cancel);
+   Check(tabs.Count==1&&studio.Visible&&F<bool>(owner,"dirty"),"cancel close keeps changes");
+   Respond(owner,()=>Key(owner,Keys.Control|Keys.W),d=>d.DialogResult=DialogResult.No);
+   Check(tabs.Count==0&&F<Control>(owner,"welcome").Visible&&!F<bool>(owner,"dirty"),"discard last via Ctrl+W");
    owner.Close();
   }
   var file=Path.Combine(dir,"Káva 250 g.ean.xml");
@@ -347,8 +378,51 @@ class Revision304Tests {
   owner.Show();Application.DoEvents();
   var home=F<Control>(owner,"welcome");
   var recent=(ListBox)home.Controls["recentProjects"];
+  int redraws=0,entire=0;
+  recent.Invalidated+=(_,e)=>{
+   redraws++;
+   if(e.InvalidRect.Height>recent.ItemHeight)entire++;
+  };
+  for(int n=0;n<100;n++){
+   int y=(n%2)*recent.ItemHeight+5;
+   Call(recent,"OnMouseMove",new MouseEventArgs(MouseButtons.None,0,8,y,0));
+   Call(recent,"OnMouseMove",new MouseEventArgs(MouseButtons.None,0,10,y+1,0));
+   recent.Update();
+  }
+  Call(recent,"OnMouseLeave",EventArgs.Empty);
+  Check(redraws>0&&redraws<=200&&entire==0,"hover invalidations "+redraws+" oversized "+entire);
+  File.WriteAllText(Path.Combine(dir,"hover.txt"),$"100 row changes, {redraws} row repaints, {entire} oversized");
   Call(recent,"OnMouseClick",new MouseEventArgs(MouseButtons.Left,1,5,5,0));
   Check(home.IsDisposed&&F<string>(owner,"settingsPath")==Path.Combine(dir,"Káva 250 g.ean.xml"),"single click on recent");
+  Key(owner,Keys.Control|Keys.W);
+  var returned=F<Control>(owner,"welcome");
+  Check(returned.Visible&&F<string>(owner,"settingsPath")==null,"closing saved project returns home");
+  var reopened=(ListBox)returned.Controls["recentProjects"];
+  Call(reopened,"OnMouseClick",new MouseEventArgs(MouseButtons.Left,1,5,5,0));
+  Check(returned.IsDisposed&&F<string>(owner,"settingsPath")==Path.Combine(dir,"Káva 250 g.ean.xml")&&
+   F<System.Collections.IList>(owner,"openProjects").Count==1,"reopen recent without duplicate");
+  Call(owner,"AddText");
+  Respond(owner,()=>Key(owner,Keys.Control|Keys.W),d=>d.DialogResult=DialogResult.Yes);
+  Check(F<Control>(owner,"welcome").Visible&&Engine.Load(Path.Combine(dir,"Káva 250 g.ean.xml")).Texts.Count==2,
+   "save last tab before returning home");
+  owner.Close();
+ }
+ static void EmptyVersusHidden(){
+  using var owner=new MainForm(Path.Combine(dir,"hidden-output.xml"));
+  owner.StartPosition=FormStartPosition.Manual;owner.Location=new Point(-20000,-20000);
+  owner.Show();Application.DoEvents();
+  var label=LabelSettings.Default();
+  label.HideBarcode=true;
+  var show=new TemplateInput{Name="Show",DefaultValue="no"};
+  label.Inputs.Add(show);
+  Elements.Meta(label,0).Visibility=new VisibilityRule{InputId=show.Id,Mode=VisibilityMode.EqualsValue,Value="yes"};
+  Call(owner,"Apply",label);
+  Check(F<List<LabelIssue>>(owner,"labelIssues").Any(i=>i.Blocking&&i.EmptyOutput),"rules hiding all artwork still warn");
+  label.Texts.Clear();label.Metadata.Clear();
+  Call(owner,"Apply",label);
+  Check(!F<List<LabelIssue>>(owner,"labelIssues").Any(i=>i.EmptyOutput)&&
+   F<Label>(owner,"status").Text.Contains(Loc.T("Prázdna etiketa")),"inputs alone do not turn an empty canvas into an error");
+  Check(!QuickPrint.PrepareEditor(label,DateTime.Today).CanPrint,"quick print keeps empty-output validation");
   owner.Close();
  }
  static void RecoverFromWelcome(){
@@ -507,7 +581,7 @@ class Revision304Tests {
    reopened.Close();
   }
  }
- [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Welcome();RecentMouse();RecoverFromWelcome();Formats();Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
+ [STAThread]static void Main(string[] a){dir=a[0];Directory.CreateDirectory(dir);try{Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Welcome();RecentMouse();EmptyVersusHidden();RecoverFromWelcome();Formats();Navigation();using(var f=new MainForm(Path.Combine(dir,"prefs.xml"))){f.Icon=new Icon(Path.Combine(TestPaths.RepositoryRoot,"assets","app.ico"));f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-20000,-20000);f.Show();var studio=F<TableLayoutPanel>(f,"studio");var commands=F<FlowLayoutPanel>(f,"headerCommands");Check(object.ReferenceEquals(commands,F<FlowLayoutPanel>(f,"editorTools")),"one shared toolbar");var projects=f.Controls.Find("projectTabs",true)[0];Check(studio.GetControlFromPosition(0,1)==projects&&projects.Visible,"open-project tabs occupy their own row");Fonts(f);var tips=F<UiToolTip>(f,"headerTips");int icons=0;foreach(Control c in commands.Controls)if(c is HeaderActionButton){icons++;Check(!string.IsNullOrEmpty(c.AccessibleName),"accessible name");Check(!string.IsNullOrEmpty(tips.GetToolTip(c)),"localized tooltip");Check(!tips.GetToolTip(c).Contains("()"),"no invented shortcut");}Check(icons==2,"history buttons retained");
  foreach(var id in new[]{"projectCommand","insertCommand","templateCommand","dataCommand","viewCommand","moreCommand","exportCommand","printCommand","quickMore","searchCommand"})
   Check(commands.Controls.ContainsKey(id)&&commands.Controls[id].Visible,"header command "+id);
  Call(f,"BuildProjectMenu");

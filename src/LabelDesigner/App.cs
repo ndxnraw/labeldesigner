@@ -109,7 +109,7 @@ FormClosing+=delegate(object sender,FormClosingEventArgs args){if(!args.Cancel&&
  void SaveDocumentAs(IWin32Window owner){var path=ChooseProjectSavePath(owner,ActiveProjectFileStem());if(path!=null)try{SaveDocument(path);}catch(Exception ex){Error(ex);}}
  static void Atomic(string target,Action<string> action,bool overwrite=true){string tmp=target+"."+Guid.NewGuid().ToString("N")+".tmp";try{action(tmp);if(overwrite&&File.Exists(target))File.Replace(tmp,target,null,true);else File.Move(tmp,target);}finally{if(File.Exists(tmp))File.Delete(tmp);}}
  void Export(string format){try{
-  CommitInspectorIfFocused();CommitProjectNumber();UpdatePreview();if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
+  if(!CanStartEditorOutput())return;
   var template=Read();var input=ProjectEditorLayout(template);
   if(format=="zpl"&&LayoutVariantPreviewActive&&
      FindLayoutVariantProfile(LabelLayoutVariant.Find(template,activeLayoutVariantId)) is {ZebraZpl:true} profile)

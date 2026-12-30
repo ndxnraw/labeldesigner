@@ -15,7 +15,7 @@ namespace EanEtikety {
   public bool CanPrint { get { return !Issues.Exists(issue => issue.Blocking); } }
   public List<LabelIssue> SourceIssues()=>Issues.ConvertAll(issue=>new LabelIssue{
    Element=issue.SourceElement??Elements.SourceIndex(Label,issue.Element),Blocking=issue.Blocking,Message=issue.Message,
-   SafetyZone=issue.SafetyZone,Record=issue.Record,Page=issue.Page,InputId=issue.InputId
+   SafetyZone=issue.SafetyZone,Record=issue.Record,Page=issue.Page,InputId=issue.InputId,EmptyOutput=issue.EmptyOutput
   });
 
   public OutputPlan CreatePlan(int quantity) {
@@ -218,10 +218,8 @@ namespace EanEtikety {
      issue.Message=input.Describe(template,original,message);
     }
    }
-   if(!OutputPlan.HasPrintableContent(label)){
-    string empty=Loc.T("Dokument neobsahuje nič na tlač.");
-    if(!issues.Exists(issue=>issue.Blocking&&issue.Message==empty))issues.Add(new LabelIssue{Blocking=true,Message=empty});
-   }
+   if(!OutputPlan.HasPrintableContent(label)&&!issues.Exists(issue=>issue.EmptyOutput))
+    issues.Add(LabelIssue.NothingToPrint());
    return new QuickPrintDraft(label,issues,instant,hidden);
   }
  }

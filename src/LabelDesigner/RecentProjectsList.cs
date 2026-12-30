@@ -26,14 +26,40 @@ namespace EanEtikety {
    Items.AddRange(paths.ToArray());
    // The start page must not probe files on removable or disconnected drives.
    if(!welcome)VisibleChanged+=delegate{if(Visible)LoadDates();};
-   MouseMove+=delegate(object sender,MouseEventArgs e){
-    int index=IndexFromPoint(e.Location);
-    if(index==hovered)return;
-    hovered=index;
-    if(welcome){Cursor=index<0?Cursors.Default:Cursors.Hand;Invalidate();}
-    tip.SetToolTip(this,index<0?null:(string)Items[index]);
-   };
-   MouseLeave+=delegate{hovered=-1;tip.SetToolTip(this,null);if(welcome)Invalidate();};
+   if(welcome){
+    // Each card fills its entire row. Do not erase the row before repainting it.
+    SetStyle(ControlStyles.Opaque,true);
+    tip.ReshowDelay=tip.InitialDelay;
+   }
+   MouseMove+=(_,e)=>HoverRow(IndexFromPoint(e.Location));
+   MouseLeave+=(_,_)=>HoverRow(-1);
+  }
+
+  void HoverRow(int index){
+   if(index==hovered)return;
+   int previous=hovered;
+   hovered=index;
+   if(welcome){
+    Cursor=index<0?Cursors.Default:Cursors.Hand;
+    RepaintRow(previous);
+    RepaintRow(index);
+   }
+   tip.SetToolTip(this,index<0?null:(string)Items[index]);
+  }
+
+  void RepaintRow(int index){
+   if(index<0||index>=Items.Count||index==SelectedIndex)return;
+   var row=Rectangle.Intersect(ClientRectangle,GetItemRectangle(index));
+   if(row.Width>0&&row.Height>0)Invalidate(row);
+  }
+
+  internal void ReplaceRecent(List<string> paths){
+   HoverRow(-1);
+   BeginUpdate();
+   try{
+    Items.Clear();
+    if(paths!=null)Items.AddRange(paths.ToArray());
+   }finally{EndUpdate();}
   }
 
   bool started;
@@ -57,8 +83,22 @@ namespace EanEtikety {
   }
 
   protected override void OnDrawItem(DrawItemEventArgs e){
-   if(e.Index<0||e.Index>=Items.Count)return;
-   if(!welcome)e.DrawBackground();
+   if(e.Index<0||e.Index>=Items.Count||e.Bounds.Width<=0||e.Bounds.Height<=0)return;
+   if(!welcome){
+    e.DrawBackground();
+    DrawRow(e);
+    return;
+   }
+   // The native ListBox owns scrolling and selection. Paint one complete card
+   // off-screen so the fill, icon and text appear in the same frame.
+   using var buffer=BufferedGraphicsManager.Current.Allocate(e.Graphics,e.Bounds);
+   buffer.Graphics.ResetTransform();
+   var bounds=new Rectangle(Point.Empty,e.Bounds.Size);
+   DrawRow(new DrawItemEventArgs(buffer.Graphics,Font,bounds,e.Index,e.State,e.ForeColor,e.BackColor));
+   buffer.Render();
+  }
+
+  void DrawRow(DrawItemEventArgs e){
    var path=(string)Items[e.Index];
    var date=modified.GetValueOrDefault(path,"");
    var line=Rectangle.Inflate(e.Bounds,-8,-6);

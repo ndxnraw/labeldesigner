@@ -124,7 +124,7 @@ namespace EanEtikety {
   }
 
   string UnavailableReason(EditorCommand command)=>Loc.T(command.Id switch{
-   "pdf" or "docx" or "svg" or "zpl" or "print"=>"Skontrolujte chyby etikety pomocou F8.",
+   "pdf" or "docx" or "svg" or "zpl" or "print"=>emptyDraft&&!labelIssues.Exists(i=>i.Blocking)?"Dokument neobsahuje nič na tlač.":"Skontrolujte chyby etikety pomocou F8.",
    "new-project" or "new-format" or "close-project" or "project-sheet"=>"Najprv dokončite úpravu na plátne.",
    "undo" or "redo"=>"Nie je k dispozícii ďalší krok.",
    "reference-visible"=>"Najprv vložte referenčný podklad.",

@@ -31,13 +31,29 @@ public partial class MainForm
 
     internal void ShowWelcome()
     {
-        if (welcome != null || !activeProject.Scratch || dirty) return;
+        // Both startup and closing the last tab lead to an empty workspace.
+        if (welcome != null || openProjects.Count != 1 || !CanSwitchProjects() || !CanDiscard()) return;
+        if (Visible) SaveStudioLayout();
         welcome = new WelcomePage(dark, workspace?.Options.Recent, ShowNewLabelFormat, Open,
             ShowLibrary, OpenWelcomeRecent);
         studio.Visible = false;
+        openProjects.Remove(activeProject);
+        ReleaseRecovery(activeProject, true);
+        ResetClosedProject();
         Controls.Add(welcome);
         welcome.BringToFront();
         UpdateWindowTitle();
+        if (Visible) welcome.FocusStart();
+    }
+
+    void ResetClosedProject()
+    {
+        timer.Stop();
+        activeProject = null;
+        settingsPath = savedDocument = activeScenarioId = activeLayoutVariantId = null;
+        history = null;
+        dirty = false;
+        newProjectNumber = 0;
     }
 
     void OpenWelcomeRecent(string path)

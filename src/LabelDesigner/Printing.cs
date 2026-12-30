@@ -60,8 +60,7 @@ public partial class MainForm {
  }
  void PrintLabel(){
   try{
-   CommitInspectorIfFocused();CommitProjectNumber();UpdatePreview();
-   if(labelIssues.Exists(i=>i.Blocking)){OpenBlockingOutputIssue();return;}
+   if(!CanStartEditorOutput())return;
    var template=Read();
    var variant=LabelLayoutVariant.Find(template,activeLayoutVariantId);
    var settings=ProjectEditorLayout(template);

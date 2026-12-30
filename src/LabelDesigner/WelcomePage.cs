@@ -66,8 +66,7 @@ internal sealed class WelcomePage : Panel
 
     internal void RefreshRecent(List<string> paths)
     {
-        recent.Items.Clear();
-        if (paths != null) recent.Items.AddRange(paths.ToArray());
+        recent.ReplaceRecent(paths);
         empty.Visible = recent.Items.Count == 0;
         recent.Visible = !empty.Visible;
     }

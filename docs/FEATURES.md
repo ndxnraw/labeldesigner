@@ -27,7 +27,8 @@ jedného okna. Ctrl+Tab a Ctrl+Shift+Tab prepínajú medzi kartami. Otvorenie
 už načítaného súboru vyberie jeho kartu. Kroky Späť a Znova, výber na
 plátne a priblíženie sa uchovávajú pre každú kartu. Rozpracované karty
 majú vlastné lokálne obnovovacie kópie. Tlač a export používajú aktívnu
-etiketu.
+etiketu. Tlačidlo × alebo Ctrl+W zatvorí aktívnu kartu. Po zatvorení
+poslednej karty sa zobrazí úvodná obrazovka s nedávnymi projektmi.
 
 **Nová etiketa podľa formátu.** Šípka vedľa +, ponuka Projekt aj Ctrl+K
 otvoria knižnicu rozmerov. Zahŕňa päť štandardných rozmerov etikiet,
@@ -36,6 +37,9 @@ Papier A4 nastavíte v režime Hárok. Náhľad zobrazuje
 tvar výseku, bezpečný odstup a rozloženie hárka. Kontrola používa
 rovnaké limity ako tlač. Potvrdením sa otvorí prázdna etiketa na novej
 karte. V editore Ctrl+N a + naďalej ihneď otvárajú štartovaciu etiketu.
+Prázdne plátno má neutrálny stav „Prázdna etiketa“. Tlač a export
+vyžadujú obsah. Ak pravidlá zobrazenia skryjú všetky prvky, kontrola
+naďalej nahlási problém.
 
 **Vyhľadávanie príkazov a skratky.** Ctrl+K otvorí príkazy editora.
 Hľadať možno podľa názvu, ponuky, skratky aj výrazov ako Excel, QR a logo.

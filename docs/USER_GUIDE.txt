@@ -1,5 +1,5 @@
 ND LabelDesigner — Pre-release — Windows
-Aktualizované 29. decembra 2026
+Aktualizované 30. decembra 2026
 
 Rozbaľte celý ZIP a spustite ND-LabelDesigner.exe.
 Rozbaľte celý balík Windows-NET10-x64 do samostatného priečinka.
@@ -12,6 +12,11 @@ miestnu knižnicu. Nedávny projekt otvoríte kliknutím alebo ho vyberte
 šípkami a stlačte Enter. Ak je disk odpojený, projekt zostane v zozname.
 Po zrušení výberu zostanete na úvodnej obrazovke. V editore Ctrl+N
 naďalej otvorí novú kartu s predvolenou etiketou.
+Tlačidlom × pri kartách alebo skratkou Ctrl+W zatvoríte aktívnu etiketu.
+Ak máte neuložené zmeny, môžete ich uložiť, zahodiť alebo zatvorenie zrušiť.
+Po zatvorení poslednej karty sa vrátite na úvodnú obrazovku.
+Stav „Prázdna etiketa“ je v editore v poriadku. Tlač a export budú
+dostupné po pridaní obsahu.
 Pri ovládaní klávesnicou ukazuje súvislý obrys aktívne tlačidlo.
 Skratka tlačového pracoviska otvorí priamo pracovisko.
 

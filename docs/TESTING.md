@@ -293,11 +293,17 @@ in the exported PDF and ZPL.
 `Revision304Tests` captures the splash and the welcome page in both themes,
 including an empty list and 200% text. It checks cancel, new label, template
 library access, recent projects, missing paths, recovery, keyboard navigation,
-button focus and the borderless toolbar. It checks working-area calculations
-with offset monitors and a taskbar. The timing in `launch.txt` is diagnostic
-and includes test setup. To check a physical display, launch the application
-at 125% scale with a visible taskbar and verify that the editor status bar
-remains above it after opening a project.
+button focus and the borderless toolbar. It checks the last tab's save,
+discard and cancel paths, return to the welcome page, and the difference
+between a blank draft and content hidden by rules. The hover test records
+invalidation counts in `hover.txt` for 100 simulated moves between recent
+projects and a final mouse leave. Only the affected rows should repaint.
+The suite also checks working-area calculations with offset monitors and
+a taskbar. The timing in `launch.txt` is diagnostic and includes test setup.
+To check a physical display, launch the application at 125% scale with a
+visible taskbar. Move the pointer rapidly between recent projects and check
+for flicker while the tooltip appears. Open a project and verify that the
+editor status bar remains above the taskbar.
 
 `Revision304Tests` opens the format picker from the tab strip and checks
 Ctrl+N, the five built-in label sizes, live numeric edits, safety and DPI limits, sheet

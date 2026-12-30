@@ -75,10 +75,19 @@ namespace EanEtikety {
    SelectEditorIssue(issue);
    FocusInspector();
   }
-  void OpenBlockingOutputIssue(){
-   if(activeScenarioId!=null)SelectScenario(null);
-   FocusProblems();
-   problemView.SelectFirstBlocking();
+  bool CanStartEditorOutput(){
+   CommitInspectorIfFocused();
+   CommitProjectNumber();
+   UpdatePreview();
+   if(labelIssues.Exists(i=>i.Blocking)){
+    if(activeScenarioId!=null)SelectScenario(null);
+    FocusProblems();
+    problemView.SelectFirstBlocking();
+    return false;
+   }
+   if(!emptyDraft)return true;
+   status.Text=Loc.T("Dokument neobsahuje nič na tlač.");
+   return false;
   }
  }
 
