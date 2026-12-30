@@ -12,7 +12,6 @@ public partial class MainForm
     {
         using var dialog = FeatureForm("Neuložené zmeny", 720, 440);
         dialog.Name = "projectSaveDialog";
-        dialog.MinimumSize = new Size(480, 360);
         var root = ManagementLayout.Rows();
         dialog.Controls.Add(root);
         var instruction = ManagementLayout.Description("Označte etikety, ktoré chcete uložiť. Ostatné sa zatvoria bez uloženia.");
@@ -62,7 +61,31 @@ public partial class MainForm
             confirm.Glyph = any ? HeaderIcon.Save : HeaderIcon.Delete;
             dialog.AcceptButton = any ? confirm : null;
         };
+        // Allow both button captions and at least two rows even after the
+        // last checkbox is cleared. Measure in the dialog's actual DPI.
+        void FitDialog()
+        {
+            var work = Screen.FromControl(dialog).WorkingArea;
+            var frame = dialog.Size - dialog.ClientSize;
+            int Caption(string text) => TextRenderer.MeasureText(Loc.T(text), confirm.Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + confirm.CaptionPadding;
+            int actionWidth = Math.Max(Caption("Uložiť vybrané"), Caption("Zahodiť všetky zmeny"))
+                + cancel.CaptionWidth + confirm.Margin.Horizontal + cancel.Margin.Horizontal;
+            int width = Math.Min(work.Width, Math.Max(dialog.LogicalToDeviceUnits(480),
+                Math.Max(actionWidth, list.Font.Height * 15) + root.Padding.Horizontal + frame.Width));
+            int contentWidth = Math.Max(1, width - root.Padding.Horizontal - frame.Width);
+            int help = TextRenderer.MeasureText(instruction.Text, instruction.Font, new Size(contentWidth, 0),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+            int buttons = Math.Max(confirm.PreferredSize.Height, cancel.PreferredSize.Height) + confirm.Margin.Vertical;
+            int table = Math.Max(list.ColumnHeadersHeight, list.Font.Height + 8) + 2 * (list.Font.Height + 8);
+            int height = frame.Height + root.Padding.Vertical + instruction.Margin.Vertical + actions.Margin.Vertical
+                + list.Margin.Vertical + help + table + buttons * (contentWidth < actionWidth ? 2 : 1);
+            dialog.MinimumSize = new Size(width, Math.Min(work.Height, Math.Max(dialog.LogicalToDeviceUnits(360), height)));
+        }
         ApplyColors(dialog);
+        dialog.Load += (_, _) => FitDialog();
+        dialog.DpiChanged += (_, _) => FitDialog();
+        dialog.FontChanged += (_, _) => FitDialog();
         dialog.Shown += (_, _) => list.Focus();
         bool accepted = dialog.ShowDialog(this) == DialogResult.OK;
         selected = accepted ? changes.Where((_, i) => Save(i)).ToArray() : [];

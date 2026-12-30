@@ -510,7 +510,7 @@ class WorkspaceUiTests {
   WithDialogs(main,main.Close,_=>DialogResult.No);
  }
  [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
- static extern IntPtr TabMouse(IntPtr window,int message,IntPtr keys,IntPtr position);
+ static extern IntPtr TabMessage(IntPtr window,int message,IntPtr keys,IntPtr position);
  static void ManageProjectTabs(){
   using var main=CreateEditor(Path.Combine(dir,"tab-tools.xml"));
   main.Size=new Size(1024,640);
@@ -531,7 +531,7 @@ class WorkspaceUiTests {
    Application.DoEvents();
   }
   void Mouse(Button tab,int msg,int key,int x=8){
-   TabMouse(tab.Handle,msg,(IntPtr)key,(IntPtr)((tab.Height/2<<16)|x));
+   TabMessage(tab.Handle,msg,(IntPtr)key,(IntPtr)((tab.Height/2<<16)|x));
   }
   var files=Enumerable.Range(1,20).Select(n=>WriteProject("Fruit "+n,"Label "+n,50,30,4)).ToArray();
   foreach(string file in files)OpenProject(main,file);
@@ -623,9 +623,19 @@ class WorkspaceUiTests {
    Check(dialog.ClientRectangle.Contains(dialog.RectangleToClient(confirm.RectangleToScreen(confirm.ClientRectangle))),
     "save selection fits at 200%");
    Capture(dialog,"close-200");
-   list.Rows[0].Cells[0].Value=false;
-   list.Rows[1].Cells[0].Value=false;
+   foreach(DataGridViewRow row in list.Rows){
+    list.CurrentCell=row.Cells[0];
+    TabMessage(list.Handle,0x100,(IntPtr)(int)Keys.Space,(IntPtr)1);
+    TabMessage(list.Handle,0x101,(IntPtr)(int)Keys.Space,(IntPtr)1);
+    Check(row.Cells[0].Value is false&&row.Cells[0].EditedFormattedValue is false,"Space clears the visible and saved checkbox state");
+   }
    Check(dialog.AcceptButton==null&&confirm.Text==Loc.T("Zahodiť všetky zmeny"),"no accidental discard via Enter");
+   dialog.Size=dialog.MinimumSize;
+   dialog.PerformLayout();
+   Capture(dialog,"close-minimum-200");
+   Check(list.Height>=list.ColumnHeadersHeight+list.Rows[0].Height*2&&
+    dialog.ClientRectangle.Contains(dialog.RectangleToClient(confirm.RectangleToScreen(confirm.ClientRectangle))),
+    "unchecked projects and longer discard action fit at minimum size and 200% font");
    cancelPrompts++;
    return DialogResult.Cancel;
   });
