@@ -202,9 +202,16 @@ public partial class MainForm {
  void StudioPreferences(){using(var dialog=new Form{Text=Loc.T("Nastavenia"),Size=new Size(440,330),MinimumSize=new Size(360,260),StartPosition=FormStartPosition.CenterParent,Font=Font,ShowInTaskbar=false,AutoScaleMode=AutoScaleMode.Dpi}){
   var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true};dialog.Controls.Add(viewport);var stack=Stack();viewport.Controls.Add(stack);var oldParent=language.Parent;int oldIndex=oldParent.Controls.GetChildIndex(language);
   var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,AutoSize=true,Padding=new Padding(12,4,12,8),FlowDirection=FlowDirection.RightToLeft};dialog.Controls.Add(actions);var close=Btn(Loc.T("Zavrieť"),()=>dialog.Close());actions.Controls.Add(close);dialog.CancelButton=close;
-  try{StackField(stack,Loc.T("Jazyk"),language);StackAdd(stack,Btn(Loc.T("Zmeniť tému"),delegate{ToggleTheme();ApplyColors(dialog);}));StackAdd(stack,Btn(Loc.T("Uložiť nastavenia spustenia"),SaveStartup));ApplyColors(dialog);dialog.ShowDialog(this);}
+  try{
+   StackField(stack,Loc.T("Jazyk"),language);
+   StackAdd(stack,Btn(Loc.T("Zmeniť tému"),delegate{ToggleTheme();ApplyColors(dialog);}));
+   StackAdd(stack,Btn(Loc.T("Uložiť nastavenia spustenia"),delegate{
+    if(TrySaveStartup()&&welcome!=null)dialog.DialogResult=DialogResult.OK;
+   }));
+   ApplyColors(dialog);dialog.ShowDialog(this);
+  }
   finally{oldParent.Controls.Add(language);oldParent.Controls.SetChildIndex(language,Math.Min(oldIndex,oldParent.Controls.Count-1));}
- }SyncStudio();}
+ }if(welcome==null)SyncStudio();}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
   if(welcome!=null)return welcome.Command(key)||base.ProcessCmdKey(ref msg,key);
   if(HeaderKey(key))return true;

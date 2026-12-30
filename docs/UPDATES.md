@@ -1,5 +1,14 @@
 # Riadené aktualizácie — Pre-release
 
+Na úvodnej obrazovke kliknite na **Skontrolovať aktualizácie**. Otvorí sa
+Správa aplikácie a hneď skontroluje dostupnosť novej zostavy. Stiahnutie
+aj spustenie vyžadujú samostatné potvrdenie. Po zatvorení okna sa vrátite
+na úvodnú obrazovku aj vtedy, keď ste offline.
+
+Tlačidlo **Nastavenia** na rovnakej obrazovke umožňuje zmeniť jazyk a tému.
+Voľba **Uložiť nastavenia spustenia** tu zachová doterajšie predvolené
+rozmery a jednotky etikety.
+
 Nástroje → Kontrola a údržba → Správa aplikácie… → Aktualizácie ponúka
 kontrolu a prípravu nového balíka. Nainštalovaná zostava je uvedená nad stavom
 aktualizácie a hlavné tlačidlo sa mení podľa dostupného kroku. Pri štarte,

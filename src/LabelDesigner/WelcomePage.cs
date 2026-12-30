@@ -8,39 +8,36 @@ namespace EanEtikety;
 
 internal sealed class WelcomePage : Panel
 {
-    readonly Button create, open, templates, resume;
+    readonly Button create, open, resume, settings;
+    readonly List<Button> actions = [];
     readonly Label startTitle, recentTitle, empty;
     readonly RecentProjectsList recent;
     Rectangle banner;
 
     internal WelcomePage(bool dark, List<string> files, Action newLabel, Action openFile,
-        Action library, Action<string> openRecent, Action returnToEditor)
+        Action library, Action<string> openRecent, Action returnToEditor, Action preferences, Action checkUpdates)
     {
         Name = "welcomePage";
         Dock = DockStyle.Fill;
         DoubleBuffered = true;
-        BackColor = StudioTheme.Bg(dark);
-        ForeColor = StudioTheme.Text(dark);
         startTitle = Title("Začať");
         recentTitle = Title("Nedávne projekty");
-        create = ActionButton("welcomeNew", "Nová etiketa", HeaderIcon.NewProject, "Ctrl+N", newLabel, 0);
-        open = ActionButton("welcomeOpen", "Otvoriť", HeaderIcon.Open, "Ctrl+O", openFile, 1);
-        templates = ActionButton("welcomeTemplates", "Šablóny", HeaderIcon.Library, "", library, 2);
+        create = ActionButton("welcomeNew", "Nová etiketa", HeaderIcon.NewProject, "Ctrl+N", newLabel);
+        open = ActionButton("welcomeOpen", "Otvoriť", HeaderIcon.Open, "Ctrl+O", openFile);
+        var templates = ActionButton("welcomeTemplates", "Šablóny", HeaderIcon.Library, "", library);
         templates.Enabled = files != null;
         if (returnToEditor != null)
-        {
-            resume = ActionButton("welcomeReturn", "Späť do editora", HeaderIcon.Previous, "Esc", returnToEditor, 3);
-            Controls.Add(resume);
-        }
+            resume = ActionButton("welcomeReturn", "Späť do editora", HeaderIcon.Previous, "Esc", returnToEditor);
+        settings = ActionButton("welcomeSettings", "Nastavenia", HeaderIcon.Settings, "", preferences);
+        ActionButton("welcomeUpdates", "Skontrolovať aktualizácie", HeaderIcon.Update, "", checkUpdates);
         recent = new RecentProjectsList(files ?? [], welcome: true)
         {
-            Dock = DockStyle.None, BackColor = BackColor, ForeColor = ForeColor,
-            TabIndex = 4, Visible = files?.Count > 0
+            Dock = DockStyle.None, TabIndex = actions.Count, Visible = files?.Count > 0
         };
         empty = new Label
         {
             Name = "welcomeEmpty", Text = Loc.T("Žiadne nedávne projekty."), TextAlign = ContentAlignment.MiddleCenter,
-            BackColor = StudioTheme.Panel(dark), Visible = recent.Items.Count == 0
+            Visible = recent.Items.Count == 0
         };
         recent.Enter += (_, _) => { if (recent.SelectedIndex < 0 && recent.Items.Count > 0) recent.SelectedIndex = 0; };
         recent.MouseClick += (_, e) =>
@@ -54,19 +51,29 @@ internal sealed class WelcomePage : Panel
             e.SuppressKeyPress = true;
             openRecent(path);
         };
-        Controls.AddRange([startTitle, recentTitle, create, open, templates, recent, empty]);
+        ApplyPalette(dark);
+        Controls.AddRange([startTitle, recentTitle, .. actions, recent, empty]);
 
         Label Title(string key) => new() { Text = Loc.T(key), TextAlign = ContentAlignment.MiddleLeft };
-        Button ActionButton(string name, string key, HeaderIcon glyph, string shortcut, Action action, int index)
+        Button ActionButton(string name, string key, HeaderIcon glyph, string shortcut, Action action)
         {
-            var button = new StartButton(glyph, shortcut, dark, index == 0)
+            var button = new StartButton(glyph, shortcut, actions.Count == 0)
             {
                 Name = name, Text = Loc.T(key), AccessibleName = Loc.T(key), AccessibleDescription = shortcut,
-                TabIndex = index, Cursor = Cursors.Hand, FlatStyle = FlatStyle.Flat
+                TabIndex = actions.Count, Cursor = Cursors.Hand, FlatStyle = FlatStyle.Flat
             };
             button.Click += (_, _) => action();
+            actions.Add(button);
             return button;
         }
+    }
+
+    internal void ApplyPalette(bool dark)
+    {
+        BackColor = recent.BackColor = StudioTheme.Bg(dark);
+        ForeColor = recent.ForeColor = StudioTheme.Text(dark);
+        empty.BackColor = StudioTheme.Panel(dark);
+        Invalidate(true);
     }
 
     internal void RefreshRecent(List<string> paths)
@@ -100,13 +107,18 @@ internal sealed class WelcomePage : Panel
         int width = Math.Min(Px(1060), ClientSize.Width - Px(64));
         int left = (ClientSize.Width - width) / 2, top = (ClientSize.Height - height) / 2;
         int gap = Math.Min(width / 20, Px(48)), column = (width - gap) * 38 / 100;
+        var bold = UiFonts.Get(Math.Max(12f, Font.Size), FontStyle.Bold);
+        foreach (var button in actions)
+            column = Math.Max(column, TextRenderer.MeasureText(button.Text, bold).Width + Px(60) + Math.Max(Px(22), Font.Height));
+        column = Math.Min(column, (width - gap) * 56 / 100);
         int right = left + column + gap, remaining = width - column - gap;
         var title = UiFonts.Get(Math.Max(14, Font.Size * 1.16f), FontStyle.Bold);
         startTitle.Font = recentTitle.Font = title;
         int heading = title.Height + Px(12);
         int row = Math.Max(Px(60), Font.Height + Px(20)), spacing = Px(10);
-        int count = resume == null ? 3 : 4;
-        int room = height - heading - count * row - (count - 1) * spacing - Px(20);
+        int count = actions.Count;
+        // One extra gap separates program actions from project actions.
+        int room = height - heading - count * (row + spacing) - Px(20);
         int art = Math.Min(Math.Max(0, room), Math.Min(width / 4, height / 3));
         if (art < Px(86)) art = 0;
         var newBanner = new Rectangle(left, top, width, art);
@@ -115,11 +127,14 @@ internal sealed class WelcomePage : Panel
         startTitle.SetBounds(left, y, column, heading);
         recentTitle.SetBounds(right, y, remaining, heading);
         y += heading;
-        row = Math.Min(row, (top + height - y - (count - 1) * spacing) / count);
-        create.SetBounds(left, y, column, row);
-        open.SetBounds(left, y + row + spacing, column, row);
-        templates.SetBounds(left, y + 2 * (row + spacing), column, row);
-        resume?.SetBounds(left, y + 3 * (row + spacing), column, row);
+        row = Math.Min(row, (top + height - y) / count - spacing);
+        int buttonTop = y;
+        foreach (var button in actions)
+        {
+            if (button == settings) buttonTop += spacing;
+            button.SetBounds(left, buttonTop, column, row);
+            buttonTop += row + spacing;
+        }
         recent.Font = UiFonts.Get(Math.Max(11, Font.Size));
         int item = Math.Min(255, Math.Max(Px(70), recent.Font.Height * 2 + Px(20)));
         if (recent.ItemHeight != item) recent.ItemHeight = item;
@@ -147,12 +162,13 @@ internal sealed class WelcomePage : Panel
         g.Restore(state);
     }
 
-    sealed class StartButton(HeaderIcon icon, string shortcut, bool dark, bool primary) : StudioButton
+    sealed class StartButton(HeaderIcon icon, string shortcut, bool primary) : StudioButton
     {
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Width < 4 || Height < 4) return;
             var g = e.Graphics;
+            bool dark = Parent.BackColor.GetBrightness() < .5f;
             bool hot = Enabled && ClientRectangle.Contains(PointToClient(Cursor.Position));
             bool contrast = StudioTheme.HighContrast;
             Color surface = contrast ? hot ? SystemColors.Highlight : SystemColors.Control :

@@ -293,6 +293,9 @@ in the exported PDF and ZPL.
 `Revision304Tests` captures the splash and the welcome page in both themes,
 including an empty list and 200% text. It checks cancel, new label, template
 library access, recent projects, missing paths, recovery, keyboard navigation,
+live language and theme changes in Settings, the update caption in all four
+languages and saving preferences after closing the last label without
+changing the default size or units. It also checks
 button focus and the borderless toolbar. It checks the last tab's save,
 discard and cancel paths, return to the welcome page, and the difference
 between a blank draft and content hidden by rules. The hover test records
@@ -437,7 +440,10 @@ dialog tests keyboard access to all three pages, a pinned Close action, and
 the system palette in the high-contrast rendering branch. Physical monitor
 transitions, screen readers and Windows contrast themes require manual verification.
 See [ACCESSIBILITY](ACCESSIBILITY.md).
-`UpdateTests` covers bounded package validation, fake GitHub transport, offline
+`UpdateTests` clicks Check for updates on the welcome page with a simulated
+release and an offline connection. Opening the page makes no requests. One
+click fetches only the release metadata and index, and closing the result
+leaves the welcome page usable. The suite also covers bounded package validation, fake GitHub transport, offline
 operation, cancellation, exact inventories, settings backup, activation/rollback,
 failed-launch recovery and explicit consent, including unsaved-document cancellation
 in the real editor. The dialog tests a trusted local ZIP, an offline recheck

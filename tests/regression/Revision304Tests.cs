@@ -285,6 +285,23 @@ class Revision304Tests {
    Check(splash.IsDisposed&&page.Visible&&!studio.Visible&&create.Focused,"home before studio");
    Check(page.Controls["welcomeEmpty"].Visible&&page.Controls["welcomeOpen"].Visible,"empty and open");
    var tabs=F<System.Collections.IList>(owner,"openProjects");
+   Check(page.Controls["welcomeSettings"] is Button&&page.Controls["welcomeUpdates"] is Button,"home settings and updates");
+   var settings=(Button)page.Controls["welcomeSettings"];
+   Respond(owner,settings.PerformClick,d=>{
+    var language=F<ComboBox>(owner,"language");
+    Check(d.Text==Loc.T("Nastavenia")&&language.FindForm()==d,"home opens program settings");
+    language.SelectedIndex=1;
+    Check(settings.Text=="Settings"&&settings.AccessibleName==settings.Text&&
+     page.Controls["welcomeUpdates"].Text=="Check for updates"&&d.Text=="Settings","live language on home and settings");
+    var stack=language.Parent;
+    stack.Controls.OfType<Button>().Single(b=>b.Text==Loc.T("Zmeniť tému")).PerformClick();
+    Check(page.BackColor==StudioTheme.Bg(false)&&page.Controls["recentProjects"].BackColor==page.BackColor,"live home theme");
+    stack.Controls.OfType<Button>().Single(b=>b.Text==Loc.T("Uložiť nastavenia spustenia")).PerformClick();
+    var profile=StartupStore.Load(path);
+    Check(profile.Language=="en"&&!profile.DarkMode,"home saves preferences");
+   });
+   Check(page.Visible&&!studio.Visible&&tabs.Count==0&&!F<bool>(owner,"dirty"),"home preferences leave workspace empty");
+   Respond(owner,settings.PerformClick,d=>F<ComboBox>(owner,"language").SelectedIndex=0);
    Respond(owner,((Button)page.Controls["welcomeTemplates"]).PerformClick,d=>{
     Check(d.Controls.Find("templateLibraryTabs",true).Length==1,"template library from home");
    });
@@ -319,6 +336,13 @@ class Revision304Tests {
    var start=F<Control>(owner,"welcome");
    Check(tabs.Count==0&&start!=null&&start.Visible&&!studio.Visible&&start.Controls["welcomeNew"].Focused,"X on last tab returns home");
    Check(close.IsDisposed&&!owner.Text.Contains("Nová etiketa"),"no phantom tab or title");
+   StartupStore.Save(path,new StartupProfile{Width=83,Height=41,Unit="cm"});
+   Respond(owner,((Button)start.Controls["welcomeSettings"]).PerformClick,d=>{
+    var language=F<ComboBox>(owner,"language");
+    language.Parent.Controls.OfType<Button>().Single(b=>b.Text==Loc.T("Uložiť nastavenia spustenia")).PerformClick();
+   });
+   var saved=StartupStore.Load(path);
+   Check(saved.Width==83&&saved.Height==41&&saved.Unit=="cm"&&tabs.Count==0,"home ignores last closed label size and units");
    FormatDialog(owner,d=>{},()=>Key(owner,Keys.Control|Keys.N));
    Check(start.Visible&&tabs.Count==0,"cancel does not reopen a closed tab");
    FormatDialog(owner,d=>FormatControl<Button>(d,"Create").PerformClick(),()=>Key(owner,Keys.Control|Keys.N));
@@ -349,13 +373,22 @@ class Revision304Tests {
    owner.Size=owner.MinimumSize;
    owner.Font=UiFonts.Get(20);
    Application.DoEvents();
+   var updates=page.Controls["welcomeUpdates"];
+   var lang=F<ComboBox>(owner,"language");
+   foreach(string code in Loc.Codes){
+    lang.SelectedIndex=Array.IndexOf(Loc.Codes,code);
+    int caption=TextRenderer.MeasureText(updates.Text,UiFonts.Get(20,FontStyle.Bold)).Width;
+    Check(updates.Text==Loc.T("Skontrolovať aktualizácie")&&updates.AccessibleName==updates.Text&&
+     caption+updates.LogicalToDeviceUnits(60)+updates.Height/2<=updates.Width,"full update caption at 200% "+code);
+   }
+   lang.SelectedIndex=0;
    Capture(page,"welcome-200");
-   foreach(string action in new[]{"welcomeNew","welcomeOpen","welcomeTemplates","recentProjects"}){
+   foreach(string action in new[]{"welcomeNew","welcomeOpen","welcomeTemplates","welcomeSettings","welcomeUpdates","recentProjects"}){
     Control c=page.Controls[action];
     Check(c.Visible&&c.CanSelect&&page.ClientRectangle.Contains(c.Bounds)&&c.Height>c.Font.Height,"accessible "+action);
    }
    Check(!recent.HorizontalScrollbar&&recent.Height>=recent.ItemHeight&&recent.Height%recent.ItemHeight==0,"whole recent rows");
-   foreach(string action in new[]{"welcomeOpen","welcomeTemplates","recentProjects"}){
+   foreach(string action in new[]{"welcomeOpen","welcomeTemplates","welcomeSettings","welcomeUpdates","recentProjects"}){
     Check((bool)Call(owner,"ProcessDialogKey",Keys.Tab)&&page.Controls[action].Focused,"Tab to "+action);
    }
    Check(recent.SelectedIndex==0,"keyboard default recent");

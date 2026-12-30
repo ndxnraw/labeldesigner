@@ -140,8 +140,49 @@ class UpdateTests {
   Check(Target(current)==Exe(current),"A tampered package is never used as a shortcut target");
  }
  static readonly System.Reflection.BindingFlags Hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+ static void WelcomeUpdates(UpdateActivation service,string original,UpdatePackage package,string zip){
+  using var main=new MainForm(Path.Combine(root,"home.xml"));
+  main.StartPosition=FormStartPosition.Manual;
+  main.Location=new Point(-20000,-20000);
+  Set(main,"updateRunningDirectory",original);
+  Set(main,"updateActivationFactory",(Func<UpdateActivation>)(()=>service));
+  int clients=0;
+  var server=OfferRelease(package,zip);
+  Set(main,"updateNetworkFactory",(Func<UpdateNetwork>)(()=>{clients++;return new UpdateNetwork(server);}));
+  Call(main,"ShowWelcome");
+  main.Show();
+  Application.DoEvents();
+  var home=main.Controls["welcomePage"];
+  var check=(Button)home.Controls["welcomeUpdates"];
+  Check(clients==0&&check.CanSelect,"no check at startup");
+  void RunCheck(string expected){
+   string result=null;
+   var deadline=DateTime.UtcNow.AddSeconds(15);
+   using var timer=new System.Windows.Forms.Timer{Interval=50};
+   timer.Tick+=delegate{
+    var window=Application.OpenForms.OfType<UpdatesDialog>().FirstOrDefault();
+    if(window==null||!window.Enabled)return;
+    var info=(Label)typeof(UpdatesDialog).GetField("information",Hidden).GetValue(window);
+    if(!info.Text.Contains(expected)&&DateTime.UtcNow<deadline)return;
+    timer.Stop();
+    result=info.Text;
+    window.DialogResult=DialogResult.Cancel;
+   };
+   timer.Start();
+   check.PerformClick();
+   Check(result!=null&&result.Contains(expected),"one home click reports "+expected+" / "+result);
+   Check(home.Visible&&!main.IsDisposed&&service.State().Current==null,"close updates back to home without activation");
+  }
+  RunCheck(Loc.T("Dostupná nová zostava"));
+  Check(clients==1&&server.Requests==2,"only release metadata and index requested, no ZIP download");
+  Set(main,"updateNetworkFactory",(Func<UpdateNetwork>)(()=>{clients++;throw new HttpRequestException("offline-home");}));
+  RunCheck("offline-home");
+  Check(clients==2&&home.Controls["welcomeNew"].CanSelect,"offline home remains usable without retries");
+  main.Close();
+ }
  static void Set(object o,string name,object value){o.GetType().GetField(name,Hidden).SetValue(o,value);}static object Call(object o,string name,params object[] args){return o.GetType().GetMethod(name,Hidden).Invoke(o,args);}
  static void Ui(){UpdatePackage a,b;string az=Fixture("ui-old",UpdateFiles.CurrentFamily,out a),bz=Fixture("ui-next",UpdateFiles.CurrentFamily,out b);string original=UpdatePreparation.Prepare(az,UpdateFiles.Hash(az),a.Family,Path.Combine(root,"ui-original"));string prefs=Path.Combine(root,"ui-prefs.xml");var service=new UpdateActivation(Path.Combine(root,"ui-store"),a.Family,prefs);string next=UpdatePreparation.Prepare(bz,UpdateFiles.Hash(bz),b.Family,service.PackagesRoot);int requests=0;
+  WelcomeUpdates(service,original,b,bz);
   using(var dialog=new UpdatesDialog(service,original,null)){
    Set(dialog,"networkFactory",(Func<UpdateNetwork>)(()=>{requests++;throw new HttpRequestException("offline");}));
    var primary=(Button)dialog.GetType().GetField("primary",Hidden).GetValue(dialog);

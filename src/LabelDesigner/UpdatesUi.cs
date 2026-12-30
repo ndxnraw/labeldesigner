@@ -114,6 +114,12 @@ namespace EanEtikety {
 
   internal void SelectManagementPage(int index){if(managementTabs!=null)managementTabs.SelectedIndex=index;}
 
+  internal void CheckOnOpen(Func<UpdateNetwork> createClient) {
+   networkFactory=createClient;
+   // A staged package can change the primary action to restart. Only check the index here.
+   Shown+=delegate{CheckOnline();};
+  }
+
   protected override void OnSystemColorsChanged(EventArgs e) {
    base.OnSystemColorsChanged(e);
    if(primary!=null)RefreshPalette();
@@ -248,6 +254,7 @@ namespace EanEtikety {
 
  public partial class MainForm {
   Func<UpdateActivation> updateActivationFactory=UpdateActivation.Default;
+  Func<UpdateNetwork> updateNetworkFactory=()=>new UpdateNetwork();
   Func<string,bool> updateLauncher=UpdateActivation.Launch;
   string updateRunningDirectory=AppDomain.CurrentDomain.BaseDirectory;
 
@@ -259,10 +266,11 @@ namespace EanEtikety {
 
   void ShowApplicationManagement()=>ShowManagementPage(0);
 
-  void ShowManagementPage(int index) {
+  void ShowManagementPage(int index,bool checkForUpdates=false) {
    var service=updateActivationFactory();
    using(var dialog=CreateApplicationManagement(service)){
     dialog.SelectManagementPage(index);
+    if(checkForUpdates)dialog.CheckOnOpen(updateNetworkFactory);
     if(dialog.ShowDialog(this)==DialogResult.OK)CompleteUpdateSwitch(service,dialog.RequestedDirectory,dialog.RollbackRequested);
    }
   }

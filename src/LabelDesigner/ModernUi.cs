@@ -12,9 +12,11 @@ public partial class MainForm {
  void UpdateUnitLabels(Control c){foreach(Control child in c.Controls){if(child is Label&&child.Text.Contains("(mm)")||child is Label&&child.Text.Contains("(cm)"))child.Text=child.Text.Replace("(mm)","("+(unitFactor==10?"cm":"mm")+")").Replace("(cm)","("+(unitFactor==10?"cm":"mm")+")");UpdateUnitLabels(child);}}
  void ChangeUnit(){if(loading)return;string target=Convert.ToString(units.SelectedItem);try{var s=Read();s.Unit=target;bool wasDirty=dirty;Apply(s);dirty=wasDirty;Changed(this,EventArgs.Empty);}catch(Exception ex){loading=true;units.SelectedItem=unitFactor==10?"cm":"mm";loading=false;Error(ex);}}
  void EnsureFont(string name){var col=(DataGridViewComboBoxColumn)grid.Columns[8];if(!col.Items.Contains(name))col.Items.Add(name);}
- void ToggleTheme(){dark=!dark;ApplyTheme();dirty=true;UpdateWindowTitle();}
+ void ToggleTheme(){dark=!dark;ApplyTheme();if(welcome==null)dirty=true;UpdateWindowTitle();}
  void ApplyTheme(){ApplyColors(this);StyleStudioMenus();LabelSelectionTools();if(IsHandleCreated)SetTitleTheme();themeButton.Text=dark?Loc.T("☀ Svetlý režim"):Loc.T("☾ Tmavý režim");preview.Dark=dark;preview.BackColor=dark?Color.FromArgb(14,21,32):Color.FromArgb(233,237,243);preview.Invalidate();RefreshHeaderSurface();RefreshInspectorFormatting();}
- void ApplyColors(Control c){if(c is Form)WindowTheme.Apply((Form)c,dark);bool contrast=StudioTheme.HighContrast;Color bg=StudioTheme.Bg(dark),panel=StudioTheme.Panel(dark),fg=StudioTheme.Text(dark),edge=StudioTheme.Edge(dark);c.BackColor=c is Form||c.Parent==this?bg:panel;c.ForeColor=fg;
+ void ApplyColors(Control c){
+  if(c is WelcomePage home){home.ApplyPalette(dark);return;}
+  if(c is Form)WindowTheme.Apply((Form)c,dark);bool contrast=StudioTheme.HighContrast;Color bg=StudioTheme.Bg(dark),panel=StudioTheme.Panel(dark),fg=StudioTheme.Text(dark),edge=StudioTheme.Edge(dark);c.BackColor=c is Form||c.Parent==this?bg:panel;c.ForeColor=fg;
   if(contrast&&c is TextBoxBase){c.BackColor=SystemColors.Window;c.ForeColor=SystemColors.WindowText;}
   var button=c as Button;if(button!=null){bool export=button==pdf||button==docx||button==zpl||button==svg||button==printPrimary;button.BackColor=contrast?SystemColors.Control:export?StudioTheme.Accent:dark?Color.FromArgb(33,51,69):Color.FromArgb(227,237,249);button.ForeColor=!contrast&&export?Color.White:fg;button.FlatAppearance.BorderColor=!contrast&&export?Color.FromArgb(48,158,255):edge;button.FlatAppearance.MouseOverBackColor=contrast?SystemColors.Highlight:Color.FromArgb(51,118,185);button.Cursor=Cursors.Hand;}
   if(c is Button menuButton&&menuButton.Parent==headerCommands&&headerCommands!=null&&

@@ -51,7 +51,8 @@ public partial class MainForm
             SaveStudioLayout();
         }
         welcome = new WelcomePage(dark, workspace?.Options.Recent, ShowNewLabelFormat, Open,
-            ShowLibrary, OpenWelcomeRecent, activeProject == null ? null : FinishWelcome);
+            ShowLibrary, OpenWelcomeRecent, activeProject == null ? null : FinishWelcome,
+            StudioPreferences, () => ShowManagementPage(0, checkForUpdates: true));
         studio.Visible = false;
         Controls.Add(welcome);
         welcome.BringToFront();
