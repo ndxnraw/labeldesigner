@@ -138,23 +138,40 @@ public partial class PrintPanel {
   BuildRepairAction(actions);
   foreach(ModernButton button in actions.Controls)button.MinimumSize=new Size(button.MinimumSize.Width,42);
 
+  bool fitting=false;
   void FitFooter() {
-   int width=Math.Max(88,TextRenderer.MeasureText("32767",copies.Font).Width+36);
-   copiesRow.ColumnStyles[2].Width=width;
-   copiesRow.MinimumSize=new Size(0,copies.PreferredHeight+4);
-   int remaining=footer.ClientSize.Width-footer.Padding.Horizontal-width-minus.CaptionWidth-plus.CaptionWidth-48;
-   int submit=fixIssue.Visible?fixIssue.CaptionWidth:Math.Max(print.MinimumSize.Width,print.CaptionWidth);
-   bool compact=remaining<submit+printBack.CaptionWidth+printProof.CaptionWidth+label.PreferredWidth;
-   printBack.IconOnly=compact;
-   printProof.IconOnly=compact&&remaining<submit+printBack.IconPreferredSize.Width+printProof.CaptionWidth+label.PreferredWidth;
-   label.Visible=remaining>=submit+label.PreferredWidth+printBack.PreferredSize.Width+printProof.PreferredSize.Width;
+   if(fitting)return;
+   fitting=true;
+   try {
+    int width=Math.Max(88,TextRenderer.MeasureText("32767",copies.Font).Width+36);
+    copiesRow.ColumnStyles[2].Width=width;
+    copiesRow.MinimumSize=new Size(0,copies.PreferredHeight+4);
+    // PreferredWidth can still reflect the previous font while WinForms
+    // propagates FontChanged. Reserve the full single-line label and margins.
+    int labelWidth=TextRenderer.MeasureText(label.Text,Font).Width+label.Margin.Horizontal;
+    int controls=width+minus.PreferredSize.Width+plus.PreferredSize.Width;
+    var primary=fixIssue.Visible?fixIssue:print;
+    int available=footer.ClientSize.Width-footer.Padding.Horizontal-controls-
+     primary.PreferredSize.Width-primary.Margin.Horizontal-
+     printBack.Margin.Horizontal-printProof.Margin.Horizontal-12;
+    int proofWidth=Math.Max(printProof.MinimumSize.Width,printProof.CaptionWidth);
+    int backWidth=Math.Max(printBack.MinimumSize.Width,printBack.CaptionWidth);
+    printBack.IconOnly=available<labelWidth+backWidth+proofWidth;
+    int afterBack=available-(printBack.IconOnly?printBack.IconPreferredSize.Width:backWidth);
+    printProof.IconOnly=afterBack<labelWidth+proofWidth;
+    label.Visible=afterBack>=labelWidth+(printProof.IconOnly?printProof.IconPreferredSize.Width:proofWidth);
+   } finally {fitting=false;}
+  }
+  void NameActions(){
    foreach(var action in new[]{printBack,printProof}){
     action.AccessibleName=action.Text;
     printerTip.SetToolTip(action,action.Text);
    }
   }
+  NameActions();
+  printBack.TextChanged+=delegate{NameActions();FitFooter();};
+  footer.Layout+=delegate{FitFooter();};
   footer.SizeChanged+=delegate{FitFooter();};
-  printBack.TextChanged+=delegate{FitFooter();};
   print.TextChanged+=delegate{FitFooter();};
   fixIssue.VisibleChanged+=delegate{FitFooter();};
   FontChanged+=delegate{FitFooter();};
