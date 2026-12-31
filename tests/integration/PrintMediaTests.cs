@@ -55,20 +55,24 @@ class PrintMediaTests {
   store.Save(legacy);Check(store.ForPrinter("Printer A").Count==3,"saving migrated legacy media does not duplicate it");store.Delete("Printer A","100 x 150");Check(new PrinterProfileStore(path).Profiles.Count==3,"delete persists and preserves other media");
  }
  static void Ui(){using(var form=new Form{Size=new Size(1050,760),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)})using(var panel=new PrintPanel(Label())){
-  string path=Path.Combine(dir,"ui-profiles.xml");panel.LoadProfiles(path);form.Controls.Add(panel);Wait(panel,()=>form.Show());Wait(panel,()=>panel.SelectPrinter("Microsoft Print to PDF"));
+  string path=Path.Combine(dir,"printers.xml");
+  var legacy=new PrinterProfileStore(path);
+  const string printer="Microsoft Print to PDF";
+  legacy.Save(new PrinterProfile{Printer=printer,Name="Old stock",Width=600,Height=400,ZebraZpl=true,Darkness=25});
+  string old=File.ReadAllText(path);
+  var prefs=Path.Combine(dir,"print-settings.xml");
+  Call(panel,"LoadPrinterPreferences",prefs);form.Controls.Add(panel);Wait(panel,()=>form.Show());Wait(panel,()=>panel.SelectPrinter("Microsoft Print to PDF"));
+  Check(Field<PageSettings>(panel,"selectedPage").PaperSize.Width==236,"document dimensions selected without a profile");
+  Check(!Field<RadioButton>(panel,"zebraZpl").Checked,"no automatic legacy ZPL");
   Wait(panel,()=>Check(panel.ConfigurePrinter(dialog=>{dialog.PrinterSettings.DefaultPageSettings.PaperSize=new PaperSize("Tiny",80,80);return DialogResult.OK;}),"configure tiny driver media"));
   Check(Field<string[]>(panel,"warnings").Length>=1,"mismatch warns without blocking print button");Check(Field<PrintCanvas>(panel,"preview").Paper.Width>=60,"preview includes full document");Check(Field<Label>(panel,"paperInfo").Text.Contains("100 %"),"physical scale displayed");
   Wait(panel,()=>Field<CheckBox>(panel,"ignoreDriverMargins").Checked=true);Wait(panel,()=>Call(panel,"UseDocumentPaper"));
   Check(Math.Abs(Field<PageSettings>(panel,"selectedPage").Bounds.Width*.254-60)<.3,"custom document media selected");
-  Field<TextBox>(panel,"profileName").Text=" Label 60 x 45 ";Call(panel,"SaveMediaProfile");Check(Field<TextBox>(panel,"profileName").Text=="Label 60 x 45","profile names are trimmed");
   Wait(panel,()=>Field<CheckBox>(panel,"landscape").Checked=true);Wait(panel,()=>Field<NumericUpDown>(panel,"offsetX").Value=-1.5m);Wait(panel,()=>Field<CheckBox>(panel,"ignoreDriverMargins").Checked=false);
-  Field<TextBox>(panel,"profileName").Text="Rotated label";Call(panel,"SaveMediaProfile");
-  var profiles=Field<ModernComboBox>(panel,"mediaProfiles");Check(profiles.Items.Count==2,"two media profiles available in UI");
-  Wait(panel,()=>profiles.SelectedIndex=0);Check(!Field<CheckBox>(panel,"landscape").Checked&&Field<CheckBox>(panel,"ignoreDriverMargins").Checked&&Field<NumericUpDown>(panel,"offsetX").Value==0,"first profile restores complete settings");
-  Wait(panel,()=>profiles.SelectedIndex=1);Check(Field<CheckBox>(panel,"landscape").Checked&&!Field<CheckBox>(panel,"ignoreDriverMargins").Checked&&Field<NumericUpDown>(panel,"offsetX").Value==-1.5m,"second profile restores complete settings");
-  var store=new PrinterProfileStore(path);Check(store.ForPrinter("Microsoft Print to PDF").Count==2,"UI profiles persist on disk");
+  Check(File.ReadAllText(path)==old,"old profiles remain untouched");
+  Check(File.Exists(prefs)&&File.ReadAllText(prefs).Contains(printer),"device preference saved separately");
   Wait(panel,()=>Call(panel,"UseDocumentPaper"));var oriented=Field<PageSettings>(panel,"selectedPage");Check(Math.Abs(oriented.Bounds.Width*.254-60)<.3&&Math.Abs(oriented.Bounds.Height*.254-45)<.3,"document dimensions respect landscape without swapping output");
-  using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,form.ClientRectangle);screenshot.Save(Path.Combine(dir,"media-profiles.png"));}form.Close();
+  using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,form.ClientRectangle);screenshot.Save(Path.Combine(dir,"print-device.png"));}form.Close();
  }}
- [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Geometry();Persistence();Ui();foreach(string language in Loc.Codes){Loc.Language=language;foreach(string key in new[]{"Papier podľa ovládača","Ignorovať tlačiteľnú oblasť ovládača"})Check(language=="sk"||Loc.T(key)!=key,"media controls translated: "+language);}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" print-media checks: warnings, clipping, native clip preservation, vector preview, scale, legacy migration, multiple media, UI switching, persistence and localization. No physical printing.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){dir=args[0];Directory.CreateDirectory(dir);try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Geometry();Persistence();Ui();foreach(string language in Loc.Codes){Loc.Language=language;foreach(string key in new[]{"Papier podľa ovládača","Ignorovať tlačiteľnú oblasť ovládača"})Check(language=="sk"||Loc.T(key)!=key,"media controls translated: "+language);}File.WriteAllText(Path.Combine(dir,"passed.txt"),"PASS "+checks+" print-media checks: warnings, clipping, native clip preservation, vector preview, scale, legacy migration, multiple media, device preferences, persistence and localization. No physical printing.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"failed.txt"),ex.ToString());Environment.ExitCode=1;}}
 }

@@ -179,6 +179,23 @@ class Revision310Tests {
    ((Button)window.Controls.Find("cancelStationSetup",true)[0]).PerformClick();
   });
   Check(File.ReadAllText(stationFile)==saved&&File.Exists(template),"cancel leaves pins and templates untouched");
+  string devices=Path.Combine(store.DirectoryPath,"print-settings.xml");
+  var device=new PrintDevicePreference{Printer="Zebra C",Width=500,Height=500,Zpl=true,Dpi=203,Darkness=9.5m};
+  ProjectXml.Save(devices,new List<PrintDevicePreference>{device});
+  Setup(window=>{
+   var picker=(ComboBox)window.Controls.Find("printStationSetupProfile",true)[0];
+   int index=picker.FindString("Zebra C");
+   Check(index>=0,"a device without saved profiles can be pinned");
+   picker.SelectedIndex=index;
+   ((Button)window.Controls.Find("pinStationTemplate",true)[0]).PerformClick();
+   ((Button)window.Controls.Find("saveStationSetup",true)[0]).PerformClick();
+  });
+  var pin=ProjectXml.Decode<List<PrintStationPin>>(File.ReadAllText(stationFile))[0];
+  Check(pin.Printer==device.Printer&&pin.MediaProfile==null,"station pin does not require a media profile");
+  var job=((LabelSettings,PrinterProfile))Call(editor,"LoadPrintStationJob",pin);
+  Check(job.Item2.ZebraZpl&&job.Item2.Darkness==9.5m&&job.Item2.ZplDpi==203,"station loads the chosen device settings");
+  ProjectXml.Save(devices,new List<PrintDevicePreference>());
+  Reject(()=>Call(editor,"LoadPrintStationJob",pin),"a missing pinned device never falls back to another queue");
  }
  static void ProjectSheetPlacement(){
   var format=LabelSettings.Default();

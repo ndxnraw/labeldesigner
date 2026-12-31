@@ -178,6 +178,24 @@ namespace EanEtikety {
   [DllImport("winspool.drv",SetLastError=true)]
   static extern bool ClosePrinter(IntPtr handle);
 
+  [DllImport("winspool.drv",EntryPoint="GetPrinterW",SetLastError=true)]
+  static extern bool GetPrinter(IntPtr handle,uint level,out uint flags,uint size,out uint needed);
+
+  // PRINTER_INFO_6 is a single DWORD. Only query it on the printer worker.
+  internal static string ReadStatus(string printer) {
+   if(!OpenPrinter(printer,out var handle,IntPtr.Zero))return null;
+   try {
+    if(!GetPrinter(handle,6,out uint status,sizeof(uint),out _))return null;
+    if((status&0x80)!=0)return "Tlačiareň offline";
+    if((status&0x10)!=0)return "Chýba papier";
+    if((status&0x08)!=0)return "Zaseknutý papier";
+    if((status&0x01)!=0)return "Pozastavené";
+    if((status&0x02)!=0)return "Chyba";
+    if((status&0x400)!=0)return "Prebieha tlač";
+    return status==0?"Bez hlásených chýb":null;
+   } finally { ClosePrinter(handle); }
+  }
+
   public List<PrintQueueJob> Read(string printer) {
    IntPtr handle;
    bool opened;

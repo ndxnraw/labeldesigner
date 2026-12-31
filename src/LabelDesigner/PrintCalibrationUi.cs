@@ -18,9 +18,9 @@ public sealed class PrintCalibrationDialog:Form {
   Number(fields,measuredX,"Krížik od ľavého okraja papiera (mm)",-100,2000,(decimal)target.AnchorX);
   Number(fields,measuredY,"Krížik od horného okraja papiera (mm)",-100,2000,(decimal)target.AnchorY);
   confirmed.Text=Loc.T("Zmeral som nekorigovaný skúšobný výtlačok.");confirmed.AutoSize=true;Add(fields,confirmed);
-  Add(fields,TextLabel("Korekcia sa uloží len pre toto médium. Opakované meranie nahradí predchádzajúcu kalibráciu."));
+  Add(fields,TextLabel("Korekcia platí pre túto tlačiareň a rozmer."));
   error.AutoSize=true;error.ForeColor=Color.Firebrick;error.AccessibleName=Loc.T("Výsledok kalibrácie");Add(fields,error);
-  apply.Text=Loc.T("Použiť a uložiť profil");apply.Height=44;apply.Enabled=false;apply.Click+=delegate{TryApply();};confirmed.CheckedChanged+=delegate{apply.Enabled=confirmed.Checked;};Add(fields,apply);
+  apply.Text=Loc.T("Použiť");apply.Height=44;apply.Enabled=false;apply.Click+=delegate{TryApply();};confirmed.CheckedChanged+=delegate{apply.Enabled=confirmed.Checked;};Add(fields,apply);
   var cancel=new ModernButton{Text=Loc.T("Zrušiť"),Height=44,DialogResult=DialogResult.Cancel};Add(fields,cancel);AcceptButton=apply;CancelButton=cancel;
   fields.SizeChanged+=delegate{foreach(Control c in fields.Controls)if(c is Label||c is CheckBox)c.MaximumSize=new Size(Math.Max(100,fields.ClientSize.Width-8),0);};
  }
@@ -30,10 +30,10 @@ public sealed class PrintCalibrationDialog:Form {
  bool TryApply(){if(!confirmed.Checked)return false;try{var c=PrintCalibration.FromMeasurements(target,(double)measuredX.Value,(double)measuredY.Value,(double)measuredWidth.Value,(double)measuredHeight.Value);if(save!=null)save(c);DialogResult=DialogResult.OK;Close();return true;}catch(Exception ex){error.Text=ex.Message;return false;}}
 }
 public partial class PrintPanel {
- PrinterProfile CurrentMediaProfile(){return new PrinterProfile{Printer=selectedPrinter.PrinterName,Name=profileName.Text.Trim(),Paper=selectedPage.PaperSize.PaperName,Width=selectedPage.PaperSize.Width,Height=selectedPage.PaperSize.Height,Landscape=selectedPage.Landscape,X=(double)offsetX.Value,Y=(double)offsetY.Value,ScaleX=(double)scaleX.Value/100,ScaleY=(double)scaleY.Value/100,IgnoreDriverMargins=ignoreDriverMargins.Checked,ZebraZpl=zebraZpl.Checked,ZplDpi=(double)zebraDpi.Value,Darkness=ReadZebra().Darkness};}
- PrintPanel CreateCalibrationPanel(CalibrationTarget target,PrinterProfile baseline){var raw=baseline.Copy();raw.X=raw.Y=0;raw.ScaleX=raw.ScaleY=1;var panel=new PrintPanel(target.Label);panel.initialPrinterName=baseline.Printer;panel.requestedProfile=raw;panel.calibrationTargetMode=true;panel.advancedFields.Enabled=false;panel.selectedPrinter=(PrinterSettings)selectedPrinter.Clone();panel.selectedPage=(PageSettings)selectedPage.Clone();panel.updating=true;panel.ApplyZebra(ProfileZebra(baseline));panel.ignoreDriverMargins.Checked=baseline.IgnoreDriverMargins;panel.updating=false;panel.UpdateZebraEnabled();panel.printers.Enabled=panel.papers.Enabled=panel.landscape.Enabled=panel.copies.Enabled=panel.mediaProfiles.Enabled=panel.ignoreDriverMargins.Enabled=panel.offsetX.Enabled=panel.offsetY.Enabled=panel.scaleX.Enabled=panel.scaleY.Enabled=panel.driverProperties.Enabled=panel.calibrationLaunch.Enabled=false;return panel;}
+ PrinterProfile CurrentMediaProfile(){return new PrinterProfile{Printer=selectedPrinter.PrinterName,Name=assignedMediaName,Paper=selectedPage.PaperSize.PaperName,Width=selectedPage.PaperSize.Width,Height=selectedPage.PaperSize.Height,Landscape=selectedPage.Landscape,X=(double)offsetX.Value,Y=(double)offsetY.Value,ScaleX=(double)scaleX.Value/100,ScaleY=(double)scaleY.Value/100,IgnoreDriverMargins=ignoreDriverMargins.Checked,ZebraZpl=zebraZpl.Checked,ZplDpi=(double)zebraDpi.Value,Darkness=ReadZebra().Darkness};}
+ PrintPanel CreateCalibrationPanel(CalibrationTarget target,PrinterProfile baseline){var raw=baseline.Copy();raw.X=raw.Y=0;raw.ScaleX=raw.ScaleY=1;var panel=new PrintPanel(target.Label);panel.initialPrinterName=baseline.Printer;panel.requestedProfile=raw;panel.calibrationTargetMode=true;panel.advancedFields.Visible=false;panel.copiesRow.Visible=false;panel.selectedPrinter=(PrinterSettings)selectedPrinter.Clone();panel.selectedPage=(PageSettings)selectedPage.Clone();panel.updating=true;panel.ApplyZebra(ProfileZebra(baseline));panel.ignoreDriverMargins.Checked=baseline.IgnoreDriverMargins;panel.updating=false;panel.UpdateZebraEnabled();panel.printers.Enabled=panel.papers.Enabled=panel.landscape.Enabled=panel.copies.Enabled=panel.ignoreDriverMargins.Enabled=panel.offsetX.Enabled=panel.offsetY.Enabled=panel.scaleX.Enabled=panel.scaleY.Enabled=panel.driverProperties.Enabled=panel.calibrationLaunch.Enabled=false;return panel;}
  void ShowCalibration(){if(selectedPrinter==null||selectedPage==null||busy||sending)return;try{
-  if(profiles==null)throw new InvalidOperationException(Loc.T("Profily médií nie sú dostupné."));
+
   var baseline=CurrentMediaProfile();var target=CalibrationTarget.Create(outputPlan.Width,outputPlan.Height);
   using(var wizard=new PrintCalibrationDialog(target,delegate{
    using(var form=new Form{Text=Loc.T("Kalibrácia"),Size=new Size(1050,760),MinimumSize=new Size(900,640),Font=Font,AutoScaleMode=AutoScaleMode.Dpi,StartPosition=FormStartPosition.CenterParent}){
@@ -44,7 +44,7 @@ public partial class PrintPanel {
  void ApplyMeasuredCalibration(PrinterProfile baseline,PrintCalibration correction){
   correction.Validate();var calibrated=baseline.Copy();calibrated.X=correction.X;calibrated.Y=correction.Y;calibrated.ScaleX=correction.ScaleX;calibrated.ScaleY=correction.ScaleY;
   // Persist first: disk failures must leave active corrections unchanged.
-  profiles.Save(calibrated);updating=true;try{offsetX.Value=(decimal)correction.X;offsetY.Value=(decimal)correction.Y;scaleX.Value=(decimal)(correction.ScaleX*100);scaleY.Value=(decimal)(correction.ScaleY*100);profileName.Text=calibrated.DisplayName.Trim();RefreshProfiles(calibrated.Printer,profileName.Text);}finally{updating=false;}Schedule();
+  SaveDevicePreference(calibrated,true);updating=true;try{offsetX.Value=(decimal)correction.X;offsetY.Value=(decimal)correction.Y;scaleX.Value=(decimal)(correction.ScaleX*100);scaleY.Value=(decimal)(correction.ScaleY*100);}finally{updating=false;}Schedule();
  }
 }
 }

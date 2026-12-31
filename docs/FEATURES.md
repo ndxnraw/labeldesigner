@@ -84,11 +84,11 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
 - **Tlačové pracovisko** sa otvára z ponuky **Dáta → Tlačové pracovisko**
   alebo skratkou Windows s argumentom `--print-station`. V ponuke **Dáta →
   Nastavenie tlačového pracoviska…** vyberte uložené šablóny a ku každej pripnite
-  tlačiareň s profilom média. Tam vytvoríte aj skratku. Pracovisko načíta
+  tlačiareň z náhľadu s rozmermi dokumentu. Tam vytvoríte aj skratku. Pracovisko načíta
   pripnuté šablóny iba na čítanie. Pri vyplnení možno vyhľadať položku z
   vloženého alebo pripojeného zdieľaného katalógu podľa kódu či názvu.
-  Náhľad zobrazuje médium a počet etikiet. Rovnaký profil sa použije v
-  predtlačovej kontrole aj pri odoslaní. Všetky údaje zostávajú lokálne.
+  Náhľad zobrazuje tlačiareň a počet etikiet. Pri kontrole aj odoslaní sa
+  použije rovnaké nastavenie. Všetky údaje zostávajú lokálne.
 - **Tlač viacerých položiek** v ponuke **Dáta → Tlač viacerých položiek…**
   pripraví dočasný zoznam zo zdieľaného katalógu. Každý riadok má vlastné
   údaje a počet etikiet. Rovnaký kód môžete pridať pre odlišné šarže.
@@ -417,19 +417,17 @@ Pri zadaní obsadenej kombinácie nastavenia ukážu jej priradenie.
   kopírovanie, odstránenie, skupiny, zamknutie, zarovnanie, rozostupy a vrstvy.
 - **Samolepiace hárky:** riadky, stĺpce, štyri okraje, medzery a prvá voľná pozícia.
   Spoločné rozloženie strán používajú tlač, náhľad aj dávkové exporty.
-- **Profily tlačiarní:** formát papiera, orientácia, korekcia X/Y v mm a samostatná
-  mierka X/Y 80–120 %. Sprievodca vytvorí nekorigovanú skúšobnú stranu s tromi
-  krížikmi; tlačí sa až po kontrole a stlačení Tlačiť. Z nameraných vzdialeností
-  vypočíta a po potvrdení uloží korekciu len pre vybrané médium.
-  Opakované meranie nahradí kalibráciu. Staré profily majú mierku 100 %.
-  Jedna tlačiareň môže mať viac pomenovaných profilov pre rôzne médiá.
-  Profil uchováva aj režim ignorovania tlačiteľnej oblasti ovládača.
+- **Tlač a kalibrácia** Ak nezvolíte iný papier, aplikácia použije rozmer dokumentu.
+  Každá tlačiareň si pamätá režim Windows alebo Zebra ZPL, DPI a voliteľnú tmavosť.
+  V rozšírených nastaveniach môžete upraviť posun X/Y a mierku X/Y v rozsahu
+  80–120 %. Sprievodca vytlačí po potvrdení skúšobnú stranu s tromi krížikmi.
+  Korekcia sa obnoví len pre zodpovedajúce rozmery a orientáciu. Pôvodné
+  pomenované profily ostávajú k dispozícii pre explicitné priradenia.
 - **Nesúlad papiera:** menší formát hlásený ovládačom je upozornenie;
   používateľ môže potvrdiť pokračovanie bez automatického prispôsobenia. Náhľad je nezávislý
   od orezania ovládača a zobrazí celý dokument. Rozmery dokumentu a údaj
-  ovládača sa zobrazujú samostatne. V karte Médium možno použiť
-  rozmery dokumentu ako vlastné médium alebo ignorovať dodatočné orezanie
-  podľa ovládača. Fyzické limity zariadenia a orezanie samotného ovládača
+  ovládača sa zobrazujú samostatne. Na karte Rozšírené môžete vypnúť
+  dodatočné orezanie podľa ovládača. Fyzické limity zariadenia a orezanie samotného ovládača
   nemožno týmto režimom odstrániť.
 - **Diagnostika tlače:** samostatný výpis uvádza nastavené médium, tlačiteľnú
   oblasť, hardvérové okraje, korekcie a runtime. Skutočne vložené médium je
@@ -524,11 +522,11 @@ ovládačov tlačiarní vyžadujú kontrolu na cieľovom počítači.
 4. Vyberte Microsoft Print to PDF; overte A4/A5, orientáciu a prvú voľnú
    pozíciu hárka. PDF tlačte v 100 % mierke. Pri fyzickej tlačiarni odmerajte
    skúšobnú stranu sprievodcu, zadajte namerané vzdialenosti a polohu krížika,
-   potvrďte meranie a uložte profil. Overte ďalším skúšobným výtlačkom.
+   potvrďte meranie a použite korekciu. Overte ďalším skúšobným výtlačkom.
 5. Prejdite obe témy, štyri jazyky a 100/125/150/200 % DPI na cieľovom monitore.
    V editore aj nových oknách skontrolujte klávesnicu, čitateľnosť a dostupnosť
    dolných tlačidiel cez posúvanie. Otvorte DOCX v cieľovej verzii Wordu.
 
 ## Priama úprava textu
 
-Dvojklik upravuje text na plátne, zmeny sa zobrazujú počas písania. Enter potvrdí, Shift+Enter vloží riadok a Esc obnoví pôvodný stav. Nové texty používajú šírku podľa obsahu; staré ručné rozmery sú zachované. Tlač má karty Médium, Kalibrácia, Zebra a Detaily. Podrobnosti: [EDITOR_REFINEMENT](EDITOR_REFINEMENT.md).
+Dvojklik upravuje text na plátne, zmeny sa zobrazujú počas písania. Enter potvrdí, Shift+Enter vloží riadok a Esc obnoví pôvodný stav. Nové texty používajú šírku podľa obsahu; staré ručné rozmery sú zachované. Tlač má karty Tlač a Rozšírené. Podrobnosti: [EDITOR_REFINEMENT](EDITOR_REFINEMENT.md).

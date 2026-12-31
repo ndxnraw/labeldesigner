@@ -28,16 +28,16 @@ Samostatná voľba nemení všeobecný editor ďalších GS1 identifikátorov pr
 
 ## Tmavosť tlače Zebra
 
-V tlačovom okne vyberte správnu tlačiareň a médium. Na karte **Zebra**:
+V tlačovom okne vyberte tlačiareň a overte rozmery dokumentu.
 
-1. Zapnite **Priama tlač Zebra (ZPL)** iba pre tlačiareň, ktorá rozumie ZPL.
-2. Nastavte **Rozlíšenie ZPL tlačiarne (DPI)** podľa skutočnej konfigurácie
-   tlačiarne. Rozlíšenie kódu v dokumente zosúlaďte s tlačiarňou; pri rozdiele
+1. Na karte **Tlač** zvoľte **Zebra ZPL** iba pre tlačiareň, ktorá rozumie ZPL.
+2. Vyberte **203**, **300** alebo **600 DPI** podľa tlačiarne. Presnú hodnotu
+   môžete zadať aj ručne. Pri rozdielnom rozlíšení dokumentu a tlačiarne
    aplikácia upozorní na možné zhoršenie ostrosti.
-3. Zapnite **Nastaviť tmavosť (darkness)** a zadajte hodnotu **0–30** po desatinách.
+3. Zapnite **Tmavosť Zebra (0–30)**. Číslo a posuvník sa menia po desatinách.
    Bez tejto voľby sa príkaz na zmenu tmavosti neposiela. Nula je platná hodnota.
-4. Uložte pomenovaný **profil média**. Iné médium tej istej tlačiarne môže mať
-   vlastnú tmavosť, DPI aj kalibračné korekcie.
+4. V čiernobielom náhľade skontrolujte kresbu. Vyskúšajte jednu etiketu.
+   Režim, DPI a voliteľná tmavosť sa zapamätajú pre danú tlačiareň.
 5. Pred odoslaním potvrďte kontrolu výstupu. Zmena ZPL režimu, DPI alebo tmavosti
    vyžaduje kontrolu aktuálnych hodnôt.
 
@@ -48,7 +48,7 @@ Tmavosť je nastavenie zariadenia a môže ovplyvniť aj nasledujúce úlohy, k�
 znovu nezmení aplikácia, ovládač alebo obsluha. Voľba neposiela samostatnú
 nastavovaciu úlohu pred následnou grafickou tlačou; nastavenie ide spolu s etiketou.
 
-Predvolené profily a staršie projekty používajú naďalej bežnú tlač cez Windows.
+Pri prvom použití sa pre bežnú tlač predvolí Windows.
 Export ZPL z editora je samostatný export dokumentu bez tlačového profilu a jeho
 tmavosti. Zmena tmavosti nemení pixely etikety v náhľade; mení tepelný parameter
 tlačiarne. Doladenie kvality vyžaduje skúšobný výtlačok na konkrétnom médiu.
@@ -57,7 +57,7 @@ tlačiarne. Doladenie kvality vyžaduje skúšobný výtlačok na konkrétnom m�
 
 Čiarové kódy sa kontrolujú dekódovaním a porovnaním GS1 dát. ZPL sa testuje bez
 odoslania do zariadenia cez náhradný tlačový prenos: neúplné zápisy, chyby, zrušenie,
-opakovania celej úlohy, profily a predtlačové potvrdenie. Fyzická tmavosť, čitateľnosť
+opakovania celej úlohy, voľby zariadenia a predtlačové potvrdenie. Fyzická tmavosť, čitateľnosť
 na skutočnom médiu a správanie konkrétneho ovládača zostávajú na ručné overenie.
 
 RAW úloha sa najskôr celá pripraví; veľkosť strany je obmedzená na 40 miliónov

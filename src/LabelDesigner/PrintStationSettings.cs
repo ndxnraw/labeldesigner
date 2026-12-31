@@ -7,6 +7,8 @@ using System.Xml;
 namespace EanEtikety {
  public sealed class PrintStationPin {
   public string Template,Printer,MediaProfile;
+  public bool UseDevice;
+  internal string PaperCaption=>UseDevice?Loc.T("Rozmery dokumentu"):MediaProfile;
 
   public override string ToString()=>Template;
  }
@@ -38,7 +40,7 @@ namespace EanEtikety {
    var templates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
    foreach(var pin in pins){
     if(pin==null||!BatchTemplateRule.ValidTemplateName(pin.Template)||!ValidText(pin.Printer,512)||
-       !ValidText(pin.MediaProfile,120)||!templates.Add(pin.Template))throw Invalid();
+       (pin.UseDevice?pin.MediaProfile!=null:!ValidText(pin.MediaProfile,120))||!templates.Add(pin.Template))throw Invalid();
    }
   }
 

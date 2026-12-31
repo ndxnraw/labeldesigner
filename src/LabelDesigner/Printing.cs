@@ -44,7 +44,7 @@ public class LabelPrintDocument:PrintDocument {
 }
 public partial class MainForm {
  Form CreatePrintWindow(LabelSettings settings){return CreateJobPrintWindow(settings,null);}
- Form CreateJobPrintWindow(LabelSettings settings,OutputPlan plan,Action<LabelIssue> navigate=null,ArchivedPrintJob replay=null,bool routedMedia=false,PrinterProfile mediaProfile=null,bool actualSizeSheet=false,PrinterProfile stationMedia=null,Form issueOwner=null){var panel=new PrintPanel(settings,plan,true);if(workspace!=null)panel.LoadProfiles(System.IO.Path.Combine(workspace.DirectoryPath,"printers.xml"));
+ Form CreateJobPrintWindow(LabelSettings settings,OutputPlan plan,Action<LabelIssue> navigate=null,ArchivedPrintJob replay=null,bool routedMedia=false,PrinterProfile mediaProfile=null,bool actualSizeSheet=false,PrinterProfile stationMedia=null,Form issueOwner=null){var panel=new PrintPanel(settings,plan,true);if(workspace!=null)panel.LoadPrinterPreferences(System.IO.Path.Combine(workspace.DirectoryPath,"print-settings.xml"));
   panel.UsePrintHistory(LocalPrintHistory());if(replay!=null)panel.RestorePrintSettings(replay);
   if(stationMedia!=null)panel.UsePrintStationMedia(stationMedia);
   else if(routedMedia)panel.UseRoutedMedia(mediaProfile);

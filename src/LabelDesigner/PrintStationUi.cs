@@ -91,7 +91,7 @@ namespace EanEtikety {
     var selected=templates.SelectedItem as PrintStationPin;
     launch.Enabled=selected!=null;
     status.Text=selected==null?Loc.T("Pripnite šablóny v nastavení tlačového pracoviska v editore."):
-     Loc.T("Profil média")+" · "+selected.MediaProfile+" · "+selected.Printer;
+     selected.Printer+" · "+selected.PaperCaption;
    }
    void LoadPins(){
     var old=(templates.SelectedItem as PrintStationPin)?.Template;
@@ -110,8 +110,14 @@ namespace EanEtikety {
   (LabelSettings Template,PrinterProfile Media) LoadPrintStationJob(PrintStationPin pin){
    using var lease=WorkspaceBackup.LockDirectory(workspace.DirectoryPath);
    var current=PrintStationSettings.Load(workspace.DirectoryPath).Find(value=>SameStationName(value.Template,pin.Template));
-   if(current==null||!SameStationName(current.Printer,pin.Printer)||!SameStationName(current.MediaProfile,pin.MediaProfile))
+   if(current==null||!SameStationName(current.Printer,pin.Printer)||current.UseDevice!=pin.UseDevice||!SameStationName(current.MediaProfile,pin.MediaProfile))
     throw new IOException(Loc.T("Pripnutie šablóny sa zmenilo. Vyberte ju znova."));
+   if(current.UseDevice){
+    var device=PrintDevicePreference.Read(Path.Combine(workspace.DirectoryPath,"print-settings.xml"))
+     .FindLast(value=>value.Matches(current.Printer));
+    if(device==null)throw new InvalidDataException(Loc.T("Nastavenia pripnutej tlačiarne chýbajú.")+" "+current.Printer);
+    return (ResolveSharedCatalog(LoadLibraryTemplate(current.Template)),device.ForStation());
+   }
    var profile=new PrinterProfileStore(Path.Combine(workspace.DirectoryPath,"printers.xml")).Find(current.Printer,current.MediaProfile);
    if(profile==null)throw new InvalidDataException(string.Format(
     Loc.T("Profil média „{0}“ na tlačiarni „{1}“ chýba."),current.MediaProfile,current.Printer));

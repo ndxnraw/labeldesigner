@@ -19,25 +19,51 @@ class PrintPreviewTests {
    "compact refresh command has an accessible name and no repeated caption");
   var printers=F<ModernComboBox>(panel,"printers");
   var copies=F<NumericUpDown>(panel,"copies");
-  Check(FullyVisible(printers)&&FullyVisible(copies)&&!ScrollAncestors(printers),"printer and copies fit without a second scroll pane");
-  Check(!F<ComboBox>(panel,"mediaProfiles").Visible,"empty media-profile selector is hidden");
+  using(var shot=new Bitmap(form.Width,form.Height)){
+   form.DrawToBitmap(shot,new Rectangle(Point.Empty,shot.Size));
+   shot.Save(Path.Combine(dir,"print-windows-200.png"));
+  }
+  Check(FullyVisible(printers)&&FullyVisible(copies)&&!ScrollAncestors(printers),"printer and copies fit without a second scroll pane: "+FullyVisible(printers)+" "+FullyVisible(copies)+" "+copies.Bounds+" in "+copies.Parent.Bounds+" in "+copies.Parent.Parent.Bounds);
+  Check(panel.Controls.Find("printDeviceStatus",true).Length==1,"printer status is shown on the main surface");
+  Check(panel.Controls.Find("printDpi203",true).Length==1,"DPI presets are available");
+  Check(FullyVisible(F<ModernButton>(panel,"printProof")),"proof command stays visible at minimum size");
+  Check(F<ModernButton>(panel,"driverProperties").Visible,"driver properties directly accessible");
+  var minus=(Button)panel.Controls.Find("printFewer",true)[0];
+  var plus=(Button)panel.Controls.Find("printMore",true)[0];
+  Check(!minus.Enabled&&plus.CanSelect&&FullyVisible(plus),"copies buttons are accessible at the lower bound");
+  plus.PerformClick();
+  Check(copies.Value==2&&minus.Enabled&&F<ModernButton>(panel,"print").Text.Contains("2"),"adding a copy updates the visible total");
+  minus.PerformClick();
+  Check(copies.Value==1&&!minus.Enabled,"decreasing returns to one copy");
   printers.Select();
   Check(panel.ActiveControl==printers&&(bool)Call(printers,"ProcessDialogKey",Keys.Tab)&&panel.ActiveControl==refresh[0],
    "refresh remains keyboard reachable from the printer picker");
   var sections=F<ModernTabs>(panel,"printSections");
   Check((bool)Call(sections,"ProcessCmdKey",new Message(),Keys.Control|Keys.PageDown)&&sections.SelectedIndex==1,
    "keyboard switches print sections");
-  sections.SelectedIndex=2;
-  var direct=F<CheckBox>(panel,"zebraZpl");
+  sections.SelectedIndex=0;
+  var direct=F<RadioButton>(panel,"zebraZpl");
   var dpi=F<NumericUpDown>(panel,"zebraDpi");
   var useDarkness=F<CheckBox>(panel,"zebraDarknessOverride");
   var darkness=F<NumericUpDown>(panel,"zebraDarkness");
   Check(direct.Visible&&!dpi.Visible&&!useDarkness.Visible&&!darkness.Visible,"Zebra page shows only the switch while ZPL is off");
   Check(!ScrollAncestors(direct,true),"inactive Zebra page needs no scrolling even at 200 percent");
-  Wait(panel,()=>direct.Checked=true);
+  Wait(panel,()=>((RadioButton)panel.Controls.Find("printZpl",true)[0]).PerformClick());
+  Check(direct.Checked,"Zebra button switches mode");
+  Wait(panel,()=>((Button)panel.Controls.Find("printDpi203",true)[0]).PerformClick());
+  Check(dpi.Value==203,"Zebra preset selects real output DPI");
+  Wait(panel,()=>dpi.Value=203.2m);
+  Check(dpi.Value==203.2m,"custom DPI remains possible");
   Check(dpi.Visible&&useDarkness.Visible&&!darkness.Visible,"ZPL reveals only relevant options");
   Wait(panel,()=>useDarkness.Checked=true);
   Check(darkness.Visible&&darkness.CanSelect,"optional darkness is reachable from the keyboard when enabled");
+  var slider=(TrackBar)panel.Controls.Find("printDarknessSlider",true)[0];
+  Wait(panel,()=>slider.Value=0);
+  Check(darkness.Value==0&&F<CheckBox>(panel,"zebraDarknessOverride").Checked,"explicit zero remains distinct from printer default");
+  Wait(panel,()=>darkness.Value=30);
+  Check(slider.Maximum==slider.Value,"slider reaches 30");
+  Wait(panel,()=>slider.Value=127);
+  Check(darkness.Value==12.7m,"slider and decimal value agree");
   darkness.Select();Application.DoEvents();
   using(var snapshot=new Bitmap(form.Width,form.Height)){
    form.DrawToBitmap(snapshot,new Rectangle(Point.Empty,snapshot.Size));
@@ -57,7 +83,10 @@ class PrintPreviewTests {
    if(!control.Visible)return false;
    var area=control.RectangleToScreen(control.ClientRectangle);
    for(var parent=control.Parent;parent!=null;parent=parent.Parent)
-    if(!parent.RectangleToScreen(parent.ClientRectangle).Contains(area))return false;
+    if(!parent.RectangleToScreen(parent.ClientRectangle).Contains(area)){
+     File.AppendAllText(Path.Combine(dir,"clip.txt"),control.GetType().Name+" "+control.Bounds+" "+area+" parent "+parent.GetType().Name+" "+parent.Bounds+" "+parent.RectangleToScreen(parent.ClientRectangle)+"\n");
+     return false;
+    }
    return true;
   }
   bool ScrollAncestors(Control control,bool whenVisible=false){
@@ -83,7 +112,7 @@ class PrintPreviewTests {
   using var form=Host(panel);
   var canvas=F<PrintCanvas>(panel,"preview");
   var caption=F<Label>(panel,"zebraPreviewCaption");
-  var toggle=F<CheckBox>(panel,"zebraZpl");
+  var toggle=F<RadioButton>(panel,"zebraZpl");
   var dpi=F<NumericUpDown>(panel,"zebraDpi");
   var cache=F<object>(panel,"previewCache");
   var bytes=cache.GetType().GetProperty("ImageBytes");
@@ -104,7 +133,7 @@ class PrintPreviewTests {
   Check(!panel.LastPreviewPerformance.ArtworkCacheHit&&F<Image>(canvas,"image").Width==711,"changing Zebra DPI rerenders the output dots");
   Wait(panel,()=>F<CheckBox>(panel,"ignoreDriverMargins").Checked=true);
   Check(!panel.LastPreviewPerformance.ArtworkCacheHit,"Zebra preview cache distinguishes printed clipping");
-  Wait(panel,()=>toggle.Checked=false);
+  Wait(panel,()=>F<RadioButton>(panel,"windowsMode").PerformClick());
   Check(!caption.Visible&&F<Image>(canvas,"image") is System.Drawing.Imaging.Metafile,"switching back restores the Windows vector preview");
   form.Close();
  }
@@ -137,7 +166,7 @@ class PrintPreviewTests {
   Pump(()=>entered.WaitOne(0));
   try{Call(panel,"StartRequest",true,false,null);}finally{resume.Set();}
   Pump(()=>panel.Ready);
-  Check(F<PrinterSettings>(panel,"selectedPrinter").PrinterName==printer&&F<TextBox>(panel,"profileName").Text=="Route roll"&&
+  Check(F<PrinterSettings>(panel,"selectedPrinter").PrinterName==printer&&F<string>(panel,"assignedMediaName")=="Route roll"&&
    F<NumericUpDown>(panel,"offsetX").Value==.35m,
    "refresh before the first routed preview keeps the assigned printer, media and calibration");
   form.Close();
@@ -145,14 +174,25 @@ class PrintPreviewTests {
   using var documentMedia=new PrintPanel(label,OutputPlan.Create(label));
   var path=Path.Combine(dir,"routed-media-profiles.xml");
   new PrinterProfileStore(path).Save(new PrinterProfile{Printer=printer,Name="A4 from other job",Paper="A4",Width=827,Height=1169});
-  documentMedia.LoadProfiles(path);
+  Call(documentMedia,"LoadPrinterPreferences",Path.Combine(dir,"print-settings.xml"));
   Call(documentMedia,"UseRoutedMedia",(object)null);
   using var documentForm=Host(documentMedia);
   var paper=F<PageSettings>(documentMedia,"selectedPage").PaperSize;
   Check(paper.Width==236&&paper.Height==177,"unassigned routed jobs initially use document dimensions, independent of other saved profiles");
-  var choices=F<ComboBox>(documentMedia,"mediaProfiles");
-  Check(choices.Items.Count==1&&choices.SelectedItem==null,"the operator can explicitly choose another profile for document media");
+  Check(string.IsNullOrEmpty(F<string>(documentMedia,"assignedMediaName"))&&
+    typeof(PrintPanel).GetField("mediaProfiles",Hidden)==null,"no profile management in ordinary print window");
   documentForm.Close();
+
+  var device=new PrintDevicePreference{Printer=printer,Width=827,Height=1169,Zpl=true,Dpi=203,Darkness=9.5m,X=1};
+  using var station=new PrintPanel(label,OutputPlan.Create(label));
+  Call(station,"UsePrintStationMedia",(PrinterProfile)Call(device,"ForStation"));
+  using var locked=Host(station);
+  var selected=F<PageSettings>(station,"selectedPage");
+  Check(!F<ComboBox>(station,"printers").Enabled&&F<RadioButton>(station,"zebraZpl").Checked&&
+   F<NumericUpDown>(station,"zebraDpi").Value==203&&F<NumericUpDown>(station,"zebraDarkness").Value==9.5m,
+   "pinned device locks the station to its printer and honors its ZPL settings");
+  Check(Math.Abs(selected.Bounds.Width*.254-label.Width)<.3&&F<NumericUpDown>(station,"offsetX").Value==0,
+   "a station without profiles keeps the document size and ignores another size's calibration");
  }
  static void CacheFailures(){var cache=Activator.CreateInstance(typeof(PrintPanel).Assembly.GetType("EanEtikety.PreviewSessionCache",true),true);using(var source=new Bitmap(20,20)){Call(cache,"StoreImage","valid",source);Set(cache,"cloneImage",(Func<Image,Image>)(image=>{throw new OutOfMemoryException("simulated cache allocation failure");}));Check(Call(cache,"GetImage","valid")==null,"cache clone allocation failure falls back to fresh rendering");Call(cache,"StoreImage","uncached",source);Check(source.Width==20,"failed cache storage preserves successfully rendered source");}((IDisposable)cache).Dispose();}
  static void Responsiveness(){using(var entered=new System.Threading.ManualResetEvent(false))using(var release=new System.Threading.ManualResetEvent(false))using(var p=new PrintPanel(LabelSettings.Default()))using(var f=Host(p)){

@@ -15,7 +15,7 @@ namespace EanEtikety {
   }
 
   sealed record PrintStationPinRow(PrintStationPin Pin) {
-   public override string ToString()=>Pin.Template+" · "+Pin.Printer+" · "+Pin.MediaProfile;
+   public override string ToString()=>Pin.Template+" · "+Pin.Printer+" · "+Pin.PaperCaption;
   }
 
   void ConfigurePrintStation(){
@@ -31,7 +31,9 @@ namespace EanEtikety {
    var templates=Directory.GetFiles(workspace.TemplatesPath,"*.ean.xml")
     .Select(path=>Path.GetFileName(path)[..^8]).Where(BatchTemplateRule.ValidTemplateName)
     .OrderBy(name=>name,StringComparer.CurrentCultureIgnoreCase).ToArray();
-   var profiles=ReadLayoutVariantProfiles().Select(profile=>new PrintStationMediaChoice(profile))
+   var devices=PrintDevicePreference.Read(Path.Combine(directory,"print-settings.xml"));
+   var profiles=devices.Select(device=>device.ForStation()).Concat(ReadLayoutVariantProfiles())
+    .Select(profile=>new PrintStationMediaChoice(profile))
     .OrderBy(item=>item.ToString(),StringComparer.CurrentCultureIgnoreCase).ToArray();
    using var window=FeatureForm(PrintStationSetupTitle,700,460);
    window.Name="printStationSetup";
@@ -56,7 +58,7 @@ namespace EanEtikety {
     AccessibleName=Loc.T("Šablóna")};
    templatePicker.Items.AddRange(templates);
    var profilePicker=new ModernComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Name="printStationSetupProfile",
-    AccessibleName=Loc.T("Profil média")};
+    AccessibleName=Loc.T("Tlačiareň")};
    profilePicker.Items.AddRange(profiles);
    StackField(fields,templatePicker.AccessibleName,templatePicker);
    StackField(fields,profilePicker.AccessibleName,profilePicker);
@@ -75,8 +77,8 @@ namespace EanEtikety {
    layout.Controls.Add(actions,0,5);
 
    string instructions=templates.Length==0?Loc.T("Najprv uložte šablónu do knižnice."):
-    profiles.Length==0?Loc.T("Najprv uložte profil média v nastaveniach tlače."):
-    Loc.T("Vyberte šablónu a profil média. Opätovným pripnutím zmeníte jej profil.");
+    profiles.Length==0?Loc.T("Najprv vyberte tlačiareň v náhľade tlače."):
+    Loc.T("Vyberte šablónu a tlačiareň. Priradenie zmeníte opätovným pripnutím.");
    void RefreshPins(int index){
     pins.BeginUpdate();
     try{
@@ -89,7 +91,8 @@ namespace EanEtikety {
     if(templatePicker.SelectedItem is not string template||
        profilePicker.SelectedItem is not PrintStationMediaChoice choice)return;
     var entry=new PrintStationPin{
-     Template=template,Printer=choice.Profile.Printer,MediaProfile=choice.Profile.DisplayName
+     Template=template,Printer=choice.Profile.Printer,UseDevice=choice.Profile.Device!=null,
+     MediaProfile=choice.Profile.Device==null?choice.Profile.DisplayName:null
     };
     int index=draft.FindIndex(value=>SameStationName(value.Template,template));
     if(index<0){index=draft.Count;draft.Add(entry);}
@@ -117,7 +120,8 @@ namespace EanEtikety {
     if(pins.SelectedItem is PrintStationPinRow row){
      templatePicker.SelectedIndex=Array.FindIndex(templates,name=>SameStationName(name,row.Pin.Template));
      profilePicker.SelectedIndex=Array.FindIndex(profiles,choice=>
-      SameStationName(choice.Profile.Printer,row.Pin.Printer)&&SameStationName(choice.Profile.DisplayName,row.Pin.MediaProfile));
+      SameStationName(choice.Profile.Printer,row.Pin.Printer)&&
+      (row.Pin.UseDevice?choice.Profile.Device!=null:choice.Profile.Device==null&&SameStationName(choice.Profile.DisplayName,row.Pin.MediaProfile)));
     }
     UpdateChoices();
    };
@@ -169,6 +173,6 @@ namespace EanEtikety {
 
   static bool SameStationPins(IReadOnlyList<PrintStationPin> first,IReadOnlyList<PrintStationPin> second)=>
    first.Count==second.Count&&first.Zip(second).All(pair=>
-    pair.First.Template==pair.Second.Template&&pair.First.Printer==pair.Second.Printer&&pair.First.MediaProfile==pair.Second.MediaProfile);
+    pair.First.Template==pair.Second.Template&&pair.First.Printer==pair.Second.Printer&&pair.First.UseDevice==pair.Second.UseDevice&&pair.First.MediaProfile==pair.Second.MediaProfile);
  }
 }

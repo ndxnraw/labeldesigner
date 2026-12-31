@@ -459,7 +459,7 @@ class WorkspaceUiTests {
         var panel=printWindow.Controls.OfType<PrintPanel>().Single();
         var copies=Field<NumericUpDown>(panel,"copies");
         Check(Field<bool>(panel,"actualSizeSheet")&&!copies.Enabled&&copies.Maximum==1,"sheet print locks actual scale and single sheet copy");
-        Check(!Field<NumericUpDown>(panel,"scaleX").Enabled&&!Field<Button>(panel,"saveMediaProfile").Enabled,"sheet keeps its scale and protects saved media calibration settings");
+        Check(!Field<NumericUpDown>(panel,"scaleX").Enabled&&!Field<Button>(panel,"calibrationLaunch").Enabled&&typeof(PrintPanel).GetField("saveMediaProfile",flags)==null,"sheet keeps its scale and protects saved media calibration settings");
         var plan=Field<OutputPlan>(panel,"outputPlan");
         Check(plan.Placements.Select(p=>p.Slot).SequenceEqual(new[]{2,5,6})&&plan.Placements[0].Label.Texts[0].Text=="Unsaved first"&&plan.Placements[1].Label.Texts[0].Text=="Second","printing uses the same slots and captures unsaved content");
         Check(plan.Placements[0].Label.CutContour.Shape==LabelCutShape.Oval&&plan.Placements[1].Label.CutContour.Shape==LabelCutShape.RoundedRectangle,

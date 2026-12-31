@@ -132,7 +132,7 @@ namespace EanEtikety {
      var printer=profile?.Printer??(!resolved?variant?.Printer:null);
      var media=profile?.DisplayName??(!resolved?variant?.MediaProfile:null)??
       Loc.T(variant==null&&catalogJob==null?"Nastavenia tlače":"Rozmery dokumentu");
-     var mediaLine=Loc.T("Profil média")+" · "+(catalogJob==null&&printer!=null?printer+" · "+media:media);
+     var mediaLine=(profile?.Device!=null?"":Loc.T("Profil média")+" · ")+(catalogJob==null&&printer!=null?printer+" · "+media:media);
      var details=catalogJob==null?mediaLine:string.Join(Environment.NewLine,
       catalogJob.CatalogName+" · "+catalogJob.Item,Loc.T("Šablóna")+" · "+catalogJob.TemplateName,
       Loc.T("Tlačiareň")+" · "+(printer??Loc.T("Predvolená tlačiareň Windows")),mediaLine);

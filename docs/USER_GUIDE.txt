@@ -195,9 +195,9 @@ Bodka pri názve upozorňuje na použité nastavenia. Podržaním myši nad
 názvom zobrazíte ich prehľad.
 
 Tlačové okno ukazuje celkový počet etikiet a strán. Počet etikiet je aj
-na tlačidle Vytlačiť. V karte Detaily je rozpis záznamov a opakovaní.
-Ikona pri výbere tlačiarne obnoví zoznam. Nastavenia DPI a tmavosti
-sa zobrazia po zapnutí príslušnej voľby na karte Zebra.
+na tlačidle Vytlačiť. Dole upravíte počet opakovaní pomocou − a + alebo
+zadaním čísla. Výber tlačiarne, obnova zoznamu a vlastnosti ovládača
+sú nad kartami Tlač a Rozšírené. Voľba Zebra ZPL zobrazí DPI a tmavosť.
 Zmena opakovaní upraví súhrn bez znásobovania náhľadov. V zobrazení náhľadu
 vyberte Celá strana alebo Detail etikety. Na hárku s viacerými etiketami
 si v detaile môžete vybrať obsadenú pozíciu na aktuálnej strane.
@@ -803,25 +803,26 @@ Word obsahuje samostatné SVG časti s PNG alternatívami pre staršie čítačk
 
 TLAČ
 Tlačiť otvorí samostatné okno. Návrh zostáva zachovaný v editore.
-Vľavo zvoľte tlačiareň, počet kópií, papier a orientáciu. Plný názov
-zariadenia je pod rozbaľovacím zoznamom aj v bubline. Obnoviť tlačiarne
-znovu načíta dostupné zariadenia. Vlastnosti tlačiarne sú v karte Médium; systémový dialóg sa otvorí len na vyžiadanie.
+Pri otvorení sa vyberie posledná dostupná tlačiareň alebo predvolená
+tlačiareň Windows. Pri zariadení sa môže zobraziť stav hlásený systémom.
+Ikona obnovenia načíta zoznam znova. Ozubené koliesko otvorí vlastnosti.
+Na karte Tlač vyberte papier, orientáciu a spôsob tlače.
 
 Náhľad zobrazuje celý dokument, aj keď ovládač hlási menší papier.
 Rozmery dokumentu a papier podľa ovládača sú uvedené samostatne;
 program priamo nezisťuje rozmer skutočne vloženého papiera.
 Na veľkom papieri môže byť etiketa prirodzene malá.
-Priblíženie nemení tlač. Bez kalibrácie je fyzická mierka 100 %;
-voliteľná mierka X/Y sa nastavuje osobitne pre médium. Papier sa automaticky neprispôsobuje.
-Pri zmene zariadenia sa použije jeho naposledy uložený profil alebo
-predvolený papier. Papier z editora určuje rozloženie exportov a okraje.
+Priblíženie nemení tlač. Bez kalibrácie je fyzická mierka 100 %.
+Predvolený rozmer zodpovedá dokumentu. Ak ho ovládač neponúka, aplikácia
+požiada o vlastný formát. Overte, či ho tlačiareň podporuje. Ručne vybraný
+papier nemení projekt ani jeho exporty.
 Štandardné rozmery sa v ovládači zaokrúhľujú na stotiny palca.
 
 Náhľad aj tlač používajú spoločný vektorový obsah a rovnaké umiestnenie.
 Menší hlásený papier a obsah mimo tlačiteľnej oblasti majú upozornenie.
 Po kontrole skutočného média môžete potvrdiť pokračovanie v tlači.
-V karte Médium voľba Použiť rozmery dokumentu nastaví vlastné
-médium s rozmermi dokumentu. Voľba Ignorovať tlačiteľnú oblasť ovládača
+Na karte Tlač sa výberom Rozmery dokumentu vrátite k pôvodnej veľkosti.
+Na karte Rozšírené voľba Ignorovať tlačiteľnú oblasť ovládača
 odstráni dodatočné softvérové orezanie podľa údajov ovládača.
 Použite ju pri nesprávnom hlásení ovládača. Neodstráni fyzické okraje
 zariadenia ani prípadné orezanie vykonané samotným ovládačom.
@@ -829,15 +830,11 @@ Mierku a automatické prispôsobovanie v externých ovládačoch nemeňte.
 Stránkovanie sa ukáže iba pri viacstranovom dokumente. Počet kópií neznásobuje
 počet obrázkov v náhľade. Bežný editor vytvára jednu etiketu na stránku.
 
-Profily médií sú samostatné pre každú tlačiareň. V karte Médium
-zadajte Názov profilu média a stlačte Uložiť profil tlačiarne.
-Iný názov vytvorí ďalší profil; rovnaký názov aktualizuje existujúci.
-Ukladá sa papier, orientácia, korekcia X/Y, mierka X/Y a ignorovanie tlačiteľnej oblasti.
-Profil vyberiete zo zoznamu Profil média; odstrániť ho možno samostatne
-po potvrdení. Staršie profily sa načítajú automaticky pod názvom média
-a jeho rozmerov. Vlastné rozmery musí podporovať aj ovládač tlačiarne.
+Aplikácia si pre každú tlačiareň lokálne pamätá spôsob tlače, DPI a voliteľnú
+tmavosť. Pri ďalšom otvorení bežnej tlače sa papier opäť určí podľa dokumentu.
+Staršie priradenia v šablónach, dávkach a tlačovom pracovisku zostanú zachované.
 
-Sprievodca kalibráciou je v karte Kalibrácia. Najprv vytlačte skúšobnú
+Sprievodca kalibráciou je na karte Rozšírené. Najprv vytlačte skúšobnú
 stranu cez bežnú kontrolu výstupu. Táto strana má vždy nulové korekcie a mierku
 100 %, aj keď médium už má kalibráciu. Automatické prispôsobenie vypnite
 vo Vlastnostiach tlačiarne v pôvodnom tlačovom okne ešte pred otvorením sprievodcu.
@@ -845,8 +842,9 @@ Skúšobná strana prevezme celé aktuálne nastavenie ovládača. Jej tlačiare
 orientáciu a korekcie nemožno meniť; tak sa meranie vzťahuje na správny profil.
 Zmerajte vzdialenosti medzi stredmi horných krížikov (X) a ľavých krížikov (Y),
 potom vzdialenosť ľavého horného krížika od ľavého a horného okraja papiera.
-Zadajte skutočne namerané hodnoty v mm a potvrďte meranie. Použiť a uložiť profil
-uloží vypočítaný posun a mierku iba pre toto médium. Opakované meranie nahradí
+Zadajte skutočne namerané hodnoty v mm a potvrďte meranie. Po stlačení Použiť
+sa pre tlačiareň uloží posun a mierka. Pri ďalšom otvorení sa použijú len pri
+rovnakom rozmere a orientácii. Opakované meranie nahradí
 predchádzajúcu kalibráciu. Korekcie sa nesčítavajú. Overte výsledok ďalším výtlačkom
 bežného dokumentu. Mierka musí byť 80–120 %, posun najviac ±100 mm; pri väčšej
 odchýlke najprv opravte nastavenie ovládača. Skúšobná strana vyžaduje rozmery
@@ -904,12 +902,14 @@ tlače Zebra (ZPL) sa náhľad zmení na čiernobiely podľa bodov odosielaných
 tlačiarni. Čitateľnosť kódov možno skontrolovať v tlačovom náhľade.
 
 TLAČOVÉ PRACOVISKO
-V editore otvorte Dáta → Nastavenie tlačového pracoviska… a pripnite
-šablónu z knižnice s uloženým profilom média. Voľba Vytvoriť skratku…
+Najprv vyberte tlačiareň v náhľade tlače a počkajte na pripravenie náhľadu.
+V editore otvorte Dáta → Nastavenie tlačového pracoviska… a pripnite šablónu
+z knižnice k tlačiarni s voľbou Rozmery dokumentu. Pracovisko použije jej
+posledné nastavenia Windows alebo Zebra ZPL. Voľba Vytvoriť skratku…
 uloží odkaz napríklad na pracovnú plochu Windows. Tlačidlom Použiť uložte výber.
 Zo skratky alebo cez Dáta → Tlačové pracovisko vyberte šablónu a stlačte Enter.
 Vo vyplnení použite výber z katalógu podľa kódu alebo názvu, doplňte údaje
-a zadajte počet etikiet. Skontrolujte náhľad a profil média a potvrďte tlač.
+a zadajte počet etikiet. Skontrolujte náhľad a tlačiareň a potvrďte tlač.
 Zadané hodnoty platia len pre tlačovú úlohu. Šablóna zostáva iba na čítanie.
 Pracovisko vrátane katalógu funguje bez internetu.
 
@@ -925,7 +925,10 @@ Podrobnosti a obmedzenia overenia: pribalený ACCESSIBILITY.md.
 EAN A TLAČ ZEBRA
 Nové etikety majú väčší popis kódu; staršie uložené veľkosti sa nemenia.
 ITF-14 a EAN-14 / GS1-128 (01) sú samostatné voľby. Identifikátor (01) sa doplní automaticky.
-V karte Zebra možno zapnúť priamu Zebra ZPL tlač a uložiť DPI aj voliteľnú tmavosť 0–30 do profilu média.
+Na karte Tlač zvoľte Zebra ZPL iba pre kompatibilné zariadenie. Vyberte 203,
+300 alebo 600 DPI, prípadne zadajte presnú hodnotu. Tmavosť nastavíte
+posuvníkom alebo číslom od 0 do 30. Vypnutá voľba ponechá nastavenie
+tlačiarne. Nula výslovne nastaví najnižšiu tmavosť.
 Podrobnosti, obmedzenia a skúšobné doladenie: pribalený BARCODES_ZEBRA.md.
 
 PRIAMA ÚPRAVA TEXTU
@@ -939,8 +942,9 @@ Koliesko mení číselné pole alebo zatvorenú rozbaľovaciu ponuku až po klik
 do poľa a počas jeho zamerania. Samotné prejdenie myšou alebo klávesom Tab
 hodnotu nezmení; posúva sa nadradený panel. Po opustení poľa treba opäť kliknúť.
 Otvorený zoznam možno posúvať aj po otvorení klávesnicou. Písanie a šípky fungujú.
-Pri malom okne a veľkom písme sú horné tlačové nastavenia aj obsah kariet posúvateľné.
-Korekcie, mierka, DPI, tmavosť Zebra a ignorovanie okrajov majú vysvetlenia priamo v okne.
+V malom okne sa podľa potreby posúva obsah aktívnej karty. Spodné tlačidlá
+zostávajú dostupné aj pri veľkom písme. Vysvetlenia nastavení sú v bublinách
+a v prístupných opisoch pre čítačky obrazovky.
 
 HISTÓRIA TLAČE
 Nástroje → Kontrola a údržba → História tlače zobrazí pokusy o odoslanie tlače.

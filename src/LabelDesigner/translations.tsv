@@ -1644,8 +1644,9 @@ Vytvoriť skratku…	Create shortcut…	Vytvořit zástupce…	Parancsikon létr
 Skratka Windows (*.lnk)	Windows shortcut (*.lnk)	Zástupce Windows (*.lnk)	Windows-parancsikon (*.lnk)
 Skratka tlačového pracoviska bola vytvorená.	The print station shortcut was created.	Zástupce tiskového pracoviště byl vytvořen.	A nyomtatóállomás parancsikonja elkészült.
 Najprv uložte šablónu do knižnice.	Save a template in the library first.	Nejprve uložte šablonu do knihovny.	Először mentsen egy sablont a könyvtárba.
-Najprv uložte profil média v nastaveniach tlače.	Save a media profile in print settings first.	Nejprve uložte profil média v nastavení tisku.	Először mentsen egy médiaprofilt a nyomtatási beállításokban.
-Vyberte šablónu a profil média. Opätovným pripnutím zmeníte jej profil.	Select a template and media profile. Pin it again to change its profile.	Vyberte šablonu a profil média. Opětovným připnutím profil změníte.	Válasszon sablont és médiaprofilt. A profil módosításához rögzítse újra a sablont.
+Najprv vyberte tlačiareň v náhľade tlače.	Select a printer in print preview first.	Nejprve vyberte tiskárnu v náhledu tisku.	Először válasszon nyomtatót a nyomtatási előnézetben.
+Vyberte šablónu a tlačiareň. Priradenie zmeníte opätovným pripnutím.	Choose a template and printer. Pin again to change the assignment.	Vyberte šablonu a tiskárnu. Přiřazení změníte opětovným připnutím.	Válasszon sablont és nyomtatót. A hozzárendelés ismételt rögzítéssel módosítható.
+Nastavenia pripnutej tlačiarne chýbajú.	The pinned printer settings are missing.	Chybí nastavení připnuté tiskárny.	Hiányoznak a rögzített nyomtató beállításai.
 Nastavenia tlačového pracoviska sa zmenili v inom okne. Zatvorte a znova otvorte nastavenia.	Print station settings changed in another window. Close and reopen setup.	Nastavení tiskového pracoviště se změnilo v jiném okně. Zavřete a znovu otevřete nastavení.	A nyomtatóállomás beállításai egy másik ablakban változtak. Zárja be, majd nyissa meg újra a beállításokat.
 Neplatné nastavenia tlačového pracoviska.	Invalid print station settings.	Neplatné nastavení tiskového pracoviště.	A nyomtatóállomás beállításai érvénytelenek.
 Pripnite šablóny v nastavení tlačového pracoviska v editore.	Pin templates in print station setup in the editor.	Připněte šablony v nastavení tiskového pracoviště v editoru.	Rögzítsen sablonokat a szerkesztő nyomtatóállomás-beállításaiban.
@@ -1806,3 +1807,11 @@ Priečinok	Folder	Složka	Mappa
 Nový súbor	New file	Nový soubor	Új fájl
 Uložiť vybrané	Save selected	Uložit vybrané	Kijelöltek mentése
 Zahodiť všetky zmeny	Discard all changes	Zahodit všechny změny	Összes módosítás elvetése
+Rozšírené	Advanced	Pokročilé	Speciális
+Spôsob tlače	Print method	Způsob tisku	Nyomtatási mód
+Znížiť počet	Decrease quantity	Snížit počet	Mennyiség csökkentése
+Zvýšiť počet	Increase quantity	Zvýšit počet	Mennyiség növelése
+Korekcia platí pre túto tlačiareň a rozmer.	The correction applies to this printer and size.	Korekce platí pro tuto tiskárnu a rozměr.	A korrekció erre a nyomtatóra és méretre érvényes.
+Nastavenia tlačiarne sa nepodarilo uložiť.	Could not save printer settings.	Nastavení tiskárny se nepodařilo uložit.	Nem sikerült menteni a nyomtató beállításait.
+Zaseknutý papier	Paper jam	Zaseknutý papír	Papírelakadás
+Bez hlásených chýb	No reported errors	Bez hlášených chyb	Nincs jelzett hiba

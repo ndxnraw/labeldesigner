@@ -456,16 +456,18 @@ The additional suites cover CSV/XLSX batch data, workspace dialogs, undo/redo,
 recovery, embedded images, QR/Data Matrix decoding and multipage export.
 `PrintMediaTests` covers nonblocking media mismatch, independent vector previews,
 optional application clipping (preserving device clipping), physical dimensions,
-legacy profile migration, multiple media per printer, and real UI profile switching.
+legacy profile migration, manual paper selection and separate per-device storage.
 It uses Microsoft Print to PDF capabilities and bitmap rendering; no print job is submitted.
 `PrintCalibrationTests` covers measured baseline recovery, adaptive crosshair targets,
 legacy scale defaults, validation and independent profiles, corrected raster geometry
-and hard-margin order, output-approval invalidation, real profile UI integration,
+and hard-margin order, output-approval invalidation, size-specific device corrections,
 wizard confirmation/invalid measurement behavior, scrolling at 100/125/150/200%
 synthetic layout scales in all four languages, diagnostic privacy, invariant numeric
 output, bounded rotation and failure-safe logging. Synthetic layout scaling is not a
 physical monitor DPI transition. No physical print job is submitted.
-`PrintPreviewTests` covers bounded session artwork/geometry reuse, five-second
+`PrintPreviewTests` checks the two-tab print window at 980 × 680 and 200% font,
+keyboard access, fixed actions, Windows/ZPL switching, DPI presets and synchronized
+darkness controls including zero and disabled override. It also checks bounded session artwork/geometry reuse, five-second
 expiry, printer refresh and opaque driver-property invalidation, independent image
 ownership, exact cached/uncached raster equivalence, plan recalculation and mutable
 external plans, allocation-failure fallback, UI heartbeat under a blocked driver,

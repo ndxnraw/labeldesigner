@@ -53,32 +53,20 @@
 
 ## Tlačové okno
 
-Väčšie okno ponecháva tlačiareň, opakovania, súhrn, náhľad a akcie tlače prístupné.
-Vedľajšie nastavenia sú v kartách:
+Hore vyberiete tlačiareň, obnovíte zoznam a otvoríte vlastnosti ovládača.
+Stav sa načíta na pozadí, ak ho Windows poskytne. Spodný riadok obsahuje
+počet opakovaní, návrat, skúšobnú tlač a tlač s celkovým počtom etikiet.
+Pri nedostatku miesta zostanú vedľajšie akcie dostupné cez ikony s opismi.
 
 | Karta | Obsah |
 | --- | --- |
-| Médium | Papier, orientácia, profily, vlastnosti ovládača, rozmery dokumentu, ignorovanie hlásenej tlačiteľnej oblasti |
-| Kalibrácia | Korekcie X/Y, mierky a sprievodca skúšobným výtlačkom |
-| Zebra | Režim ZPL, DPI a voliteľná tmavosť |
-| Detaily | Presné rozmery, mierka, diagnostika a údaje pripravenej tlačovej úlohy |
+| Tlač | Rozmery dokumentu, papier, orientácia, Windows alebo Zebra ZPL s DPI a voliteľnou tmavosťou |
+| Rozšírené | Posun a mierka X/Y, okraje ovládača, kalibrácia, diagnostika a kontrola čitateľnosti |
 
-Obsah kariet je posúvateľný. Kontrola výstupu, upozornenia na papier, potvrdenie
-používateľa, profily, zrušenie a obmedzenia kalibračného režimu zostávajú zachované.
-Prepnutie karty nemení nastavenia ani nevytvára nový náhľad. Neodosiela sa žiadna
-úloha bez pôvodnej predtlačovej kontroly.
-
-Samostatné tlačidlo „Kontrola výstupu“ je odstránené; kontrolu otvorí tlačidlo
-Tlačiť. Šírka názvov kariet sa riadi prekladom a veľkosťou písma. Pri nedostatku
-miesta sa karty rozložia do viacerých riadkov, aby sa názov Kalibrácia neorezával.
-
-Výber tlačiarne, ikona obnovenia a počet opakovaní sú pevne nad kartami.
-Pri pretečení sa posúva iba obsah aktívnej karty. Korekcie X/Y a mierky X/Y
-sú vedľa seba. Karta Zebra zobrazí DPI po zapnutí režimu ZPL a hodnotu
-tmavosti po zapnutí jej nastavenia. Spodné tlačové príkazy zostávajú viditeľné.
-Popisy sa zalamujú podľa dostupnej šírky a veľkosti písma.
-Rozbaľovacie ponuky poskytujú rodičovskému rozloženiu skutočnú výšku natívneho
-poľa, vrátane zmien písma oboma smermi.
+Pri bežnej tlači sa predvolí rozmer dokumentu. Papier možno zmeniť v zozname.
+Voľby zariadenia sa ukladajú lokálne do `print-settings.xml`. Staršie explicitné
+priradenia sa naďalej načítajú samostatne. Prepnutie karty nevyvolá novú
+prípravu náhľadu. Pred odoslaním úlohy sa zobrazí kontrola výstupu.
 
 Pri korekciách, mierke, ignorovaní okrajov ovládača, DPI a tmavosti Zebra sú
 stručné lokálne vysvetlenia v štyroch jazykoch. Tie isté texty sú dostupné ako

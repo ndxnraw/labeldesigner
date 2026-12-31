@@ -60,6 +60,9 @@ public class PrintCanvas:ScrollableControl {
 }
 internal sealed class PrintResult:IDisposable {
  public OutputPlan ProofPlan;
+ public string DeviceStatus;
+ public bool StatusRead;
+ public decimal? StoredHeat;
  public RectangleF[] LabelBounds;
  public ZebraSettings Zebra;public PreviewTrace Trace;public PrintDiagnostics Diagnostics;public PreflightReport Report;public bool RequiresReview;public string ProfileWarning;public PrinterProfile Profile;public bool IgnoreDriverMargins;public double OffsetX,OffsetY,ScaleX=1,ScaleY=1;public Image Image;public SizeF Paper;public RectangleF Printable;public string[] Printers,Warnings;public PaperSize[] Papers;public PrinterSettings Printer;public PageSettings Settings;public int Count;public string Error;public bool Sent,Cancelled;public string HistoryWarning;public PrintPanel.ReadabilityRun Readability;
  public void Dispose(){if(Image!=null){Image.Dispose();Image=null;}}
@@ -69,7 +72,7 @@ public partial class PrintPanel:UserControl {
  string initialPrinterName;OutputPlan outputPlan;LabelSettings snapshot;readonly LabelSettings sourceTemplate;readonly PrintCanvas preview=new PrintCanvas();
  readonly Label stationMediaCaption=new Label{AutoSize=true,Visible=false,UseMnemonic=false,Name="printStationOutputMedia"};
  readonly Label zebraPreviewCaption=new Label{AutoSize=true,Visible=false,UseMnemonic=false,Name="zebraPreviewCaption"};
- readonly ModernComboBox printers=new ModernComboBox(),zoom=new ModernComboBox(),papers=new ModernComboBox();
+ readonly ModernComboBox printers=new PrinterPicker(),zoom=new ModernComboBox(),papers=new ModernComboBox();
  readonly NumericUpDown copies=new ClickWheelNumericUpDown(),page=new ClickWheelNumericUpDown();readonly CheckBox landscape=new CheckBox();
  readonly ModernButton print=new ModernButton();ModernButton printBack;readonly Label info=new Label(),paperInfo=new Label(),pageTotal=new Label();readonly ToolTip printerTip=new UiToolTip();
  readonly FlowLayoutPanel pageTools=new FlowLayoutPanel();readonly System.Windows.Forms.Timer debounce=new System.Windows.Forms.Timer{Interval=200};
@@ -84,35 +87,59 @@ public partial class PrintPanel:UserControl {
   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));Controls.Add(layout);
   var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,400));body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.Controls.Add(body,0,0);
   var side=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0,0,12,0)};side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));side.RowStyles.Add(new RowStyle(SizeType.AutoSize));side.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.Controls.Add(side,0,0);BuildPrintBasics(side);
-  printers.DropDown+=delegate{int width=printers.Width;foreach(var item in printers.Items)width=Math.Max(width,TextRenderer.MeasureText(Convert.ToString(item),printers.Font).Width+40);printers.DropDownWidth=Math.Min(width,Screen.FromControl(this).WorkingArea.Width-40);};
-  jobSummary.AutoSize=true;jobSummary.MaximumSize=new Size(270,0);jobSummary.UseMnemonic=false;jobSummary.AccessibleName=Loc.T("Súhrn výstupu");UpdateOutputSummary();
+  void SizeColumns(){
+   int normal=LogicalToDeviceUnits(400);
+   body.ColumnStyles[0].Width=Math.Min(Math.Max(normal,Font.Height*10),Math.Max(1,body.Width*45/100));
+  }
+  body.SizeChanged+=delegate{SizeColumns();};
+  FontChanged+=delegate{SizeColumns();};
+  jobSummary.AutoSize=true;jobSummary.MaximumSize=new Size(270,0);jobSummary.UseMnemonic=false;jobSummary.AccessibleName=Loc.T("Súhrn výstupu");
   OrganizePrintSettings(side);
-  var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.Controls.Add(right,1,0);var tools=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Padding=new Padding(4)};right.Controls.Add(tools,0,0);
+  var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4};right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));body.Controls.Add(right,1,0);var tools=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Padding=new Padding(4)};right.Controls.Add(tools,0,0);
   BuildPreviewModes(tools);
-  pageTools.AutoSize=true;pageTools.Visible=false;pageTools.Controls.Add(new Label{Text=Loc.T("Strana:"),AutoSize=true});page.Minimum=page.Maximum=1;page.Width=65;pageTools.Controls.Add(page);pageTotal.AutoSize=true;pageTools.Controls.Add(pageTotal);tools.Controls.Add(pageTools);BuildProofAction(tools);var jobFields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(8,0,8,4),Margin=Padding.Empty};
+  pageTools.AutoSize=true;pageTools.Visible=false;pageTools.Controls.Add(new Label{Text=Loc.T("Strana:"),AutoSize=true});page.Minimum=page.Maximum=1;page.Width=65;pageTools.Controls.Add(page);pageTotal.AutoSize=true;pageTools.Controls.Add(pageTotal);tools.Controls.Add(pageTools);var jobFields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(8,0,8,4),Margin=Padding.Empty};
   jobFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
   jobSummary.Font=UiFonts.Get(Font.Size,FontStyle.Bold);
   FontChanged+=delegate{jobSummary.Font=UiFonts.Get(Font.Size,FontStyle.Bold);};
   zebraPreviewCaption.Text=Loc.T("Čiernobiely náhľad Zebra (ZPL)");
   Add(jobFields,zebraPreviewCaption);
   Add(jobFields,jobSummary);
-  InitializeJobInfo(printDetails,jobFields,plan!=null);
+  InitializeJobInfo(printDetails,printDetails,plan!=null);
   jobBreakdown.AutoSize=true;
   jobBreakdown.UseMnemonic=false;
   Add(printDetails,jobBreakdown);
   right.Controls.Add(jobFields,0,1);
   preview.Dock=DockStyle.Fill;right.Controls.Add(preview,0,2);
-  var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,AutoSize=true,MinimumSize=new Size(0,60)};footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));layout.Controls.Add(footer,0,1);info.Dock=DockStyle.Fill;info.AutoEllipsis=true;info.TextAlign=ContentAlignment.MiddleLeft;footer.Controls.Add(info,0,0);var actions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,WrapContents=false};footer.Controls.Add(actions,1,0);printBack=Button(Loc.T("Späť do editora"),Back);printBack.Width=160;actions.Controls.Add(printBack);print.AutoSize=true;print.AutoSizeMode=AutoSizeMode.GrowAndShrink;print.MinimumSize=new Size(130,42);print.FlatStyle=FlatStyle.Flat;print.Click+=delegate{Submit();};actions.Controls.Add(print);print.Enabled=false;BuildRepairAction(actions);
-  printers.SelectedIndexChanged+=delegate{if(!updating)SelectPrinter(Convert.ToString(printers.SelectedItem));};papers.SelectedIndexChanged+=delegate{if(!updating&&selectedPage!=null&&papers.SelectedItem is PaperSize){selectedPage.PaperSize=(PaperSize)papers.SelectedItem;Schedule();}};landscape.CheckedChanged+=delegate{if(!updating&&selectedPage!=null){selectedPage.Landscape=landscape.Checked;Schedule();}};page.ValueChanged+=delegate{if(!updating)Schedule();};debounce.Tick+=delegate{debounce.Stop();StartRequest(false,false);};info.Text=Loc.T("Načítavam tlačiarne…");
+  info.Dock=DockStyle.Fill;
+  info.AutoEllipsis=true;
+  info.TextAlign=ContentAlignment.MiddleLeft;
+  info.Height=Font.Height+8;
+  info.FontChanged+=delegate{info.Height=info.Font.Height+8;};
+  right.Controls.Add(info,0,3);
+  BuildPrintFooter(layout);
+  UpdateOutputSummary();
+  printers.SelectedIndexChanged+=delegate{if(!updating)SelectPrinter(Convert.ToString(printers.SelectedItem));};
+  papers.SelectedIndexChanged+=delegate{
+   if(updating||selectedPage==null||papers.SelectedItem is not PaperSize size)return;
+   if(ReferenceEquals(size,documentChoice)){UseDocumentPaper();return;}
+   selectedPage.PaperSize=size;
+   MatchDeviceCalibration();
+   Schedule();
+  };
+  landscape.CheckedChanged+=delegate{
+   if(updating||selectedPage==null)return;
+   selectedPage.Landscape=landscape.Checked;
+   MatchDeviceCalibration();
+   Schedule();
+  };
+  page.ValueChanged+=delegate{if(!updating)Schedule();};debounce.Tick+=delegate{debounce.Stop();StartRequest(false,false);};info.Text=Loc.T("Načítavam tlačiarne…");
  }
  public static LabelSettings CloneLabel(LabelSettings source){using(var stream=new System.IO.MemoryStream()){var xml=new System.Xml.Serialization.XmlSerializer(typeof(LabelSettings));xml.Serialize(stream,source.WithoutCatalog());stream.Position=0;return (LabelSettings)xml.Deserialize(stream);}}
  internal void UseActualSizeSheet(){
   actualSizeSheet=true;
   LimitToSingleRun();
   offsetX.Enabled=offsetY.Enabled=scaleX.Enabled=scaleY.Enabled=calibrationLaunch.Enabled=false;
-  saveMediaProfile.Enabled=deleteMediaProfile.Enabled=false;
-  profileName.ReadOnly=true;
-  UpdateMediaProfileVisibility();
+  calibrationLaunch.Visible=false;
   printBack.Text=Loc.T("Späť na hárok");
   UpdateZebraEnabled();
  }
@@ -120,9 +147,9 @@ public partial class PrintPanel:UserControl {
   UseRoutedMedia(profile);
   stationMediaLocked=true;
   printers.Enabled=false;
-  refreshPrinters.Visible=false;
+  refreshPrinters.Visible=driverProperties.Visible=false;
   advancedFields.Visible=false;
-  stationMediaCaption.Text=Loc.T("Profil média")+" · "+profile.DisplayName;
+  stationMediaCaption.Text=profile.Device!=null?profile.DisplayName:Loc.T("Profil média")+" · "+profile.DisplayName;
   stationMediaCaption.Visible=true;
   printBack.Text=Loc.T("Späť na náhľad");
  }
@@ -131,17 +158,21 @@ public partial class PrintPanel:UserControl {
  static ModernButton Button(string text,Action action){var b=new ModernButton{Text=text,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,MinimumSize=new Size(0,38),FlatStyle=FlatStyle.Flat};b.Click+=delegate{action();};return b;}
  public void Style(Action<Control> apply,bool dark){calibrationStyle=apply;calibrationDark=dark;apply(this);preview.BackColor=dark?Color.FromArgb(14,21,32):Color.FromArgb(233,237,243);print.BackColor=StudioTheme.Accent;print.ForeColor=Color.White;print.FlatAppearance.BorderColor=StudioTheme.Accent;}
  void Schedule(){if(sending)return;readabilityButton.Enabled=false;printDiagnostics=null;diagnosticsButton.Enabled=false;currentReport=null;version++;print.Enabled=false;UpdateRepairAction();zebraPreviewCaption.Visible=false;preview.ClearPages();info.Text=Loc.T("Pripravujem náhľad…");debounce.Stop();debounce.Start();}
- public void SelectPrinter(string name){if(sending||calibrationTargetMode||stationMediaLocked)return;InvalidatePreviewCache();requestedProfile=null;routedProfile=null;selectedPrinter=null;selectedPage=null;knownPapers=null;updating=true;try{ApplyZebra(new ZebraSettings{Dpi=snapshot.Dpi});if(!string.IsNullOrEmpty(name)&&!printers.Items.Contains(name))printers.Items.Add(name);printers.SelectedItem=name;profileName.Clear();RefreshProfiles(name,null);}finally{updating=false;}printerTip.SetToolTip(printers,name);StartRequest(false,false,name);}
+ public void SelectPrinter(string name){if(sending||calibrationTargetMode||stationMediaLocked)return;InvalidatePreviewCache();requestedProfile=null;routedProfile=null;selectedPrinter=null;selectedPage=null;knownPapers=null;updating=true;try{ApplyZebra(new ZebraSettings{Dpi=snapshot.Dpi});if(!string.IsNullOrEmpty(name)&&!printers.Items.Contains(name))printers.Items.Add(name);printers.SelectedItem=name;assignedMediaName=null;zebraDarknessOverride.Checked=false;zebraDarkness.Value=10;deviceStatus.Text=Loc.T("Tlačiareň");}finally{updating=false;}printerTip.SetToolTip(printers,name);StartRequest(false,false,name);}
  public void RefreshPreview(){StartRequest(false,false);}
  void StartRequest(bool discover,bool send){StartRequest(discover,send,null);}
  void StartRequest(bool discover,bool send,string requested)=>RunPrintRequest(discover,send,requested);
  void RunPrintRequest(bool discover,bool send,string requested,OutputPlan proofPlan=null,string proofApproval=null){if(closed||sending&&!send)return;
-  bool proof=proofPlan!=null;if(jobError!=null){print.Enabled=false;info.Text=jobError;return;}var trace=new PreviewTrace();if(discover)InvalidatePreviewCache();int setupRevision=driverRevision;debounce.Stop();int ticket=++version;string name=requested??Convert.ToString(printers.SelectedItem);var printer=selectedPrinter==null?null:(PrinterSettings)selectedPrinter.Clone();var settings=selectedPage==null?null:(PageSettings)selectedPage.Clone();var cachedPapers=discover?null:knownPapers;int index=(int)page.Value-1;short count=(short)copies.Value;double correctionX=(double)offsetX.Value,correctionY=(double)offsetY.Value,correctionScaleX=(double)scaleX.Value/100,correctionScaleY=(double)scaleY.Value/100;bool ignoreMargins=ignoreDriverMargins.Checked;var zebra=ReadZebra();var sendZebra=zebraSender;var profile=requestedProfile??(printer==null?routedProfile:null);requestedProfile=null;if(printer==null&&profile!=null)name=profile.Printer;bool useDocumentMedia=routedMedia;var availableProfiles=profiles==null||useDocumentMedia?null:new List<PrinterProfile>(profiles.Profiles);if(profile==null&&!useDocumentMedia&&profiles!=null&&!string.IsNullOrEmpty(name))profile=profiles.Find(name);if(profile!=null)profile=profile.Copy();
+  bool proof=proofPlan!=null;if(jobError!=null){print.Enabled=false;info.Text=jobError;return;}var trace=new PreviewTrace();if(discover)InvalidatePreviewCache();int setupRevision=driverRevision;debounce.Stop();int ticket=++version;string name=requested??Convert.ToString(printers.SelectedItem);var printer=selectedPrinter==null?null:(PrinterSettings)selectedPrinter.Clone();var settings=selectedPage==null?null:(PageSettings)selectedPage.Clone();var cachedPapers=discover?null:knownPapers;int index=(int)page.Value-1;short count=(short)copies.Value;double correctionX=(double)offsetX.Value,correctionY=(double)offsetY.Value,correctionScaleX=(double)scaleX.Value/100,correctionScaleY=(double)scaleY.Value/100;bool ignoreMargins=ignoreDriverMargins.Checked;var zebra=ReadZebra();var sendZebra=zebraSender;var profile=requestedProfile??(printer==null?routedProfile:null);requestedProfile=null;if(printer==null&&profile!=null)name=profile.Printer;if(profile!=null)profile=profile.Copy();
+  var pinnedDevice=profile?.Device;
+  if(pinnedDevice!=null)profile=null;
+  bool restore=RememberDevice&&profile==null;
+  var last=restore&&devices.Count>0?devices[^1]:null;
   bool fixedSheet=actualSizeSheet;
   if(calibrationTargetMode||fixedSheet){correctionX=correctionY=0;correctionScaleX=correctionScaleY=1;count=1;}
   if(proof)count=1;
   else{printDiagnostics=null;diagnosticsButton.Enabled=false;}
-  busy=true;print.Enabled=false;UpdateRepairAction();if(!send&&!proof){zebraPreviewCaption.Visible=false;preview.ClearPages();}info.Text=Loc.T(send?"Odosielam do tlačiarne…":discover?"Načítavam tlačiarne…":"Pripravujem náhľad…");if(send||proof){sending=true;if(proof)page.Enabled=false;UpdateZebraEnabled();refreshPrinters.Enabled=printers.Enabled=papers.Enabled=landscape.Enabled=copies.Enabled=mediaProfiles.Enabled=ignoreDriverMargins.Enabled=offsetX.Enabled=offsetY.Enabled=scaleX.Enabled=scaleY.Enabled=false;}
+  busy=true;print.Enabled=false;UpdateRepairAction();if(!send&&!proof){zebraPreviewCaption.Visible=false;preview.ClearPages();}info.Text=Loc.T(send?"Odosielam do tlačiarne…":discover?"Načítavam tlačiarne…":"Pripravujem náhľad…");if(send||proof){sending=true;if(proof)page.Enabled=false;UpdateZebraEnabled();refreshPrinters.Enabled=printers.Enabled=papers.Enabled=landscape.Enabled=copies.Enabled=ignoreDriverMargins.Enabled=offsetX.Enabled=offsetY.Enabled=scaleX.Enabled=scaleY.Enabled=false;}
   var renderLabel=CloneLabel(snapshot);var renderPlan=proofPlan??outputPlan;var cachedReadability=!proof&&ownsPreparedPlan?readability:null;if(!proof)readabilityButton.Enabled=false;
   var history=send&&!proof&&!calibrationTargetMode?printHistory:null;
   bool keepCopy=archivePrint.Checked;
@@ -150,7 +181,7 @@ public partial class PrintPanel:UserControl {
   Action recorded=recoveryRecorded;
   var recoveryApproval=approvedRecovery;
   if(!proof)approvedRecovery=null;
-  string historyName=profileName.Text.Trim(), historyPaper=papers.Text;
+  string historyName=assignedMediaName??"", historyPaper=papers.Text;
   string accepted=proof?proofApproval:approvedFingerprint;trace.Captured=trace.Now;
   PrintWorker.Queue(this,delegate{
    trace.Started=trace.Now;
@@ -165,7 +196,48 @@ public partial class PrintPanel:UserControl {
    bool recoveryRefused=false;
    try{
    if(discover){var list=new List<string>();foreach(string item in PrinterSettings.InstalledPrinters)list.Add(item);result.Printers=list.ToArray();}
-   trace.Discovered=trace.Now;bool printerWasDiscovered=printer==null;using(var doc=new LabelPrintDocument(renderLabel,renderPlan)){if(printer==null){printer=new PrinterSettings();if(!string.IsNullOrEmpty(name))printer.PrinterName=name;if(profile==null&&availableProfiles!=null){var saved=availableProfiles.FindLast(p=>string.Equals(p.Printer,printer.PrinterName,StringComparison.OrdinalIgnoreCase));if(saved!=null)profile=saved.Copy();}settings=(PageSettings)printer.DefaultPageSettings.Clone();settings.Margins=new Margins(0,0,0,0);PrinterPageGeometry.FreezePaper(settings);correctionX=correctionY=0;correctionScaleX=correctionScaleY=1;ignoreMargins=false;if(profile!=null){new PrintCalibration{X=profile.X,Y=profile.Y,ScaleX=profile.ScaleX,ScaleY=profile.ScaleY}.Validate();result.Profile=profile;zebra=ProfileZebra(profile);correctionX=profile.X;correctionY=profile.Y;correctionScaleX=profile.ScaleX;correctionScaleY=profile.ScaleY;ignoreMargins=profile.IgnoreDriverMargins;settings.Landscape=profile.Landscape;bool found=false;result.Papers=ReadPreviewPapers(printer,trace);foreach(PaperSize size in result.Papers)if(size.PaperName==profile.Paper&&size.Width==profile.Width&&size.Height==profile.Height){settings.PaperSize=size;found=true;break;}if(!found){settings.PaperSize=new PaperSize(profile.Paper??profile.DisplayName,profile.Width,profile.Height);result.ProfileWarning=Loc.T("Profil používa vlastné rozmery média. Overte ich v nastavení ovládača.");}}else if(useDocumentMedia){settings.PaperSize=DocumentPaper(renderPlan.Width,renderPlan.Height,settings.Landscape);}}
+   trace.Discovered=trace.Now;
+   bool printerWasDiscovered=printer==null;
+   using(var doc=new LabelPrintDocument(renderLabel,renderPlan)){
+    if(printerWasDiscovered){
+     printer=new PrinterSettings();
+     if(string.IsNullOrEmpty(name)&&last!=null&&result.Printers!=null&&
+        Array.Exists(result.Printers,last.Matches))name=last.Printer;
+     if(!string.IsNullOrEmpty(name))printer.PrinterName=name;
+     settings=(PageSettings)printer.DefaultPageSettings.Clone();
+     settings.Margins=new Margins(0,0,0,0);
+     PrinterPageGeometry.FreezePaper(settings);
+     correctionX=correctionY=0;correctionScaleX=correctionScaleY=1;ignoreMargins=false;
+     result.Papers=ReadPreviewPapers(printer,trace);
+     if(profile!=null){
+      new PrintCalibration{X=profile.X,Y=profile.Y,ScaleX=profile.ScaleX,ScaleY=profile.ScaleY}.Validate();
+      result.Profile=profile;
+      zebra=ProfileZebra(profile);
+      correctionX=profile.X;correctionY=profile.Y;
+      correctionScaleX=profile.ScaleX;correctionScaleY=profile.ScaleY;
+      ignoreMargins=profile.IgnoreDriverMargins;
+      settings.Landscape=profile.Landscape;
+      var native=Array.Find(result.Papers,size=>size.PaperName==profile.Paper&&
+       size.Width==profile.Width&&size.Height==profile.Height);
+      settings.PaperSize=native??new PaperSize(profile.Paper??profile.DisplayName,profile.Width,profile.Height);
+     }else{
+      var desired=DocumentPaper(renderPlan.Width,renderPlan.Height,settings.Landscape);
+      settings.PaperSize=Array.Find(result.Papers,size=>size.Width==desired.Width&&size.Height==desired.Height)??desired;
+      var device=pinnedDevice??(restore?devices.FindLast(d=>d.Matches(printer.PrinterName)):null);
+      if(device!=null){
+       zebra=device.Transport();
+       result.StoredHeat=device.Darkness;
+       if(device.Fits(desired.Width,desired.Height,settings.Landscape)){
+        correctionX=device.X;correctionY=device.Y;
+        correctionScaleX=device.ScaleX;correctionScaleY=device.ScaleY;
+       }
+      }
+     }
+    }
+    if(discover||printerWasDiscovered||cachedPapers==null&&!send&&!proof){
+     result.StatusRead=true;
+     result.DeviceStatus=WindowsPrintQueueSource.ReadStatus(printer.PrinterName);
+    }
    if(fixedSheet){
     correctionX=correctionY=0;
     correctionScaleX=correctionScaleY=1;
@@ -182,8 +254,11 @@ public partial class PrintPanel:UserControl {
      }
     }
    }
-   doc.OffsetX=correctionX;doc.OffsetY=correctionY;doc.ScaleX=correctionScaleX;doc.ScaleY=correctionScaleY;doc.IgnoreDriverMargins=ignoreMargins;result.Zebra=zebra.Copy();result.IgnoreDriverMargins=ignoreMargins;result.OffsetX=correctionX;result.OffsetY=correctionY;result.ScaleX=correctionScaleX;result.ScaleY=correctionScaleY;printer.Copies=count;doc.PrinterSettings=printer;doc.DefaultPageSettings=settings;var readyPage=(PageSettings)settings.Clone();readyPage.PaperSize=settings.PaperSize;readyPage.Landscape=settings.Landscape;result.Printer=(PrinterSettings)printer.Clone();result.Settings=readyPage;if(cachedPapers!=null)result.Papers=cachedPapers;else if(result.Papers==null)result.Papers=ReadPreviewPapers(printer,trace);if(!Array.Exists(result.Papers,size=>size.Width==settings.PaperSize.Width&&size.Height==settings.PaperSize.Height))result.ProfileWarning=Loc.T("Profil používa vlastné rozmery média. Overte ich v nastavení ovládača.");result.Count=doc.PageCount;trace.Setup=trace.Now;
-    doc.ValidatePrinter();var geometry=PreviewGeometry(GeometryKey(printer,settings,setupRevision),settings,send||discover||proof,trace);result.Diagnostics=PrintDiagnostics.Capture(doc,geometry,count,zebra);result.Report=doc.InspectOutput(geometry);result.Readability=InspectReadability(result.Report,doc,geometry,zebra,renderLabel.Dpi,cachedReadability);ReviewZebra(result.Report,zebra,renderLabel.Dpi);if(result.ProfileWarning!=null)result.Report.AddWarning(result.ProfileWarning);result.Warnings=result.Report.Messages().ToArray();trace.Inspected=trace.Now;if(send&&(result.Report.Blocking||result.Report.Fingerprint!=accepted)){result.RequiresReview=true;DiagnosticLog.WritePrintTo(DiagnosticLog.DirectoryPath,result.Diagnostics,"review-required",null);}else if(send){
+   doc.OffsetX=correctionX;doc.OffsetY=correctionY;doc.ScaleX=correctionScaleX;doc.ScaleY=correctionScaleY;doc.IgnoreDriverMargins=ignoreMargins;result.Zebra=zebra.Copy();result.IgnoreDriverMargins=ignoreMargins;result.OffsetX=correctionX;result.OffsetY=correctionY;result.ScaleX=correctionScaleX;result.ScaleY=correctionScaleY;printer.Copies=count;doc.PrinterSettings=printer;doc.DefaultPageSettings=settings;var readyPage=(PageSettings)settings.Clone();readyPage.PaperSize=settings.PaperSize;readyPage.Landscape=settings.Landscape;result.Printer=(PrinterSettings)printer.Clone();result.Settings=readyPage;if(cachedPapers!=null)result.Papers=cachedPapers;else if(result.Papers==null)result.Papers=ReadPreviewPapers(printer,trace);result.Count=doc.PageCount;trace.Setup=trace.Now;
+    if((profile!=null||historyName.Length>0)&&!Array.Exists(result.Papers,
+     size=>size.Width==settings.PaperSize.Width&&size.Height==settings.PaperSize.Height))
+     result.ProfileWarning=Loc.T("Profil používa vlastné rozmery média. Overte ich v nastavení ovládača.");
+    doc.ValidatePrinter();var geometry=PreviewGeometry(GeometryKey(printer,settings,setupRevision),settings,send||discover||proof,trace);result.Diagnostics=PrintDiagnostics.Capture(doc,geometry,count,zebra);result.Report=doc.InspectOutput(geometry);result.Readability=InspectReadability(result.Report,doc,geometry,zebra,renderLabel.Dpi,cachedReadability);ReviewZebra(result.Report,zebra,renderLabel.Dpi,printer.PrinterName);if(result.ProfileWarning!=null)result.Report.AddWarning(result.ProfileWarning);result.Warnings=result.Report.Messages().ToArray();trace.Inspected=trace.Now;if(send&&(result.Report.Blocking||result.Report.Fingerprint!=accepted)){result.RequiresReview=true;DiagnosticLog.WritePrintTo(DiagnosticLog.DirectoryPath,result.Diagnostics,"review-required",null);}else if(send){
      if(sourceId!=null) {
       try { recoveryLease=history.BeginRecoverySend(sourceId,recoveryApproval); }
       catch { recoveryRefused=true; throw; }
@@ -211,24 +286,40 @@ public partial class PrintPanel:UserControl {
   });
  }
  void Deliver(int ticket,PrintResult result){lock(deliveryGate){if(closed||ticket!=version){result.Dispose();return;}if(delivery!=null)delivery.Dispose();delivery=result;}try{BeginInvoke((Action)delegate{PrintResult ready;lock(deliveryGate){if(delivery!=result)return;ready=delivery;delivery=null;}if(ready==null)return;using(ready){if(closed||ticket!=version)return;ready.Trace.Delivered=ready.Trace.Now;ApplyResult(ready);}});}catch(InvalidOperationException){lock(deliveryGate){if(delivery==result){delivery=null;result.Dispose();}}}}
- void ApplyResult(PrintResult result){if(result.ProofPlan!=null){ApplyProofResult(result);return;}ApplyReadability(result.Readability);printDiagnostics=result.Diagnostics;diagnosticsButton.Enabled=printDiagnostics!=null;ShowPrintDimensions(printDiagnostics);updating=true;try{scaleX.Value=Math.Max(80,Math.Min(120,(decimal)(result.ScaleX*100)));scaleY.Value=Math.Max(80,Math.Min(120,(decimal)(result.ScaleY*100)));offsetX.Value=Math.Max(-100,Math.Min(100,(decimal)result.OffsetX));offsetY.Value=Math.Max(-100,Math.Min(100,(decimal)result.OffsetY));if(result.Printers!=null){printers.Items.Clear();printers.Items.AddRange(result.Printers);}if(result.Printer!=null&&result.Papers!=null){selectedPrinter=result.Printer;selectedPage=result.Settings;knownPapers=result.Papers;string printerCaption=selectedPrinter.PrinterName;printerTip.SetToolTip(printers,printerCaption);if(!printers.Items.Contains(printerCaption))printers.Items.Add(printerCaption);printers.SelectedItem=printerCaption;papers.Items.Clear();PaperSize chosen=null;foreach(var size in result.Papers){papers.Items.Add(size);if(size.RawKind==selectedPage.PaperSize.RawKind&&size.Width==selectedPage.PaperSize.Width&&size.Height==selectedPage.PaperSize.Height)chosen=size;}if(chosen==null){chosen=selectedPage.PaperSize;papers.Items.Add(chosen);}papers.SelectedItem=chosen;landscape.Checked=selectedPage.Landscape;}
-   ignoreDriverMargins.Checked=result.IgnoreDriverMargins;if(result.Zebra!=null)ApplyZebra(result.Zebra);if(result.Profile!=null){profileName.Text=result.Profile.DisplayName;RefreshProfiles(result.Profile.Printer,result.Profile.DisplayName);}else if(routedMedia&&result.Printers!=null&&selectedPrinter!=null){RefreshProfiles(selectedPrinter.PrinterName,routedProfile?.DisplayName);}page.Maximum=Math.Max(1,result.Count);pageTools.Visible=result.Count>1;pageTotal.Text="/ "+result.Count;warnings=result.Warnings??new string[0];currentReport=result.Report;UpdateOutputSummary();
+ void ApplyResult(PrintResult result){if(result.ProofPlan!=null){ApplyProofResult(result);return;}ApplyReadability(result.Readability);printDiagnostics=result.Diagnostics;diagnosticsButton.Enabled=printDiagnostics!=null;ShowPrintDimensions(printDiagnostics);updating=true;try{scaleX.Value=Math.Max(80,Math.Min(120,(decimal)(result.ScaleX*100)));scaleY.Value=Math.Max(80,Math.Min(120,(decimal)(result.ScaleY*100)));offsetX.Value=Math.Max(-100,Math.Min(100,(decimal)result.OffsetX));offsetY.Value=Math.Max(-100,Math.Min(100,(decimal)result.OffsetY));if(result.Printers!=null){printers.Items.Clear();printers.Items.AddRange(result.Printers);}if(result.Printer!=null&&result.Papers!=null){selectedPrinter=result.Printer;selectedPage=result.Settings;knownPapers=result.Papers;string printerCaption=selectedPrinter.PrinterName;printerTip.SetToolTip(printers,printerCaption);if(!printers.Items.Contains(printerCaption))printers.Items.Add(printerCaption);printers.SelectedItem=printerCaption;papers.Items.Clear();
+    documentChoice=DocumentPaper(outputPlan.Width,outputPlan.Height,selectedPage.Landscape);
+    papers.Items.Add(documentChoice);
+    PaperSize chosen=selectedPage.PaperSize.PaperName==documentChoice.PaperName&&
+     selectedPage.PaperSize.Width==documentChoice.Width&&selectedPage.PaperSize.Height==documentChoice.Height?documentChoice:null;foreach(var size in result.Papers){papers.Items.Add(size);if(size.RawKind==selectedPage.PaperSize.RawKind&&size.Width==selectedPage.PaperSize.Width&&size.Height==selectedPage.PaperSize.Height)chosen=size;}if(chosen==null){chosen=selectedPage.PaperSize;papers.Items.Add(chosen);}papers.SelectedItem=chosen;landscape.Checked=selectedPage.Landscape;}
+   ignoreDriverMargins.Checked=result.IgnoreDriverMargins;
+   if(result.Zebra!=null)ApplyZebra(result.Zebra,result.StoredHeat);
+   if(result.StatusRead){
+    deviceStatus.Text=Loc.T("Tlačiareň")+(string.IsNullOrEmpty(result.DeviceStatus)?"":" · "+Loc.T(result.DeviceStatus));
+    deviceStatus.AccessibleDescription=printers.Text;
+   }
+   if(result.Profile!=null)assignedMediaName=result.Profile.DisplayName;
+   page.Maximum=Math.Max(1,result.Count);pageTools.Visible=result.Count>1;pageTotal.Text="/ "+result.Count;warnings=result.Warnings??new string[0];currentReport=result.Report;UpdateOutputSummary();
    if(result.Error!=null){info.Text=Loc.T(sending?"Tlač sa nepodarila: ":"Náhľad nie je dostupný: ")+result.Error;print.Enabled=false;}
    else if(result.RequiresReview){info.Text=Loc.T("Nastavenia alebo upozornenia sa zmenili. Skontrolujte výstup znova.");print.Enabled=currentReport!=null&&!currentReport.Blocking;}
    else if(result.Cancelled){info.Text=Loc.T("Tlač bola zrušená.");print.Enabled=true;}else if(result.Sent){info.Text=Loc.T("Úloha bola odoslaná do tlačového systému Windows.");print.Enabled=true;}
-   else{zebraPreviewCaption.Visible=result.Zebra?.Enabled==true;preview.SetPage(result.Image,result.Paper,result.Printable);result.Image=null;SetPreviewLabels(result.LabelBounds,(int)page.Value-1);info.Text=warnings.Length==0?Loc.T("Pripravené"):Loc.T(currentReport!=null&&currentReport.Blocking?"Výstup blokujú chyby":"Skontrolujte upozornenia")+" ("+warnings.Length+")";info.AccessibleDescription=string.Join("\r\n",warnings);printerTip.SetToolTip(info,info.AccessibleDescription);print.Enabled=currentReport!=null&&!currentReport.Blocking;PreviewBuilds++;}
+   else{zebraPreviewCaption.Visible=result.Zebra?.Enabled==true;preview.SetPage(result.Image,result.Paper,result.Printable);result.Image=null;SetPreviewLabels(result.LabelBounds,(int)page.Value-1);info.Text=warnings.Length==0?Loc.T("Pripravené"):Loc.T(currentReport!=null&&currentReport.Blocking?"Výstup blokujú chyby":"Skontrolujte upozornenia")+" ("+warnings.Length+")";info.AccessibleDescription=string.Join("\r\n",warnings);printerTip.SetToolTip(info,info.AccessibleDescription);print.Enabled=currentReport!=null&&!currentReport.Blocking;PreviewBuilds++;RememberPreview();}
   }finally{updating=false;FinishPrintRequest();}if(result.HistoryWarning!=null)info.Text+="  "+result.HistoryWarning;if(result.Trace!=null&&result.Error==null&&!result.Sent&&!result.Cancelled&&!result.RequiresReview)LastPreviewPerformance=new PreviewPerformance(result.Trace);if(PreviewReady!=null)PreviewReady(this,EventArgs.Empty);
   if(result.Sent)PrintSubmitted?.Invoke(result.HistoryWarning);
  }
  void FinishPrintRequest(){
   sending=false;busy=false;page.Enabled=true;printers.Enabled=!calibrationTargetMode&&!stationMediaLocked;
   refreshPrinters.Enabled=refreshPrinters.Visible=printers.Enabled;
-  papers.Enabled=landscape.Enabled=mediaProfiles.Enabled=ignoreDriverMargins.Enabled=!calibrationTargetMode;
+  papers.Enabled=landscape.Enabled=ignoreDriverMargins.Enabled=!calibrationTargetMode;
   offsetX.Enabled=offsetY.Enabled=scaleX.Enabled=scaleY.Enabled=!calibrationTargetMode&&!actualSizeSheet;
-  copies.Enabled=!calibrationTargetMode&&!actualSizeSheet&&copies.Maximum>1;driverProperties.Enabled=!calibrationTargetMode;
+  copies.Enabled=!calibrationTargetMode&&!actualSizeSheet&&copies.Maximum>1;driverProperties.Enabled=!calibrationTargetMode&&!stationMediaLocked;
   UpdateZebraEnabled();UpdateRepairAction();
  }
- public bool ConfigurePrinter(Func<PrintDialog,DialogResult> show){if(selectedPrinter==null||sending||busy||calibrationTargetMode||stationMediaLocked)return false;try{using(var dialog=new PrintDialog{PrinterSettings=(PrinterSettings)selectedPrinter.Clone(),UseEXDialog=true,AllowSomePages=false,AllowSelection=false,AllowCurrentPage=false,AllowPrintToFile=false}){dialog.PrinterSettings.DefaultPageSettings.PaperSize=selectedPage.PaperSize;dialog.PrinterSettings.DefaultPageSettings.Landscape=selectedPage.Landscape;dialog.PrinterSettings.Copies=(short)copies.Value;if(show(dialog)!=DialogResult.OK)return false;string previousPrinter=selectedPrinter.PrinterName;InvalidatePreviewCache();selectedPrinter=(PrinterSettings)dialog.PrinterSettings.Clone();selectedPage=(PageSettings)dialog.PrinterSettings.DefaultPageSettings.Clone();if(!string.Equals(previousPrinter,selectedPrinter.PrinterName,StringComparison.OrdinalIgnoreCase)){updating=true;try{ApplyZebra(new ZebraSettings{Dpi=snapshot.Dpi});}finally{updating=false;}}knownPapers=null;copies.Value=Math.Min(copies.Maximum,Math.Max(1,(int)selectedPrinter.Copies));StartRequest(false,false);return true;}}catch(Exception ex){info.Text=ex.Message;return false;}}
+ public bool ConfigurePrinter(Func<PrintDialog,DialogResult> show){if(selectedPrinter==null||sending||busy||calibrationTargetMode||stationMediaLocked)return false;try{using(var dialog=new PrintDialog{PrinterSettings=(PrinterSettings)selectedPrinter.Clone(),UseEXDialog=true,AllowSomePages=false,AllowSelection=false,AllowCurrentPage=false,AllowPrintToFile=false}){dialog.PrinterSettings.DefaultPageSettings.PaperSize=selectedPage.PaperSize;dialog.PrinterSettings.DefaultPageSettings.Landscape=selectedPage.Landscape;dialog.PrinterSettings.Copies=(short)copies.Value;if(show(dialog)!=DialogResult.OK)return false;string previousPrinter=selectedPrinter.PrinterName;InvalidatePreviewCache();selectedPrinter=(PrinterSettings)dialog.PrinterSettings.Clone();selectedPage=(PageSettings)dialog.PrinterSettings.DefaultPageSettings.Clone();if(!string.Equals(previousPrinter,selectedPrinter.PrinterName,StringComparison.OrdinalIgnoreCase)){updating=true;try{assignedMediaName=null;routedProfile=null;
+    var device=RememberDevice?devices.FindLast(d=>d.Matches(selectedPrinter.PrinterName)):null;
+    zebraDarknessOverride.Checked=false;
+    ApplyZebra(device?.Transport()??new ZebraSettings{Dpi=snapshot.Dpi},device?.Darkness);
+    offsetX.Value=offsetY.Value=0;scaleX.Value=scaleY.Value=100;ignoreDriverMargins.Checked=false;
+   }finally{updating=false;}}MatchDeviceCalibration();knownPapers=null;copies.Value=Math.Min(copies.Maximum,Math.Max(1,(int)selectedPrinter.Copies));StartRequest(false,false);return true;}}catch(Exception ex){info.Text=ex.Message;return false;}}
  void UpdateOutputSummary(){
   var summary=new OutputSummary(outputPlan,(int)copies.Value);
   string totals=string.Format(Loc.T("Etikety spolu: {0:N0} · Strany spolu: {1:N0}"),summary.TotalLabels,summary.TotalPages);
@@ -240,7 +331,8 @@ public partial class PrintPanel:UserControl {
   if(currentReport==null||sending||busy)return;
   var report=currentReport;
   var owner=FindForm();
-  using(var dialog=new OutputReviewDialog(report,(int)copies.Value,print.Text,printers.Text,Font,owner==null?null:owner.Icon,EditIssueRequested!=null&&!replaying)){
+  string destination=printers.Text+(zebraZpl.Checked?$" · Zebra ZPL · {zebraDpi.Value:0.#} DPI":" · Windows");
+  using(var dialog=new OutputReviewDialog(report,(int)copies.Value,print.Text,destination,Font,owner==null?null:owner.Icon,EditIssueRequested!=null&&!replaying)){
    if(calibrationStyle!=null)calibrationStyle(dialog);
    if(dialog.ShowDialog(this)!=DialogResult.OK){
     if(dialog.EditIssue!=null)GoToRepair(dialog.EditIssue);
