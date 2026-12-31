@@ -83,9 +83,12 @@ public partial class PrintPanel:UserControl {
  internal event Action<string> PrintSubmitted;
  public PrintPanel(LabelSettings settings):this(settings,null){}
  public PrintPanel(LabelSettings settings,OutputPlan plan):this(settings,plan,false){}
- internal PrintPanel(LabelSettings settings,OutputPlan plan,bool takeOwnership){ownsPreparedPlan=plan==null||takeOwnership;sourceTemplate=CloneLabel(settings);if(plan==null){var job=new PreparedLabelJob(sourceTemplate,jobClock());outputPlan=job.Plan;snapshot=CloneLabel(job.Label);}else{outputPlan=plan;snapshot=CloneLabel(settings);}Dock=DockStyle.Fill;Font=UiFonts.Get(10.5f);Padding=new Padding(14);
-  var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));Controls.Add(layout);
-  var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,400));body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.Controls.Add(body,0,0);
+ internal PrintPanel(LabelSettings settings,OutputPlan plan,bool takeOwnership){ownsPreparedPlan=plan==null||takeOwnership;sourceTemplate=CloneLabel(settings);if(plan==null){var job=new PreparedLabelJob(sourceTemplate,jobClock());outputPlan=job.Plan;snapshot=CloneLabel(job.Label);}else{outputPlan=plan;snapshot=CloneLabel(settings);}
+  // The host scales by DPI. Changing the UI font must not apply its DPI factor a second time.
+  AutoScaleMode=AutoScaleMode.Dpi;
+  Dock=DockStyle.Fill;Font=UiFonts.Get(10.5f);Padding=new Padding(14);
+  var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));Controls.Add(layout);
+  var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,400));body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.Controls.Add(body,0,0);
   var side=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0,0,12,0)};side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));side.RowStyles.Add(new RowStyle(SizeType.AutoSize));side.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.Controls.Add(side,0,0);BuildPrintBasics(side);
   void SizeColumns(){
    int normal=LogicalToDeviceUnits(400);
@@ -95,7 +98,7 @@ public partial class PrintPanel:UserControl {
   FontChanged+=delegate{SizeColumns();};
   jobSummary.AutoSize=true;jobSummary.MaximumSize=new Size(270,0);jobSummary.UseMnemonic=false;jobSummary.AccessibleName=Loc.T("Súhrn výstupu");
   OrganizePrintSettings(side);
-  var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4};right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));body.Controls.Add(right,1,0);var tools=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Padding=new Padding(4)};right.Controls.Add(tools,0,0);
+  var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4};right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));body.Controls.Add(right,1,0);var tools=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Padding=new Padding(4)};right.Controls.Add(tools,0,0);
   BuildPreviewModes(tools);
   pageTools.AutoSize=true;pageTools.Visible=false;pageTools.Controls.Add(new Label{Text=Loc.T("Strana:"),AutoSize=true});page.Minimum=page.Maximum=1;page.Width=65;pageTools.Controls.Add(page);pageTotal.AutoSize=true;pageTools.Controls.Add(pageTotal);tools.Controls.Add(pageTools);var jobFields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(8,0,8,4),Margin=Padding.Empty};
   jobFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));

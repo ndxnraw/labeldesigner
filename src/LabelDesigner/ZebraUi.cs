@@ -66,6 +66,12 @@ namespace EanEtikety {
    Add(fields,transport);
    AddMode(windowsMode,"printWindows","Windows","Windows",0);
    AddMode(zebraZpl,"printZpl","Zebra ZPL",Loc.T("Priama tlač Zebra (ZPL)"),1);
+   void FitMode(){
+    var caption=TextRenderer.MeasureText("Zebra ZPL",zebraZpl.Font);
+    zebraZpl.Text=zebraZpl.Width>=caption.Width+12?"Zebra ZPL":"ZPL";
+   }
+   zebraZpl.SizeChanged+=delegate{FitMode();};
+   zebraZpl.FontChanged+=delegate{FitMode();};
    windowsMode.Checked=true;
    void AddMode(RadioButton mode,string name,string text,string title,int column){
     mode.Name=name;

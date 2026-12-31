@@ -5,11 +5,11 @@ class PrintPreviewTests {
  static T F<T>(object o,string n){return (T)o.GetType().GetField(n,Hidden).GetValue(o);}static void Set(object o,string n,object v){o.GetType().GetField(n,Hidden).SetValue(o,v);}static object Call(object o,string n,params object[] a){foreach(var method in o.GetType().GetMethods(Hidden))if(method.Name==n&&method.GetParameters().Length==a.Length)return method.Invoke(o,a);throw new MissingMethodException(n);}
  static void Pump(Func<bool> done){var s=Stopwatch.StartNew();while(!done()){Application.DoEvents();System.Threading.Thread.Sleep(1);if(s.ElapsedMilliseconds>30000)throw new Exception("preview timeout");}}
  static void Wait(PrintPanel p,Action action){int before=p.PreviewBuilds;action();Pump(()=>p.PreviewBuilds!=before);Check(p.Ready,"valid preview remains ready");}
- static Form Host(PrintPanel p){Set(p,"initialPrinterName","Microsoft Print to PDF");var f=new Form{Size=new Size(1050,760),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};f.Controls.Add(p);Wait(p,()=>f.Show());return f;}
+ static Form Host(PrintPanel p,bool dpiHost=false){Set(p,"initialPrinterName","Microsoft Print to PDF");var f=new Form{Size=new Size(1050,760),StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)};if(dpiHost)f.AutoScaleMode=AutoScaleMode.Dpi;f.Controls.Add(p);Wait(p,()=>f.Show());return f;}
  static bool ImagesEqual(Image a,Image b){using(var x=new Bitmap(512,512))using(var y=new Bitmap(512,512)){using(var g=Graphics.FromImage(x)){g.Clear(Color.White);g.DrawImage(a,new Rectangle(0,0,512,512));}using(var g=Graphics.FromImage(y)){g.Clear(Color.White);g.DrawImage(b,new Rectangle(0,0,512,512));}for(int row=0;row<512;row++)for(int col=0;col<512;col++)if(x.GetPixel(col,row)!=y.GetPixel(col,row))return false;return true;}}
  static void CompactPrintSettings(){
-  using var panel=new PrintPanel(LabelSettings.Default()){Font=UiFonts.Get(21)};
-  using var form=Host(panel);
+  using var panel=new PrintPanel(LabelSettings.Default());
+  using var form=Host(panel,true);
   form.Size=new Size(980,680);
   panel.Font=UiFonts.Get(21);
   Application.DoEvents();
@@ -72,6 +72,8 @@ class PrintPreviewTests {
    snapshot.Save(Path.Combine(dir,"print-compact-active-zebra-200.png"));
   }
   var print=F<ModernButton>(panel,"print");var back=F<ModernButton>(panel,"printBack");
+  Check(FullyVisible(F<PrintCanvas>(panel,"preview"))&&FullyVisible(F<Label>(panel,"jobSummary")),
+   "the canvas and totals fit when the font doubles after a DPI-aware window is resized");
   Check(FullyVisible(direct)&&FullyVisible(darkness)&&FullyVisible(print)&&FullyVisible(back),
    "focusing a scrolled field keeps both print actions usable: darkness="+FullyVisible(darkness)+
    ", print="+FullyVisible(print)+", back="+FullyVisible(back)+", focus="+panel.ActiveControl?.GetType().Name);
