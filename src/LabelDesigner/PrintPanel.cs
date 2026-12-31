@@ -294,8 +294,11 @@ public partial class PrintPanel:UserControl {
    ignoreDriverMargins.Checked=result.IgnoreDriverMargins;
    if(result.Zebra!=null)ApplyZebra(result.Zebra,result.StoredHeat);
    if(result.StatusRead){
-    deviceStatus.Text=Loc.T("Tlačiareň")+(string.IsNullOrEmpty(result.DeviceStatus)?"":" · "+Loc.T(result.DeviceStatus));
-    deviceStatus.AccessibleDescription=printers.Text;
+    var status=result.DeviceStatus==null?"":Loc.T(result.DeviceStatus);
+    string caption=result.DeviceStatus=="Bez hlásených chýb"?"OK":status;
+    deviceStatus.Text=Loc.T("Tlačiareň")+(caption.Length==0?"":" · "+caption);
+    deviceStatus.AccessibleDescription=printers.Text+(status.Length==0?"":" · "+status);
+    printerTip.SetToolTip(deviceStatus,deviceStatus.AccessibleDescription);
    }
    if(result.Profile!=null)assignedMediaName=result.Profile.DisplayName;
    page.Maximum=Math.Max(1,result.Count);pageTools.Visible=result.Count>1;pageTotal.Text="/ "+result.Count;warnings=result.Warnings??new string[0];currentReport=result.Report;UpdateOutputSummary();

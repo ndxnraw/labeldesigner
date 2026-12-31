@@ -24,7 +24,9 @@ class PrintPreviewTests {
    shot.Save(Path.Combine(dir,"print-windows-200.png"));
   }
   Check(FullyVisible(printers)&&FullyVisible(copies)&&!ScrollAncestors(printers),"printer and copies fit without a second scroll pane: "+FullyVisible(printers)+" "+FullyVisible(copies)+" "+copies.Bounds+" in "+copies.Parent.Bounds+" in "+copies.Parent.Parent.Bounds);
-  Check(panel.Controls.Find("printDeviceStatus",true).Length==1,"printer status is shown on the main surface");
+  var status=panel.Controls.Find("printDeviceStatus",true);
+  Check(status.Length==1&&FullyVisible(status[0])&&status[0].Text.StartsWith(Loc.T("Tlačiareň")+" · "),
+   "Windows reports the PDF queue status in the printer header: "+status[0].Text);
   Check(panel.Controls.Find("printDpi203",true).Length==1,"DPI presets are available");
   Check(FullyVisible(F<ModernButton>(panel,"printProof")),"proof command stays visible at minimum size");
   Check(F<ModernButton>(panel,"driverProperties").Visible,"driver properties directly accessible");
@@ -70,7 +72,7 @@ class PrintPreviewTests {
    snapshot.Save(Path.Combine(dir,"print-compact-active-zebra-200.png"));
   }
   var print=F<ModernButton>(panel,"print");var back=F<ModernButton>(panel,"printBack");
-  Check(FullyVisible(darkness)&&FullyVisible(print)&&FullyVisible(back),
+  Check(FullyVisible(direct)&&FullyVisible(darkness)&&FullyVisible(print)&&FullyVisible(back),
    "focusing a scrolled field keeps both print actions usable: darkness="+FullyVisible(darkness)+
    ", print="+FullyVisible(print)+", back="+FullyVisible(back)+", focus="+panel.ActiveControl?.GetType().Name);
   Wait(panel,()=>useDarkness.Checked=false);

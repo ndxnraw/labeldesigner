@@ -179,13 +179,15 @@ namespace EanEtikety {
   static extern bool ClosePrinter(IntPtr handle);
 
   [DllImport("winspool.drv",EntryPoint="GetPrinterW",SetLastError=true)]
-  static extern bool GetPrinter(IntPtr handle,uint level,out uint flags,uint size,out uint needed);
+  static extern bool GetPrinter(IntPtr handle,uint level,out ulong buffer,uint size,out uint needed);
 
-  // PRINTER_INFO_6 is a single DWORD. Only query it on the printer worker.
+  // PRINTER_INFO_6 contains one DWORD, but the x64 spooler requests an
+  // eight-byte buffer (ERROR_INSUFFICIENT_BUFFER for sizeof(uint)).
   internal static string ReadStatus(string printer) {
    if(!OpenPrinter(printer,out var handle,IntPtr.Zero))return null;
    try {
-    if(!GetPrinter(handle,6,out uint status,sizeof(uint),out _))return null;
+    if(!GetPrinter(handle,6,out ulong buffer,sizeof(ulong),out _))return null;
+    uint status=unchecked((uint)buffer);
     if((status&0x80)!=0)return "Tlačiareň offline";
     if((status&0x10)!=0)return "Chýba papier";
     if((status&0x08)!=0)return "Zaseknutý papier";
